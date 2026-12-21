@@ -1,0 +1,8 @@
+node_modules/
+main.js
+*.map
+data.json
+activity-log.json
+.DS_Store
+harness/out/
+harness/shoot.cjs

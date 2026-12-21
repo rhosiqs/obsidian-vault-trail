@@ -1,0 +1,321 @@
+import { fmtNum } from "../dates";
+import { cardLanes, type Card } from "../model";
+import { h, icon } from "../ui/dom";
+import { I } from "../ui/icons";
+import { markSvg } from "../ui/marks";
+import { menuButton, openChecklist } from "../ui/menu";
+import type { Filters, Mode, ViewContext } from "./context";
+import { TYPE_LABELS } from "./context";
+
+export interface SegItem {
+  key: string;
+  label: string;
+  icon?: string;
+}
+
+/** Segmented control: the selected item is a text-coloured ground with an ink label. */
+export function segmented(label: string, items: SegItem[], selected: string, onPick: (key: string) => void, role: "nav" | "group" = "group"): HTMLElement {
+  const wrap = h(role === "nav" ? "nav" : "div", { cls: "at-seg", attr: { "aria-label": label, role: role === "group" ? "group" : null } });
+  for (const it of items) {
+    const on = it.key === selected;
+    const b = h(
+      "button",
+      { cls: ["at-seg-item", on && "is-on"], attr: { type: "button", "aria-pressed": role === "group" ? String(on) : null, "aria-current": role === "nav" && on ? "page" : null } },
+      it.icon ? icon(it.icon) : null,
+      it.label,
+    );
+    b.addEventListener("click", () => {
+      if (!on) onPick(it.key);
+    });
+    wrap.appendChild(b);
+  }
+  return wrap;
+}
+
+export function viewSwitch(ctx: ViewContext): HTMLElement {
+  const cur: Mode = ctx.state.mode === "detail" ? ctx.state.back : ctx.state.mode;
+  return segmented(
+    "View",
+    [
+      { key: "timeline", label: "Timeline", icon: ctx.narrow ? undefined : I.timeline },
+      { key: "day", label: "Day", icon: ctx.narrow ? undefined : I.day },
+      { key: "heatmap", label: "Heatmap", icon: ctx.narrow ? undefined : I.heatmap },
+    ],
+    cur,
+    (k) => ctx.set({ mode: k as Mode, back: k as Exclude<Mode, "detail"> }),
+    "nav",
+  );
+}
+
+export function sourceSwitch(ctx: ViewContext): HTMLElement {
+  return segmented("Lane source", [{ key: "tags", label: "Tags" }, { key: "folders", label: "Folders" }], ctx.source, (k) => ctx.setSource(k as "tags" | "folders"));
+}
+
+export function settingsButton(ctx: ViewContext): HTMLElement {
+  return h("button", { cls: "at-icon-btn", attr: { type: "button", "aria-label": "Plugin settings", title: "Plugin settings" }, on: { click: () => ctx.openSettings() } }, icon(I.gear));
+}
+
+export function textButton(label: string, ic: string | null, onClick: (b: HTMLButtonElement) => void, iconOnly = false): HTMLButtonElement {
+  const b: HTMLButtonElement = h(
+    "button",
+    { cls: iconOnly ? "at-icon-btn" : "at-btn", attr: { type: "button", "aria-label": iconOnly ? label : null, title: iconOnly ? label : null } },
+    ic ? icon(ic) : null,
+    iconOnly ? null : label,
+  );
+  b.addEventListener("click", () => onClick(b));
+  return b;
+}
+
+export function filtersActive(f: Filters): boolean {
+  return !!(f.q.trim() || f.tags.length || f.folders.length || f.types.length || f.hideEst);
+}
+
+function batchPaths(c: Card): string[] {
+  const out: string[] = [];
+  for (const u of c.units) if (u.type === "batch") for (const r of u.recs) if (r.path) out.push(r.path);
+  return out;
+}
+
+function batchTags(c: Card): string[] {
+  const out = new Set<string>();
+  for (const u of c.units) if (u.type === "batch") for (const r of u.recs) for (const t of r.tags) out.add(t);
+  return [...out];
+}
+
+function batchFolders(c: Card): string[] {
+  const out = new Set<string>();
+  for (const u of c.units) if (u.type === "batch") for (const r of u.recs) out.add(r.folder);
+  return [...out];
+}
+
+export function cardMatches(c: Card, f: Filters): boolean {
+  const q = f.q.trim().toLowerCase();
+  const isBatch = c.kind === "batch";
+  if (q) {
+    const names = isBatch ? batchPaths(c) : c.path ? [c.path] : [];
+    if (!c.title.toLowerCase().includes(q) && !names.some((p) => p.toLowerCase().includes(q))) return false;
+  }
+  if (f.tags.length) {
+    const tags = isBatch ? batchTags(c) : c.tags;
+    if (!tags.some((t) => f.tags.includes(t))) return false;
+  }
+  if (f.folders.length) {
+    const folders = isBatch ? batchFolders(c) : [c.folder];
+    if (!folders.some((x) => f.folders.includes(x))) return false;
+  }
+  if (f.types.length && !f.types.includes(c.kind)) return false;
+  if (f.hideEst && c.est) return false;
+  return true;
+}
+
+export function folderName(f: string): string {
+  return f === "" ? "Vault root" : f;
+}
+
+function toggle(list: string[], v: string): string[] {
+  return list.includes(v) ? list.filter((x) => x !== v) : [...list, v];
+}
+
+function countLabel(label: string, n: number): string {
+  return n ? `${label} · ${n}` : label;
+}
+
+/** Search field plus the Tags, Folders and Events filter menus. */
+export function filterControls(ctx: ViewContext): { search: HTMLElement; menus: HTMLElement[] } {
+  const f = ctx.state.filters;
+  const input = h("input", { cls: "at-search-input", attr: { type: "search", "aria-label": "Search file names", placeholder: "Search file names", value: f.q } });
+  input.value = f.q;
+  let t: number | undefined;
+  input.addEventListener("input", () => {
+    window.clearTimeout(t);
+    t = window.setTimeout(() => ctx.setFilters({ q: input.value }), 200);
+  });
+  input.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && input.value) {
+      ev.stopPropagation();
+      input.value = "";
+      ctx.setFilters({ q: "" });
+    }
+  });
+  const search = h("label", { cls: "at-search" }, icon(I.search, 13), input);
+
+  const laneColor = (key: string, mode: "tags" | "folders"): string | undefined => {
+    if (ctx.source !== mode) return "var(--text-faint)";
+    return ctx.lanes.find((l) => l.key === key)?.color ?? "var(--text-faint)";
+  };
+
+  const tagsBtn = menuButton(countLabel("Tags", f.tags.length), (b) =>
+    openChecklist(ctx.host, b, {
+      title: "Show tags",
+      findLabel: "Find a tag",
+      items: () => {
+        const cur = ctx.state.filters.tags;
+        const keys = [...ctx.index.allTags.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+        return keys.map(([k, n]) => ({ key: k, label: k, count: n, checked: cur.includes(k), color: laneColor(k, "tags") }));
+      },
+      onToggle: (k) => ctx.setFilters({ tags: toggle(ctx.state.filters.tags, k) }),
+      onAll: () => ctx.setFilters({ tags: [...ctx.index.allTags.keys()] }),
+      onClear: () => ctx.setFilters({ tags: [] }),
+    }),
+  );
+  const foldersBtn = menuButton(countLabel("Folders", f.folders.length), (b) =>
+    openChecklist(ctx.host, b, {
+      title: "Show folders",
+      findLabel: "Find a folder",
+      items: () => {
+        const cur = ctx.state.filters.folders;
+        const keys = [...ctx.index.allFolders.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+        return keys.map(([k, n]) => ({ key: k, label: folderName(k), count: n, checked: cur.includes(k), color: laneColor(k, "folders") }));
+      },
+      onToggle: (k) => ctx.setFilters({ folders: toggle(ctx.state.filters.folders, k) }),
+      onAll: () => ctx.setFilters({ folders: [...ctx.index.allFolders.keys()] }),
+      onClear: () => ctx.setFilters({ folders: [] }),
+    }),
+  );
+  const typeCounts = (): Map<string, number> => {
+    const m = new Map<string, number>();
+    let est = 0;
+    for (const d of ctx.index.days) {
+      for (const c of ctx.index.cards(d)) {
+        m.set(c.kind, (m.get(c.kind) ?? 0) + 1);
+        if (c.est) est++;
+      }
+    }
+    m.set("est", est);
+    return m;
+  };
+  const eventsBtn = menuButton(countLabel("Events", f.types.length + (f.hideEst ? 1 : 0)), (b) =>
+    openChecklist(ctx.host, b, {
+      title: "Show events",
+      items: () => {
+        const cur = ctx.state.filters.types;
+        const counts = typeCounts();
+        return Object.entries(TYPE_LABELS).map(([k, label]) => ({
+          key: k,
+          label,
+          count: counts.get(k) ?? 0,
+          checked: cur.includes(k),
+          mark: () => markSvg(k === "batch" ? "moved" : (k as "created"), "var(--text-muted)", 12),
+        }));
+      },
+      onToggle: (k) => ctx.setFilters({ types: toggle(ctx.state.filters.types, k) }),
+      extra: () => [{ key: "est", label: "Hide estimated entries", count: typeCounts().get("est") ?? 0, checked: ctx.state.filters.hideEst }],
+      onExtra: () => ctx.setFilters({ hideEst: !ctx.state.filters.hideEst }),
+      onAll: () => ctx.setFilters({ types: Object.keys(TYPE_LABELS) }),
+      onClear: () => ctx.setFilters({ types: [], hideEst: false }),
+    }),
+  );
+  return { search, menus: [tagsBtn, foldersBtn, eventsBtn] };
+}
+
+/** Removable chips for active filters, with Clear all. */
+export function filterChips(ctx: ViewContext): HTMLElement | null {
+  const f = ctx.state.filters;
+  const chips: { label: string; rm: () => void }[] = [];
+  for (const t of f.tags) chips.push({ label: `Tag: ${t}`, rm: () => ctx.setFilters({ tags: f.tags.filter((x) => x !== t) }) });
+  for (const x of f.folders) chips.push({ label: `Folder: ${folderName(x)}`, rm: () => ctx.setFilters({ folders: f.folders.filter((y) => y !== x) }) });
+  for (const x of f.types) chips.push({ label: `Events: ${x === "batch" ? "Batch" : TYPE_LABELS[x]}`, rm: () => ctx.setFilters({ types: f.types.filter((y) => y !== x) }) });
+  if (f.hideEst) chips.push({ label: "Hiding estimated", rm: () => ctx.setFilters({ hideEst: false }) });
+  if (!chips.length) return null;
+  return h(
+    "div",
+    { cls: "at-chips" },
+    ctx.narrow ? h("span", { cls: "at-faint", text: "Filters" }) : null,
+    ...chips.map((c) =>
+      h("span", { cls: "at-chip" }, c.label, h("button", { cls: "at-chip-x", attr: { type: "button", "aria-label": `Remove filter ${c.label}` }, on: { click: c.rm } }, icon(I.close, 10))),
+    ),
+    h("button", { cls: "at-link", attr: { type: "button" }, text: "Clear all", on: { click: () => ctx.setFilters({ q: "", tags: [], folders: [], types: [], hideEst: false }) } }),
+  );
+}
+
+/** Lane header: mini bar chart and the lane's name. Clicking filters by that lane. */
+export function laneHeaders(ctx: ViewContext, bars: number[][], laneW: number, barH: number, barTitle: string): HTMLElement {
+  const wrap = h("div", { cls: "at-lane-heads", style: { width: ctx.lanes.length * laneW } });
+  ctx.lanes.forEach((l, i) => {
+    const on = ctx.source === "tags" ? ctx.state.filters.tags.includes(l.key) : ctx.state.filters.folders.includes(l.key);
+    const chart = h("div", { cls: "at-bars", attr: { role: "img", "aria-label": `${l.label}, ${barTitle}` } });
+    const b = bars[i] ?? [];
+    const max = Math.max(1, ...b);
+    b.forEach((v, j) => {
+      chart.appendChild(h("div", { cls: "at-bar", style: { height: Math.max(2, Math.round((v / max) * barH)), background: l.color, opacity: j === b.length - 1 ? "1" : ".55" } }));
+    });
+    const head = h(
+      "button",
+      { cls: ["at-lane-head", on && "is-on"], attr: { type: "button", title: `${l.label} · click to filter by this lane`, "aria-pressed": String(on) }, style: { width: laneW } },
+      chart,
+      h("span", { cls: "at-lane-name", text: l.label, style: { color: l.color } }),
+    );
+    head.addEventListener("click", () => {
+      if (ctx.source === "tags") ctx.setFilters({ tags: toggle(ctx.state.filters.tags, l.key) });
+      else ctx.setFilters({ folders: toggle(ctx.state.filters.folders, l.key) });
+    });
+    wrap.appendChild(head);
+  });
+  return wrap;
+}
+
+/** The file card used in the timeline and day view. */
+export function fileCard(ctx: ViewContext, c: Card, maxTags: number, timeLabel?: string): HTMLButtonElement {
+  const isBatch = c.kind === "batch";
+  const del = c.kind === "deleted";
+  const clickable = isBatch || (!del && !!c.path);
+  const iconKey = isBatch ? "batch" : c.kind;
+  const lanes = cardLanes(c, ctx.lanes.map((l) => l.key), ctx.source);
+  const tags = c.tags.slice(0, maxTags).map((t) => {
+    const lane = ctx.source === "tags" ? ctx.lanes.find((l) => l.key === t) : undefined;
+    return h("span", { cls: "at-tag-dot", attr: { title: t }, style: { background: lane?.color ?? "var(--text-faint)" } });
+  });
+  const more = c.tags.length - maxTags;
+  const summary = timeLabel ? `${timeLabel} · ${c.summary}` : c.summary;
+  const label =
+    `${isBatch ? "Batch" : TYPE_LABELS[c.kind]}${c.est ? " (estimated)" : ""}: ${c.title}. ${c.summary}` +
+    (lanes.length > 1 ? ` In ${lanes.length} lanes.` : "");
+  const btn = h(
+    "button",
+    {
+      cls: ["at-card", isBatch && "is-batch", c.est && "is-est", del && "is-deleted", !c.path && !isBatch && "is-private"],
+      attr: { type: "button", "aria-label": label, "aria-disabled": clickable ? null : "true", "data-card": c.id, title: clickable ? null : del ? "This file was deleted" : null },
+    },
+    h(
+      "span",
+      { cls: "at-card-top" },
+      icon(I[iconKey as keyof typeof I], 13, "at-icon at-card-icon"),
+      h("span", { cls: "at-card-name at-ell", text: c.title }),
+      isBatch ? h("span", { cls: "at-pill", text: `${fmtNum(c.count ?? 0)} files` }) : null,
+      c.est ? h("span", { cls: "at-pill is-dashed", text: "Estimated" }) : null,
+      del ? h("span", { cls: "at-pill", text: "File deleted" }) : null,
+      h("span", { cls: "at-card-tags" }, ...tags, more > 0 ? h("span", { cls: "at-more", text: `+${more}` }) : null),
+    ),
+    h("span", { cls: "at-card-sum at-ell", text: summary }),
+  );
+  btn.addEventListener("click", (ev) => {
+    if (isBatch) ctx.openBatch(c);
+    else if (clickable && c.path) ctx.openPath(c.path, ev.metaKey || ev.ctrlKey);
+  });
+  btn.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter" && ev.shiftKey && clickable && c.path && !isBatch) {
+      ev.preventDefault();
+      ctx.openPath(c.path, true);
+    }
+  });
+  return btn;
+}
+
+/** ↑/↓ moves between cards; Esc leaves the list. */
+export function cardKeys(container: HTMLElement, selector = ".at-card"): void {
+  container.addEventListener("keydown", (ev) => {
+    const target = ev.target as HTMLElement;
+    if (target.tagName === "INPUT") return;
+    if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+      const items = [...container.querySelectorAll<HTMLElement>(selector)];
+      if (!items.length) return;
+      ev.preventDefault();
+      const i = items.indexOf(document.activeElement as HTMLElement);
+      const n = i < 0 ? 0 : Math.max(0, Math.min(items.length - 1, i + (ev.key === "ArrowDown" ? 1 : -1)));
+      items[n].focus();
+      items[n].scrollIntoView({ block: "nearest" });
+    } else if (ev.key === "Escape" && container.contains(document.activeElement)) {
+      (document.activeElement as HTMLElement).blur();
+    }
+  });
+}
