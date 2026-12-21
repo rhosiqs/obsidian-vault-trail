@@ -2,6 +2,7 @@ import { fmtNum } from "../dates";
 import { cardLanes, tagLabel, type Card } from "../model";
 import { h, icon, s } from "../ui/dom";
 import { I } from "../ui/icons";
+import { diffEl } from "../ui/diff";
 import { markSvg } from "../ui/marks";
 import { menuButton, openChecklist } from "../ui/menu";
 import type { Filters, Mode, ViewContext } from "./context";
@@ -318,9 +319,24 @@ export function fileCard(ctx: ViewContext, c: Card, maxTags: number, timeLabel?:
     return h("span", { cls: "at-tag-dot", attr: { title: t }, style: { background: lane?.color ?? "var(--text-faint)" } });
   });
   const more = c.tags.length - maxTags;
-  const summary = timeLabel ? `${timeLabel} · ${c.summary}` : c.summary;
+  // summary line: time (Day view), word counts, then the rest of the summary
+  const sumParts: (string | Node)[] = [];
+  const sep = (): void => {
+    if (sumParts.length) sumParts.push(" · ");
+  };
+  if (timeLabel) sumParts.push(timeLabel);
+  if (c.diff) {
+    sep();
+    sumParts.push(diffEl(c.diff));
+  }
+  if (c.summary) {
+    sep();
+    sumParts.push(c.summary);
+  }
+  const diffText = c.diff ? (c.diff.exact ? `${c.diff.add} words added, ${c.diff.del} removed` : `net change ${c.diff.add - c.diff.del} words`) : "";
+  const summary = [diffText, c.summary].filter(Boolean).join(" · ");
   const label =
-    `${isBatch ? "Batch" : TYPE_LABELS[c.kind]}${c.est ? " (estimated)" : ""}: ${c.title}. ${c.summary}` +
+    `${isBatch ? "Batch" : TYPE_LABELS[c.kind]}${c.est ? " (estimated)" : ""}: ${c.title}. ${summary}` +
     (lanes.length > 1 ? ` In ${lanes.length} lanes.` : "");
   const btn = h(
     "button",
@@ -338,7 +354,7 @@ export function fileCard(ctx: ViewContext, c: Card, maxTags: number, timeLabel?:
       del ? h("span", { cls: "at-pill", text: "File deleted" }) : null,
       h("span", { cls: "at-card-tags" }, ...tags, more > 0 ? h("span", { cls: "at-more", text: `+${more}` }) : null),
     ),
-    h("span", { cls: "at-card-sum at-ell", text: summary }),
+    h("span", { cls: "at-card-sum at-ell" }, ...sumParts),
   );
   btn.addEventListener("click", (ev) => {
     if (isBatch) ctx.openBatch(c);

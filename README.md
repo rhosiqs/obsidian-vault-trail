@@ -13,6 +13,7 @@ Vault Trail is an Obsidian desktop plugin that keeps a record of what happens in
 - [Using it](#using-it)
 - [Settings](#settings)
 - [How activity is detected](#how-activity-is-detected)
+- [Word counts](#word-counts)
 - [What is stored, and where](#what-is-stored-and-where)
 - [Moving over from Activity Timeline](#moving-over-from-activity-timeline)
 - [Develop](#develop)
@@ -32,7 +33,7 @@ Days run from newest to oldest, with the date on the left. Each **lane** is one 
 | arrowhead | renamed or moved |
 | dashed | estimated from file dates |
 
-Mark size follows the amount of change, scaled to your own vault. The card on the right gives the note's name, a change summary such as `+320 words · 2 tasks done` and its tags as small dots. Days with many changes can be folded with the triangle by the date, and older days load as you scroll.
+Mark size follows the amount of change, scaled to your own vault. The card on the right gives the note's name, its [word counts](#word-counts) (green `+338` added, red `−18` removed), the rest of the change such as `2 tasks done · +2 links`, and its tags as small dots. Days with many changes can be folded with the triangle by the date, and older days load as you scroll.
 
 ![Timeline in the main pane, light](docs/screenshots/timeline-light.png)
 
@@ -175,11 +176,23 @@ Vault Trail keeps its own log from Obsidian's live file events. It does **not** 
 
 Changes made while Obsidian was closed show up when it next opens, as one edit per note at the note's modified time. Links that Obsidian rewrites in other notes right after a rename are counted on the rename ("3 links updated") rather than as separate edits.
 
+## Word counts
+
+Created, edited and deleted events start their summary with git-style word counts: green **+N** for words added and red **−N** for words removed, on timeline cards, in Day view and in Day detail. A changed word counts as one removed and one added. Words are counted like Obsidian's word count, except that each Chinese, Japanese or Korean character counts as one word, so notes in those languages get useful numbers. A new note shows `+N −0`, a deleted one `+0 −N` (the words it had). Renames, moves and batches show none.
+
+**These numbers are approximate, on purpose.** Telling words added from words removed needs the text from before the change. Vault Trail does not keep copies of your notes to get it:
+
+- While a note is open (or was opened recently), Vault Trail holds its last text **in memory only**, for up to the 200 most recently opened notes. On each save it compares the new text with that, records the two numbers and keeps nothing else. That text is never written to disk and is gone when Obsidian closes.
+- When there is no earlier text in memory (the note was changed by Sync, by another app, while Obsidian was closed, or before it was opened in this session), only the change in the note's word count is known. That shows in grey as **net**, for example `+85 net` or `−40 net`.
+- Estimated history shows no counts, since only file dates are known.
+
+Getting exact counts for every change would mean storing a second copy of every note in the plugin's folder: about double the vault's size on disk, and an extra copy of private notes. Vault Trail doesn't do that, so treat the numbers as a quick sense of how much changed, not an exact audit.
+
 ## What is stored, and where
 
 Everything stays in your vault. Vault Trail makes no network requests.
 
-- `<vault>/.obsidian/plugins/vault-trail/activity-log.json`: the event records, plus per-note counts (words, tasks, links, tags) used to work out each change. Those counts are keyed by a hash of the path, so that part holds no file names. **Note text is never stored.**
+- `<vault>/.obsidian/plugins/vault-trail/activity-log.json`: the event records with their counts, plus per-note counts (words, tasks, links, tags) used to work out each change. Those counts are keyed by a hash of the path, so that part holds no file names. **Note text is never stored**; the text used for word counts lives only in memory (see [Word counts](#word-counts)).
 - `<vault>/.obsidian/plugins/vault-trail/data.json`: your settings.
 
 Clear history in Settings deletes the records. Privacy mode keeps names out of new records.

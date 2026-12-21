@@ -5,7 +5,8 @@ import { toCSV, toJSON } from "./export";
 import { ActivityLog, buildEstimated, emptyLog, sanitizeLog, type FileDates } from "./log";
 import { DayIndex, NO_TAG, tagLabel, topKeys } from "./model";
 import { SettingsTab } from "./settings-tab";
-import { computeStats, EMPTY_STATS, hashPath, normalizeTag } from "./stats";
+import { computeStats, EMPTY_STATS, hashPath, normalizeTag, wordDiff } from "./stats";
+import { TextCache } from "./textcache";
 import { DEFAULT_SETTINGS, MAX_LANES, NO_COLLAPSE, type Collapsed, type PanelView, type ActivityRecord, type LaneDef, type LaneSource, type Settings } from "./types";
 import { ActivityView, ICON, VIEW_TYPE } from "./view";
 import { laneColor } from "./lanes";
@@ -28,6 +29,8 @@ export default class ActivityTimelinePlugin extends Plugin {
   private ready = false;
   private renameWindow: { until: number; rec: ActivityRecord } | null = null;
   private recentRenames = new Map<string, number>();
+  /** Text of up to 200 recently opened notes, in memory only, for word-level change counts. */
+  private texts = new TextCache(200);
   settingsTab: SettingsTab | null = null;
 
   async onload(): Promise<void> {
@@ -50,6 +53,7 @@ export default class ActivityTimelinePlugin extends Plugin {
   }
 
   onunload(): void {
+    this.texts.clear();
     if (this.ready) {
       this.log.data.lastSeen = Date.now();
       void this.saveLog();
@@ -155,6 +159,11 @@ export default class ActivityTimelinePlugin extends Plugin {
     this.ready = true;
     this.registerEvent(this.app.vault.on("create", (f) => void this.onCreate(f)));
     this.registerEvent(this.app.vault.on("modify", (f) => void this.onModify(f)));
+    this.registerEvent(this.app.workspace.on("file-open", (f) => void this.remember(f)));
+    this.app.workspace.iterateAllLeaves((leaf) => {
+      const v = leaf.view as Partial<MarkdownView> & { file?: TFile | null };
+      if (v.file) void this.remember(v.file);
+    });
     this.registerEvent(this.app.vault.on("delete", (f) => this.onDelete(f)));
     this.registerEvent(this.app.vault.on("rename", (f, old) => this.onRename(f, old)));
     this.registerEvent(this.app.metadataCache.on("resolved", () => (this.autoLanes = {})));
@@ -162,6 +171,16 @@ export default class ActivityTimelinePlugin extends Plugin {
     if (this.firstRun) {
       void this.saveLog();
       void this.activate("timeline");
+    }
+  }
+
+  /** Keeps an opened note's text in memory, so its next save can be compared word by word. */
+  private async remember(f: TFile | null): Promise<void> {
+    if (!f || f.extension !== "md") return;
+    try {
+      this.texts.set(f.path, await this.app.vault.cachedRead(f));
+    } catch {
+      // nothing to compare against; the next save shows the net change
     }
   }
 
@@ -218,7 +237,19 @@ export default class ActivityTimelinePlugin extends Plugin {
   private async onModify(f: TAbstractFile): Promise<void> {
     if (!(f instanceof TFile)) return;
     const t = Date.now();
-    const stats = await this.readStats(f);
+    let text: string | null = null;
+    if (f.extension === "md") {
+      try {
+        text = await this.app.vault.cachedRead(f);
+      } catch {
+        text = null;
+      }
+    }
+    const stats = text === null ? null : computeStats(text);
+    // words added and removed need the text before this save, which only recently opened notes have
+    const before = this.texts.get(f.path);
+    const words = text !== null && before !== undefined ? wordDiff(before, text) : undefined;
+    if (text !== null && (before !== undefined || this.isOpen(f.path))) this.texts.set(f.path, text);
     const open = this.isOpen(f.path);
     const rw = this.renameWindow;
     if (!open && rw && t <= rw.until) {
@@ -228,7 +259,7 @@ export default class ActivityTimelinePlugin extends Plugin {
       this.changed();
       return;
     }
-    this.log.recordModify(f.path, t, stats, f.stat.mtime, { ext: !open });
+    this.log.recordModify(f.path, t, stats, f.stat.mtime, { ext: !open, words });
   }
 
   private onDelete(f: TAbstractFile): void {
@@ -238,6 +269,7 @@ export default class ActivityTimelinePlugin extends Plugin {
     else if (f instanceof TFolder) collect(f, files);
     for (const file of files) {
       // the snapshot doubles as "not recorded yet", so folder and file events don't both count
+      this.texts.delete(file.path);
       if (!this.log.snapshot(file.path)) continue;
       this.log.recordDelete(file.path, t);
     }
@@ -254,6 +286,7 @@ export default class ActivityTimelinePlugin extends Plugin {
     }
     for (const [k, ts] of this.recentRenames) if (t - ts > 10_000) this.recentRenames.delete(k);
     for (const [from, to] of pairs) {
+      this.texts.rename(from, to);
       const key = `${from}\u0000${to}`;
       if (this.recentRenames.has(key)) continue;
       this.recentRenames.set(key, t);

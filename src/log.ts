@@ -36,6 +36,8 @@ export function sanitizeLog(raw: unknown, now: number): LogData {
 export interface RecordOptions {
   /** The change came from outside the editor (Sync, another app, or while Obsidian was closed). */
   ext?: boolean;
+  /** Words added and removed, from comparing the text before and after. Without it only the net change is known. */
+  words?: { added: number; removed: number };
 }
 
 let idCounter = 0;
@@ -132,6 +134,11 @@ export class ActivityLog {
     if (stats) this.setSnapshot(path, stats, mtime);
     if (this.isExcluded(path, tags)) return null;
     const delta = stats && prev ? diffStats(prev, stats) : stats ? diffStats(EMPTY_STATS, stats) : emptyDelta();
+    const exact = !!opts?.words;
+    if (opts?.words) {
+      delta.wordsAdded = opts.words.added;
+      delta.wordsRemoved = opts.words.removed;
+    }
     // a save that changed nothing countable still counts as an edit, but does not open a new record
     // when it falls inside a running session
     const key = hashPath(path);
@@ -141,6 +148,7 @@ export class ActivityLog {
       open.end = t;
       open.saves = (open.saves ?? 1) + 1;
       open.delta = mergeDelta(open.delta ?? emptyDelta(), delta);
+      if (open.wordsExact && !exact) delete open.wordsExact;
       open.tags = tags;
       this.onChange();
       return open;
@@ -148,6 +156,7 @@ export class ActivityLog {
     const rec = this.base("edited", path, t, tags, opts);
     rec.saves = 1;
     if (!isEmptyDelta(delta)) rec.delta = delta;
+    if (exact) rec.wordsExact = true;
     this.push(rec);
     if (!opts?.ext) this.sessions.set(key, rec);
     return rec;
