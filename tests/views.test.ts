@@ -222,7 +222,7 @@ describe("first run", () => {
     void ctx;
     void container;
     const h = harness({}, false, { records: [], trackingStart: Date.now() });
-    expect(h.container.textContent).not.toContain("Activity Timeline is recording"); // only when showFirstRun
+    expect(h.container.textContent).not.toContain("Vault Trail is recording"); // only when showFirstRun
   });
 });
 
@@ -272,5 +272,48 @@ describe("folding busy days", () => {
   it("shows no date labels on days without changes", () => {
     const h = harness();
     for (const g of h.container.querySelectorAll(".at-gap .at-date")) expect(g.textContent).toBe("");
+  });
+});
+
+describe("summary panel", () => {
+  it("shows event and lane counts on the wide timeline and moves the lane switch into it", () => {
+    const { container } = harness({ loadedDays: 120 });
+    const side = container.querySelector(".at-side");
+    expect(side).not.toBeNull();
+    expect(side?.textContent).toMatch(/By event · \d+ events?/);
+    expect(side?.querySelectorAll(".at-side-type")).toHaveLength(5);
+    expect(side?.querySelectorAll(".at-side-lane")).toHaveLength(8);
+    expect(side?.querySelector(".at-seg")).not.toBeNull();
+    expect(container.querySelector(".at-toolbar .at-seg[aria-label='Lane source']")).toBeNull();
+    const cards = container.querySelectorAll(".at-rows .at-card").length;
+    const total = Number(/By event · (\d+)/.exec(side?.textContent ?? "")?.[1]);
+    expect(total).toBeGreaterThanOrEqual(cards);
+  });
+
+  it("follows search and filters", () => {
+    const all = harness({ loadedDays: 120 });
+    const n = (c: HTMLElement): number => Number(/By event · (\d+)/.exec(c.querySelector(".at-side")?.textContent ?? "")?.[1]);
+    const before = n(all.container);
+    const some = harness({ loadedDays: 120, filters: { ...initialState().filters, types: ["deleted"] } });
+    const after = n(some.container);
+    expect(after).toBeLessThan(before);
+    const del = some.container.querySelector(".at-side-type[data-type='deleted'] .at-side-count")?.textContent;
+    expect(Number(del)).toBe(after);
+    const none = harness({ loadedDays: 120, filters: { ...initialState().filters, q: "zzzz-no-such-file" } });
+    expect(none.container.querySelector(".at-side")?.textContent).toContain("By event · 0 events");
+  });
+
+  it("counts the chosen day in Day view", () => {
+    const { container } = harness({ mode: "day", day: TODAY });
+    const side = container.querySelector(".at-side");
+    expect(side).not.toBeNull();
+    const total = Number(/By event · (\d+)/.exec(side?.textContent ?? "")?.[1]);
+    expect(total).toBe(container.querySelectorAll(".at-day-cards .at-card").length);
+  });
+
+  it("is not shown in the sidebar, Heatmap or Day detail", () => {
+    expect(harness({ loadedDays: 120 }, true).container.querySelector(".at-side")).toBeNull();
+    expect(harness({ mode: "heatmap" }).container.querySelector(".at-side")).toBeNull();
+    expect(harness({ mode: "detail", day: TODAY }).container.querySelector(".at-side")).toBeNull();
   });
 });

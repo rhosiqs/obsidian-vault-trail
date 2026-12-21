@@ -46,6 +46,8 @@ export interface LaneInfo {
 export interface ViewContext {
   /** Element popovers are placed in. */
   host: HTMLElement;
+  /** Summary panel on the right of the main pane, when there is room for it. */
+  panel?: HTMLElement;
   index: DayIndex;
   lanes: LaneInfo[];
   source: LaneSource;

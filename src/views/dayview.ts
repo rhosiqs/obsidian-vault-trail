@@ -6,6 +6,7 @@ import { I } from "../ui/icons";
 import { batchMarkSvg, legend, markSvg } from "../ui/marks";
 import { openDatePicker } from "../ui/datepicker";
 import type { ViewContext } from "./context";
+import { renderPanel } from "./panel";
 import { cardKeys, cardMatches, fileCard, laneHeaders, settingsButton, sourceSwitch, textButton, viewSwitch } from "./common";
 
 interface Block {
@@ -70,6 +71,7 @@ export function renderDayView(ctx: ViewContext, root: HTMLElement): HTMLElement 
   const laneKeys = ctx.lanes.map((l) => l.key);
   const laneArea = ctx.lanes.length * C.laneW;
   const items = dayItems(ctx, day).sort((a, b) => a.t0 - b.t0);
+  if (ctx.panel) renderPanel(ctx, ctx.panel, items.map((i) => i.card));
   const stats = dayStats(ctx.index.units(day));
   const streak = ctx.index.streak(day);
 
@@ -105,7 +107,7 @@ export function renderDayView(ctx: ViewContext, root: HTMLElement): HTMLElement 
         h("div", { cls: "at-daynav" }, prev, dateBtn, next),
         todayBtn,
         detailBtn,
-        h("div", { cls: "at-tool-end" }, h("span", { cls: "at-faint", text: "Lanes" }), sourceSwitch(ctx), settingsButton(ctx)),
+        h("div", { cls: "at-tool-end" }, ...(ctx.panel ? [] : [h("span", { cls: "at-faint", text: "Lanes" }), sourceSwitch(ctx)]), settingsButton(ctx)),
       );
   root.appendChild(toolbar);
 
