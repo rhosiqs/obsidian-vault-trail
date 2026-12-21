@@ -109,7 +109,10 @@ export function renderDayView(ctx: ViewContext, root: HTMLElement): HTMLElement 
       );
   root.appendChild(toolbar);
 
-  const sum = [
+  const sum = stats.estimatedOnly ? [
+    plural(stats.estFiles, "estimated entry", "estimated entries"),
+    "from file dates, so there are no times, words or sessions",
+  ] : [
     plural(stats.events, "event"),
     plural(stats.files, "file"),
     `+${fmtNum(stats.wordsAdded)} words`,
@@ -177,7 +180,7 @@ export function renderDayView(ctx: ViewContext, root: HTMLElement): HTMLElement 
         "div",
         { cls: ["at-hour", b.act ? "is-active" : "is-folded"], style: { top: b.y, height: b.h } },
         h("span", { cls: "at-hour-label at-mono", style: { width: C.dateW }, text: !b.act ? `${pad(b.h0)}–${pad(b.h1)}` : label }),
-        !b.act && !narrow ? h("span", { cls: "at-hour-note", style: { left: C.dateW + laneArea + C.cardGap }, text: `No activity · ${plural(b.h1 - b.h0, "hour")}` }) : null,
+        !b.act && !narrow && laneArea > 120 ? h("span", { cls: "at-hour-note", style: { left: C.dateW, width: laneArea } }, h("span", { text: `No activity · ${plural(b.h1 - b.h0, "hour")}` })) : null,
       ),
     );
   }

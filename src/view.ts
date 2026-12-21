@@ -16,7 +16,7 @@ export const NARROW_WIDTH = 520;
 
 export function initialState(): UIState {
   const d = today();
-  return { mode: "timeline", day: d, span: "y", metric: "total", filters: { ...EMPTY_FILTERS }, back: "timeline", loadedDays: 90, openBatches: {} };
+  return { mode: "timeline", day: d, span: "y", metric: "total", filters: { ...EMPTY_FILTERS }, back: "timeline", loadedDays: 90, openBatches: {}, collapsed: {} };
 }
 
 /** Renders one mode into a fresh root. Shared by the Obsidian view and the tests. */

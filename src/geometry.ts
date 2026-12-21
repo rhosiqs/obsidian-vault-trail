@@ -47,10 +47,22 @@ export function densities(imp: Impulse[], o: ViolinOptions, extraStops: number[]
   return { ys, dens, max };
 }
 
-/** Width of a lane's violin at each sample. */
+/**
+ * Width of a lane's violin at each sample. A quarter of the width follows "is there activity
+ * here at all" (one small event already reaches it), the rest follows how busy it is compared
+ * with the busiest point, so a quiet lane still shows its shape next to a very busy one.
+ */
 export function widths(dens: number[], max: number, o: ViolinOptions): number[] {
-  return dens.map((v) => o.minW + (o.maxW - o.minW) * (max > 0 ? Math.pow(v / max, 0.7) : 0));
+  const span = o.maxW - o.minW;
+  return dens.map((v) => {
+    if (max <= 0 || v <= 0) return o.minW;
+    const presence = Math.min(1, v / PRESENCE_UNIT);
+    return o.minW + span * (0.25 * presence + 0.75 * Math.pow(v / max, 0.7));
+  });
 }
+
+/** Density of one small event at its centre; weights are 1 per small event. */
+export const PRESENCE_UNIT = 0.6;
 
 function smooth(pts: [number, number][]): string {
   let d = "";

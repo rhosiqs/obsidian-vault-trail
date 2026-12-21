@@ -8,6 +8,11 @@ const LANES = ["#reading", "#exp", "#course/olericulture", "#personal/journal", 
 const params = new URLSearchParams(location.search);
 const TODAY = today();
 const data = params.get("empty") ? { records: [], trackingStart: Date.now() } : sampleRecords(TODAY);
+if (params.get("busy")) {
+  const base = new Date(); base.setHours(0, 0, 0, 0);
+  for (let i = 0; i < 30; i++) data.records.push({ id: "busyday" + i, t: base.getTime() - 4 * 86400000 + 8 * 3600000 + i * 900000, kind: i % 3 ? "edited" : "created", path: `Daily/2025-01-${String(i + 1).padStart(2, "0")}.md`, folder: "Daily", tags: i % 2 ? ["#idea"] : [], est: true });
+  data.records.sort((a, b) => a.t - b.t);
+}
 const narrow = params.get("w") === "360";
 const width = Number(params.get("w") ?? 1280);
 const container = document.getElementById("app") as HTMLElement;
