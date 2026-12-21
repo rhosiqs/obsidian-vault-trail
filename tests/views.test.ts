@@ -242,3 +242,35 @@ describe("No tag lane and filter", () => {
     expect(names).not.toContain("RNA-seq run 07 – drought.md");
   });
 });
+
+describe("folding busy days", () => {
+  function busy(n: number) {
+    const records = sampleRecords(TODAY);
+    const base = new Date();
+    base.setHours(0, 0, 0, 0);
+    const t0 = base.getTime() - 3 * 86400000 + 9 * 3600000;
+    for (let i = 0; i < n; i++) records.records.push({ id: `busy${i}`, t: t0 + i * 120_000, kind: "created", path: `Daily/busy ${i}.md`, folder: "Daily", tags: ["#exp"], est: true });
+    records.records.sort((a, b) => a.t - b.t);
+    return records;
+  }
+  it("folds a day with many changes by default and unfolds it on click", () => {
+    const h = harness({}, false, busy(20));
+    const folded = h.container.querySelector<HTMLElement>(".at-card.is-folded");
+    expect(folded?.textContent).toContain("21 changes");
+    folded?.click();
+    expect(h.container.querySelector(".at-card.is-folded")).toBeNull();
+    expect(h.container.textContent).toContain("busy 19.md");
+    h.container.querySelector<HTMLElement>(".at-fold")?.click();
+  });
+  it("offers a fold triangle on days with a few changes", () => {
+    const h = harness({}, false, busy(4));
+    const fold = h.container.querySelector<HTMLElement>('.at-row[data-day] .at-fold');
+    expect(fold).not.toBeNull();
+    fold?.click();
+    expect(h.container.querySelector(".at-card.is-folded")).not.toBeNull();
+  });
+  it("shows no date labels on days without changes", () => {
+    const h = harness();
+    for (const g of h.container.querySelectorAll(".at-gap .at-date")) expect(g.textContent).toBe("");
+  });
+});

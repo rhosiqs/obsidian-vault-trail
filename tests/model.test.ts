@@ -171,3 +171,14 @@ describe("No tag lane", () => {
     expect(idx.allTags.get("")).toBe(1);
   });
 });
+
+describe("violin widths", () => {
+  it("gives a lane with one small event a visible bulge next to a very busy lane", async () => {
+    const { widths } = await import("../src/geometry");
+    const o = { laneCount: 2, laneW: 76, height: 100, step: 8, sigma: 34, minW: 1.5, maxW: 44 };
+    const [quiet, busy] = widths([0.6, 60], 60, o);
+    expect(quiet).toBeGreaterThan(10);
+    expect(busy).toBeCloseTo(44);
+    expect(widths([0], 60, o)[0]).toBe(1.5);
+  });
+});

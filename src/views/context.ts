@@ -30,6 +30,8 @@ export interface UIState {
   scrollTo?: string;
   /** Batch groups expanded in Day detail: id → number of files shown. */
   openBatches: Record<string, number>;
+  /** Days the user folded (true) or unfolded (false) in the timeline. */
+  collapsed: Record<string, boolean>;
   /** Heatmap cell with keyboard focus. */
   heatFocus?: string;
 }

@@ -41,10 +41,21 @@ export const LOAD_STEP = 30;
 
 type Row =
   | { type: "month"; h: number; label: string }
-  | { type: "gap"; h: number; label: string; dates: string; from: string; to: string }
+  | { type: "gap"; h: number; label: string; from: string; to: string }
   | { type: "mark"; h: number; label: string; dashed: boolean }
   | { type: "load"; h: number }
-  | { type: "event"; h: number; day: string; card: Card; first: boolean };
+  | { type: "event"; h: number; day: string; card: Card; first: boolean; foldable: boolean }
+  | { type: "folded"; h: number; day: string; cards: Card[] };
+
+/** Days with at least this many cards get a fold triangle. */
+export const FOLDABLE_MIN = 3;
+/** Days with more cards than this start folded. */
+export const AUTO_FOLD_OVER = 12;
+
+export function isFolded(ctx: ViewContext, day: string, n: number): boolean {
+  if (n < FOLDABLE_MIN) return false;
+  return ctx.state.collapsed[day] ?? n > AUTO_FOLD_OVER;
+}
 
 interface Built {
   rows: Row[];
@@ -98,7 +109,6 @@ export function buildRows(ctx: ViewContext, L: TimelineLayout): Built {
       type: "gap",
       h: L.gapH,
       label: n > 1 ? `No activity · ${n} days` : "No activity",
-      dates: dateRange(gap.from, gap.to),
       from: gap.from,
       to: gap.to,
     });
@@ -130,11 +140,10 @@ export function buildRows(ctx: ViewContext, L: TimelineLayout): Built {
     const w: Record<number, number> = {};
     // newest first within the day reads like the rest of the timeline
     const ordered = [...cards].sort((a, b) => b.t - a.t);
-    ordered.forEach((c, i) => {
-      matches++;
-      for (const l of cardLanes(c, laneKeys, ctx.source)) w[l] = (w[l] ?? 0) + (c.kind === "batch" ? 3 : c.size + 1) * (c.est ? 0.6 : 1);
-      push({ type: "event", h: L.evH, day: d, card: c, first: i === 0 });
-    });
+    for (const c of ordered) for (const l of cardLanes(c, laneKeys, ctx.source)) w[l] = (w[l] ?? 0) + (c.kind === "batch" ? 3 : c.size + 1) * (c.est ? 0.6 : 1);
+    matches += ordered.length;
+    if (isFolded(ctx, d, ordered.length)) push({ type: "folded", h: L.evH, day: d, cards: ordered });
+    else ordered.forEach((c, i) => push({ type: "event", h: L.evH, day: d, card: c, first: i === 0, foldable: ordered.length >= FOLDABLE_MIN }));
     impulses.push({ y: (y0 + y) / 2, w });
   }
   flushGap();
@@ -142,7 +151,17 @@ export function buildRows(ctx: ViewContext, L: TimelineLayout): Built {
   return { rows, impulses, split, height: y, matches, more };
 }
 
-function dateCell(ctx: ViewContext, day: string, L: TimelineLayout): HTMLElement {
+function foldButton(ctx: ViewContext, day: string, folded: boolean, n: number): HTMLElement {
+  const b = h(
+    "button",
+    { cls: ["at-fold", folded && "is-folded"], attr: { type: "button", "aria-expanded": String(!folded), "aria-label": `${folded ? "Show" : "Hide"} the ${n} changes on ${day}`, title: folded ? "Show this day's changes" : "Fold this day" } },
+    icon(folded ? I.right : I.down, 12),
+  );
+  b.addEventListener("click", () => ctx.set({ collapsed: { ...ctx.state.collapsed, [day]: !folded } }));
+  return b;
+}
+
+function dateCell(ctx: ViewContext, day: string, L: TimelineLayout, fold?: { folded: boolean; n: number }): HTMLElement {
   const d = parseDay(day);
   const isToday = day === ctx.today;
   const b = h(
@@ -152,7 +171,7 @@ function dateCell(ctx: ViewContext, day: string, L: TimelineLayout): HTMLElement
     h("span", { cls: ["at-date-wd", isToday && "is-today"], text: isToday ? "Today" : WEEKDAYS_SHORT[d.getDay()] }),
   );
   b.addEventListener("click", () => ctx.set({ mode: "detail", day, back: "timeline" }));
-  return h("div", { cls: "at-date", style: { width: L.dateW } }, b);
+  return h("div", { cls: ["at-date", !!fold && "has-fold"], style: { width: L.dateW } }, fold ? foldButton(ctx, day, fold.folded, fold.n) : null, b);
 }
 
 function eventRow(ctx: ViewContext, r: Extract<Row, { type: "event" }>, L: TimelineLayout): HTMLElement {
@@ -177,9 +196,60 @@ function eventRow(ctx: ViewContext, r: Extract<Row, { type: "event" }>, L: Timel
   return h(
     "div",
     { cls: ["at-row", "at-ev", r.first && "is-first"], style: { height: L.evH }, attr: { "data-day": r.day } },
-    r.first ? dateCell(ctx, r.day, L) : h("div", { cls: "at-date", style: { width: L.dateW } }),
+    r.first ? dateCell(ctx, r.day, L, r.foldable ? { folded: false, n: ctx.index.cards(r.day).length } : undefined) : h("div", { cls: "at-date", style: { width: L.dateW } }),
     cell,
     h("div", { cls: "at-card-cell", style: { "padding-left": L.cardGap } }, fileCard(ctx, c, L.maxTags)),
+  );
+}
+
+/** One row standing for a folded day: a mark on every lane with activity and a summary card. */
+function foldedRow(ctx: ViewContext, r: Extract<Row, { type: "folded" }>, L: TimelineLayout): HTMLElement {
+  const laneKeys = ctx.lanes.map((l) => l.key);
+  const laneArea = ctx.lanes.length * L.laneW;
+  const lanes = new Set<number>();
+  for (const c of r.cards) for (const l of cardLanes(c, laneKeys, ctx.source)) lanes.add(l);
+  const allEst = r.cards.every((c) => c.est);
+  const size = L.sizes[2];
+  const cell = h("div", { cls: "at-lanes-cell", style: { width: laneArea } });
+  if (lanes.size) {
+    const minLane = Math.min(...lanes);
+    const lx = minLane * L.laneW + L.laneW / 2 + size / 2 + 3;
+    cell.appendChild(h("div", { cls: "at-connector", style: { left: lx, top: Math.round(L.evH / 2), width: Math.max(0, laneArea - lx + L.cardGap) } }));
+    for (const l of lanes) {
+      const m = markSvg("created", ctx.lanes[l].color, size, allEst);
+      m.style.left = `${l * L.laneW + L.laneW / 2 - size / 2}px`;
+      m.style.top = `${(L.evH - size) / 2}px`;
+      cell.appendChild(m);
+    }
+  }
+  const counts = new Map<string, number>();
+  let files = 0;
+  for (const c of r.cards) {
+    const k = c.kind === "batch" ? "batch" : c.kind;
+    counts.set(k, (counts.get(k) ?? 0) + 1);
+    files += c.kind === "batch" ? (c.count ?? 1) : 1;
+  }
+  const order = ["created", "edited", "deleted", "renamed", "moved", "batch"];
+  const parts = order.filter((k) => counts.has(k)).map((k) => `${counts.get(k)} ${k === "batch" ? (counts.get(k) === 1 ? "batch" : "batches") : k}`);
+  const card = h(
+    "button",
+    { cls: ["at-card", "is-folded", allEst && "is-est"], attr: { type: "button", "aria-label": `${r.cards.length} changes folded. Show them.` } },
+    h(
+      "span",
+      { cls: "at-card-top" },
+      icon(I.right, 13, "at-icon at-card-icon"),
+      h("span", { cls: "at-card-name at-ell", text: `${r.cards.length} changes · ${files} ${files === 1 ? "file" : "files"}` }),
+      allEst ? h("span", { cls: "at-pill is-dashed", text: "Estimated" }) : null,
+    ),
+    h("span", { cls: "at-card-sum at-ell", text: `${parts.join(" · ")} · folded` }),
+  );
+  card.addEventListener("click", () => ctx.set({ collapsed: { ...ctx.state.collapsed, [r.day]: false } }));
+  return h(
+    "div",
+    { cls: "at-row at-ev is-first is-folded-row", style: { height: L.evH }, attr: { "data-day": r.day } },
+    dateCell(ctx, r.day, L, { folded: true, n: r.cards.length }),
+    cell,
+    h("div", { cls: "at-card-cell", style: { "padding-left": L.cardGap } }, card),
   );
 }
 
@@ -325,10 +395,10 @@ export function renderTimeline(ctx: ViewContext, root: HTMLElement): HTMLElement
       list.appendChild(
         h(
           "div",
-          { cls: "at-row at-gap", style: { height: r.h }, attr: { "data-day": r.to, "data-from": r.from } },
-          h("div", { cls: "at-date at-ell", style: { width: L.dateW }, text: ctx.narrow ? "" : r.dates, attr: { title: r.dates } }),
+          { cls: "at-row at-gap", style: { height: r.h }, attr: { "data-day": r.to, "data-from": r.from, title: dateRange(r.from, r.to) } },
+          h("div", { cls: "at-date", style: { width: L.dateW } }),
           h("div", { style: { width: laneArea, flex: "none" } }),
-          h("div", { cls: "at-gap-label" }, h("span", { cls: "at-gap-dash", attr: { "aria-hidden": "true" } }), ctx.narrow ? `${r.dates} · ${r.label.replace("No activity · ", "")}` : r.label),
+          h("div", { cls: "at-gap-label" }, h("span", { cls: "at-gap-dash", attr: { "aria-hidden": "true" } }), r.label),
         ),
       );
     } else if (r.type === "mark") {
@@ -343,11 +413,13 @@ export function renderTimeline(ctx: ViewContext, root: HTMLElement): HTMLElement
       );
     } else if (r.type === "load") {
       list.appendChild(h("div", { cls: "at-row at-load", style: { height: r.h, "padding-left": L.dateW + laneArea + L.cardGap }, attr: { role: "status" } }, icon(I.spinner, 13, "at-icon at-spin"), "Loading earlier activity…"));
+    } else if (r.type === "folded") {
+      list.appendChild(foldedRow(ctx, r, L));
     } else {
       list.appendChild(eventRow(ctx, r, L));
     }
   }
-  cardKeys(list, ".at-card, .at-date-btn");
+  cardKeys(list, ".at-card, .at-date-btn, .at-fold");
 
   if (built.more) {
     let loading = false;
