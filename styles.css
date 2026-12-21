@@ -1,4 +1,4 @@
-/* Activity Timeline
+/* Vault Trail
  * Two looks share this stylesheet: "composed" (the plugin's own) and "Follow Obsidian theme".
  * composed sets Obsidian-style variables on the plugin's root only; Follow Obsidian theme
  * leaves them to the installed theme. Plugin-owned colours use --at-* names.
@@ -448,3 +448,28 @@ button[class^="at-"]:disabled, button[class*=" at-"]:disabled, button[class*=" a
 .at-radio.is-on .at-radio-dot { border-color: var(--at-accent); }
 .at-radio.is-on .at-radio-dot::after { content: ""; position: absolute; inset: 2px; border-radius: 50%; background: var(--at-accent); }
 .at-colour-pop .at-pop-find { margin: 4px 8px; }
+
+/* summary panel (main pane, Timeline and Day view) */
+.theme-dark .at-root { --at-ev-created: #5bb98c; --at-ev-edited: #6e9be0; --at-ev-deleted: #e0605a; --at-ev-moved: #a88be0; --at-ev-batch: #4fb3c2; }
+.theme-light .at-root { --at-ev-created: #2e8a5f; --at-ev-edited: #3b66b0; --at-ev-deleted: #c2443d; --at-ev-moved: #7556b8; --at-ev-batch: #1e7f8e; }
+.at-root.has-panel { flex-direction: row; }
+.at-main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; position: relative; }
+.at-side { width: 248px; flex: none; overflow-y: auto; padding: 18px 20px 24px; border-left: 1px solid var(--background-modifier-border); display: flex; flex-direction: column; gap: 26px; }
+.at-side-title { font-size: 10px; line-height: 12px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: var(--text-faint); }
+.at-side-sec > .at-side-title { display: block; margin-bottom: 6px; }
+.at-side-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; gap: 8px; }
+.at-side-type { display: flex; flex-direction: column; gap: 6px; padding: 6px 0; }
+.at-side-line { display: flex; justify-content: space-between; align-items: center; font-size: 13px; gap: 8px; }
+.at-side-name { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.at-side-count { color: var(--text-muted); flex: none; }
+.at-ev-swatch { width: 8px; height: 8px; border-radius: 2px; flex: none; }
+.at-side-track { height: 3px; border-radius: 2px; background: var(--background-modifier-active, var(--at-seg-track)); }
+.at-side-bar { height: 3px; border-radius: 2px; }
+.is-created.at-ev-swatch, .is-created.at-side-bar { background: var(--at-ev-created); }
+.is-edited.at-ev-swatch, .is-edited.at-side-bar { background: var(--at-ev-edited); }
+.is-deleted.at-ev-swatch, .is-deleted.at-side-bar { background: var(--at-ev-deleted); }
+.is-moved.at-ev-swatch, .is-moved.at-side-bar { background: var(--at-ev-moved); }
+.is-batch.at-ev-swatch, .is-batch.at-side-bar { background: var(--at-ev-batch); }
+.at-side-lane { display: flex; align-items: center; gap: 8px; padding: 5px 0; font-size: 13px; }
+.at-side-dot { width: 8px; height: 8px; flex: none; border-radius: 50%; }
+.at-side-lane-name { flex: 1; }

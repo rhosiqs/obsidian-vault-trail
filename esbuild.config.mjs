@@ -4,7 +4,7 @@ import { builtinModules } from "node:module";
 const prod = process.argv[2] === "production";
 
 const banner = `/*
-Activity Timeline for Obsidian
+Vault Trail for Obsidian
 Copyright (C) 2026 rhosiqs
 Licensed under GPL-3.0-only. Built with esbuild; see the repository for source.
 */`;

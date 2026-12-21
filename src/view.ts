@@ -7,11 +7,12 @@ import { EMPTY_FILTERS, type Filters, type Mode, type UIState, type ViewContext 
 import { renderDayDetail } from "./views/daydetail";
 import { renderDayView } from "./views/dayview";
 import { renderHeatmap } from "./views/heatmap";
+import { hasPanel, PANEL_W } from "./views/panel";
 import { openJump, renderTimeline, scrollToDay } from "./views/timeline";
 import type ActivityTimelinePlugin from "./main";
 
-export const VIEW_TYPE = "activity-timeline";
-export const ICON = "activity-timeline";
+export const VIEW_TYPE = "vault-trail";
+export const ICON = "vault-trail";
 export const NARROW_WIDTH = 520;
 
 export function initialState(): UIState {
@@ -26,20 +27,31 @@ export function renderInto(container: HTMLElement, ctx: ViewContext, look: strin
   root.setAttribute("data-mode", ctx.state.mode);
   root.tabIndex = -1;
   container.replaceChildren(root);
-  const ctxWithHost: ViewContext = { ...ctx, host: root };
+  let main = root;
+  let ctxWithHost: ViewContext = { ...ctx, host: root };
+  if (hasPanel(ctx.narrow, ctx.state.mode, ctx.width)) {
+    root.classList.add("has-panel");
+    main = document.createElement("div");
+    main.className = "at-main";
+    const panel = document.createElement("aside");
+    panel.className = "at-side";
+    panel.setAttribute("aria-label", "Summary");
+    root.append(main, panel);
+    ctxWithHost = { ...ctxWithHost, width: ctx.width - PANEL_W, panel };
+  }
   let scroll: HTMLElement;
   switch (ctx.state.mode) {
     case "day":
-      scroll = renderDayView(ctxWithHost, root);
+      scroll = renderDayView(ctxWithHost, main);
       break;
     case "heatmap":
-      scroll = renderHeatmap(ctxWithHost, root);
+      scroll = renderHeatmap(ctxWithHost, main);
       break;
     case "detail":
-      scroll = renderDayDetail(ctxWithHost, root);
+      scroll = renderDayDetail(ctxWithHost, main);
       break;
     default:
-      scroll = renderTimeline(ctxWithHost, root);
+      scroll = renderTimeline(ctxWithHost, main);
   }
   return { root, scroll };
 }
@@ -65,7 +77,7 @@ export class ActivityView extends ItemView {
   }
 
   getDisplayText(): string {
-    return "Activity Timeline";
+    return "Vault Trail";
   }
 
   getIcon(): string {

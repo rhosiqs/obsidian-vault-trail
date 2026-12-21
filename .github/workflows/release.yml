@@ -57,4 +57,4 @@ jobs:
         run: |
           gh release create "${{ steps.v.outputs.tag }}" main.js manifest.json styles.css \
             --target "$GITHUB_SHA" --title "${{ steps.v.outputs.tag }}" ${{ steps.v.outputs.pre }} \
-            --notes "To install, copy main.js, manifest.json and styles.css into <vault>/.obsidian/plugins/activity-timeline/ and turn the plugin on in Settings > Community plugins."
+            --notes "To install, copy main.js, manifest.json and styles.css into <vault>/.obsidian/plugins/vault-trail/ and turn the plugin on in Settings > Community plugins."

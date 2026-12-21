@@ -1,5 +1,6 @@
 import { addIcon, type MarkdownView, Notice, normalizePath, Plugin, TAbstractFile, TFile, TFolder, getAllTags } from "obsidian";
 import { dayKey } from "./dates";
+import { importOldData } from "./migrate";
 import { toCSV, toJSON } from "./export";
 import { ActivityLog, buildEstimated, emptyLog, sanitizeLog, type FileDates } from "./log";
 import { DayIndex, NO_TAG, tagLabel, topKeys } from "./model";
@@ -14,7 +15,8 @@ const LOG_FILE = "activity-log.json";
 const SAVE_DELAY = 2000;
 /** Modifies of closed files this soon after a rename are Obsidian updating links. */
 const LINK_UPDATE_WINDOW = 3000;
-const ICON_SVG = `<g transform="scale(6.25)" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 3.5v9M2.5 5h4M2.5 8h7M2.5 11h5M8.5 5h0M11.5 8h0M9.5 11h0"/></g>`;
+/** Vault Trail mark: a winding trail from a start dot to a small flag (16-unit grid, scaled to Obsidian's 100). */
+const ICON_SVG = `<g transform="scale(6.25)" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 13.6c.4-2.6 2.2-3.4 4.4-3.9 2.3-.5 3.6-1.6 3.9-4.1M3.2 13.6m-1.3 0a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0-2.6 0M11.5 4.2l.1-1.8M11.6 2.4l2 .9-1.9.9"/></g>`;
 
 export default class ActivityTimelinePlugin extends Plugin {
   settings: Settings = { ...DEFAULT_SETTINGS };
@@ -36,6 +38,7 @@ export default class ActivityTimelinePlugin extends Plugin {
     this.settingsTab = new SettingsTab(this.app, this);
     this.addSettingTab(this.settingsTab);
 
+    this.addRibbonIcon(ICON, "Open Vault Trail", () => void this.activate());
     this.addCommand({ id: "open-timeline", name: "Open timeline", callback: () => void this.activate("timeline") });
     this.addCommand({ id: "open-day-view", name: "Open day view", callback: () => void this.activate("day") });
     this.addCommand({ id: "open-heatmap", name: "Open heatmap", callback: () => void this.activate("heatmap") });
@@ -59,7 +62,19 @@ export default class ActivityTimelinePlugin extends Plugin {
     return normalizePath(`${this.manifest.dir ?? `.obsidian/plugins/${this.manifest.id}`}/${LOG_FILE}`);
   }
 
+  /** Copies history and settings over once from the folder used before the rename. */
+  private async importFromOldFolder(): Promise<void> {
+    try {
+      if (await importOldData(this.app.vault.adapter, this.manifest.dir)) {
+        new Notice("Vault Trail: copied your history and settings from the old Activity Timeline folder. You can remove that plugin now.");
+      }
+    } catch (e) {
+      console.error("Vault Trail: could not copy data from the old plugin folder.", e);
+    }
+  }
+
   async loadSettings(): Promise<void> {
+    await this.importFromOldFolder();
     const raw = ((await this.loadData()) ?? {}) as Partial<Settings>;
     this.settings = { ...DEFAULT_SETTINGS, ...raw };
     this.settings.mergeMinutes = Math.max(1, Math.min(60, Number(this.settings.mergeMinutes) || 10));
@@ -81,7 +96,7 @@ export default class ActivityTimelinePlugin extends Plugin {
       if (await this.app.vault.adapter.exists(path)) data = sanitizeLog(JSON.parse(await this.app.vault.adapter.read(path)), now);
       else this.firstRun = true;
     } catch (e) {
-      console.error("Activity Timeline: could not read the activity log; starting a new one.", e);
+      console.error("Vault Trail: could not read the activity log; starting a new one.", e);
       // keep the unreadable file so nothing is lost
       try {
         await this.app.vault.adapter.rename(path, `${path}.unreadable-${now}`);
@@ -353,9 +368,9 @@ export default class ActivityTimelinePlugin extends Plugin {
   async exportHistory(kind: "json" | "csv"): Promise<void> {
     const now = Date.now();
     const content = kind === "json" ? toJSON(this.log.data, now) : toCSV(this.log.records);
-    let name = `Activity Timeline export ${dayKey(now)}.${kind}`;
+    let name = `Vault Trail export ${dayKey(now)}.${kind}`;
     let i = 2;
-    while (this.app.vault.getAbstractFileByPath(name)) name = `Activity Timeline export ${dayKey(now)} (${i++}).${kind}`;
+    while (this.app.vault.getAbstractFileByPath(name)) name = `Vault Trail export ${dayKey(now)} (${i++}).${kind}`;
     await this.app.vault.create(name, content);
     new Notice(`Exported ${this.log.records.length.toLocaleString("en-US")} entries to “${name}”.`);
   }

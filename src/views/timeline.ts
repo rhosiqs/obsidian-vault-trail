@@ -7,6 +7,7 @@ import { legend, markSvg, batchMarkSvg } from "../ui/marks";
 import { closePopovers } from "../ui/menu";
 import { openDatePicker } from "../ui/datepicker";
 import type { ViewContext } from "./context";
+import { renderPanel } from "./panel";
 import { cardKeys, cardMatches, fileCard, filterChips, filterControls, filtersActive, laneHeaders, settingsButton, sourceSwitch, textButton, viewSwitch } from "./common";
 
 export interface TimelineLayout {
@@ -64,6 +65,8 @@ interface Built {
   height: number;
   matches: number;
   more: boolean;
+  /** Every card the rows show, for the summary panel. */
+  cards: Card[];
 }
 
 /** Turns the loaded days into rows, newest first. */
@@ -86,6 +89,7 @@ export function buildRows(ctx: ViewContext, L: TimelineLayout): Built {
   let split: number | null = null;
   let lastMonth: string | null = null;
   let matches = 0;
+  const shown: Card[] = [];
   let gap: { from: string; to: string } | null = null;
   let markedRecent = false;
   let markedTrack = false;
@@ -130,6 +134,7 @@ export function buildRows(ctx: ViewContext, L: TimelineLayout): Built {
       markedTrack = true;
     }
     const cards = ctx.index.cards(d).filter((c) => cardMatches(c, f));
+    shown.push(...cards);
     if (!cards.length) {
       if (!filtering) gap = gap ? { from: d, to: gap.to } : { from: d, to: d };
       continue;
@@ -148,7 +153,7 @@ export function buildRows(ctx: ViewContext, L: TimelineLayout): Built {
   }
   flushGap();
   if (more) push({ type: "load", h: L.loadH });
-  return { rows, impulses, split, height: y, matches, more };
+  return { rows, impulses, split, height: y, matches, more, cards: shown };
 }
 
 function foldButton(ctx: ViewContext, day: string, folded: boolean, n: number): HTMLElement {
@@ -258,7 +263,7 @@ function firstRun(ctx: ViewContext): HTMLElement {
   return h(
     "div",
     { cls: "at-panel at-first" },
-    h("div", { cls: "at-panel-title" }, icon(I.app, 16, "at-icon at-accent"), "Activity Timeline is recording"),
+    h("div", { cls: "at-panel-title" }, icon(I.app, 16, "at-icon at-accent"), "Vault Trail is recording"),
     h("p", { text: "From now on, every create, edit, delete, rename and move in this vault shows up here, newest day first." }),
     h(
       "div",
@@ -294,10 +299,12 @@ function noResults(ctx: ViewContext): HTMLElement {
 
 export function renderToolbar(ctx: ViewContext, root: HTMLElement): HTMLElement {
   const { search, menus } = filterControls(ctx);
+  // beside the summary panel the main pane is narrower, so these two fold to icons sooner
+  const compact = ctx.narrow || (!!ctx.panel && ctx.width < 1080);
   const backToday = textButton("Back to today", I.today, () => {
     ctx.set({ scrollTo: ctx.today });
-  }, ctx.narrow);
-  const jump = textButton("Jump to date", I.calendar, (b) => openJump(ctx, root, b), ctx.narrow);
+  }, compact);
+  const jump = textButton("Jump to date", I.calendar, (b) => openJump(ctx, root, b), compact);
   jump.classList.add("at-jump");
   jump.setAttribute("aria-haspopup", "dialog");
   if (ctx.narrow) {
@@ -318,7 +325,7 @@ export function renderToolbar(ctx: ViewContext, root: HTMLElement): HTMLElement 
     jump,
     search,
     ...menus,
-    h("div", { cls: "at-tool-end" }, sourceSwitch(ctx), settingsButton(ctx)),
+    h("div", { cls: "at-tool-end" }, ctx.panel ? null : sourceSwitch(ctx), settingsButton(ctx)),
   );
 }
 
@@ -363,6 +370,7 @@ export function renderTimeline(ctx: ViewContext, root: HTMLElement): HTMLElement
   if (ctx.showFirstRun) scroll.appendChild(firstRun(ctx));
 
   const built = buildRows(ctx, L);
+  if (ctx.panel) renderPanel(ctx, ctx.panel, built.cards);
   if (filtersActive(ctx.state.filters) && built.matches === 0) {
     scroll.appendChild(noResults(ctx));
     return scroll;

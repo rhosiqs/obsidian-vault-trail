@@ -31,7 +31,7 @@ export function toCSV(records: ActivityRecord[]): string {
 export function toJSON(log: LogData, exportedAt: number): string {
   return JSON.stringify(
     {
-      format: "activity-timeline-export",
+      format: "vault-trail-export",
       version: 1,
       exportedAt: new Date(exportedAt).toISOString(),
       trackingStart: new Date(log.trackingStart).toISOString(),
