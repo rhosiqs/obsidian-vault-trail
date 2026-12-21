@@ -506,3 +506,12 @@ button[class^="at-"]:disabled, button[class*=" at-"]:disabled, button[class*=" a
 .theme-light .at-root.at-obsidian { --at-card-bg: #ffffff; }
 .at-heat-summary strong { font-size: 17px; }
 .is-narrow .at-heat-summary strong { font-size: inherit; }
+
+/* git-style word counts */
+.theme-dark .at-root { --at-diff-add: #5bb98c; --at-diff-del: #e0605a; }
+.theme-light .at-root { --at-diff-add: #2e8a5f; --at-diff-del: #c2443d; }
+.at-diff { display: inline-flex; gap: 5px; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.at-diff-add { color: var(--at-diff-add); }
+.at-diff-del { color: var(--at-diff-del); }
+.at-diff.is-net { color: var(--text-faint); }
+.at-detail-chips .at-diff { align-self: center; margin-right: 4px; }

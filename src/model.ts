@@ -112,11 +112,11 @@ export function batchSummary(u: Extract<Unit, { type: "batch" }>): string {
 }
 
 /** Text pieces describing a delta: "+640 words", "2 tasks done"... */
-export function deltaParts(d: Delta | undefined, withTagNames = false): string[] {
+export function deltaParts(d: Delta | undefined, withTagNames = false, skipWords = false): string[] {
   if (!d) return [];
   const out: string[] = [];
-  if (d.wordsAdded) out.push(`+${plural(d.wordsAdded, "word")}`);
-  if (d.wordsRemoved) out.push(`−${plural(d.wordsRemoved, "word")}`);
+  if (!skipWords && d.wordsAdded) out.push(`+${plural(d.wordsAdded, "word")}`);
+  if (!skipWords && d.wordsRemoved) out.push(`−${plural(d.wordsRemoved, "word")}`);
   if (d.tasksDone) out.push(`${plural(d.tasksDone, "task")} done`);
   if (d.tasksAdded) out.push(`${plural(d.tasksAdded, "task")} added`);
   if (d.linksAdded) out.push(`+${plural(d.linksAdded, "link")}`);
@@ -143,6 +143,8 @@ export interface Card {
   folder: string;
   tags: string[];
   delta: Delta;
+  /** Words added and removed, for created, edited and deleted cards. */
+  diff?: WordDiff;
   amount: number;
   est: boolean;
   /** 0 small, 1 medium, 2 large, 3 batch */
@@ -151,6 +153,39 @@ export interface Card {
 }
 
 const KIND_RANK: Record<Kind, number> = { deleted: 5, created: 4, moved: 3, renamed: 2, edited: 1 };
+
+/**
+ * Words added and removed by an event. `exact` is false when only the net change is known,
+ * because the text before the change was not in memory (Sync, another app, Obsidian closed).
+ */
+export interface WordDiff {
+  add: number;
+  del: number;
+  exact: boolean;
+}
+
+/** Word counts for one record: created +N −0, deleted +0 −N, edited from its delta. */
+export function recordDiff(r: ActivityRecord): WordDiff | undefined {
+  if (r.est) return undefined;
+  if (r.kind === "created") return { add: r.delta?.wordsAdded ?? 0, del: 0, exact: true };
+  if (r.kind === "deleted") return { add: 0, del: r.lastWords ?? 0, exact: true };
+  if (r.kind === "edited") return { add: r.delta?.wordsAdded ?? 0, del: r.delta?.wordsRemoved ?? 0, exact: !!r.wordsExact };
+  return undefined;
+}
+
+function cardDiff(c: Card): WordDiff | undefined {
+  if (c.est || c.kind === "batch" || c.kind === "renamed" || c.kind === "moved") return undefined;
+  const out: WordDiff = { add: 0, del: 0, exact: true };
+  for (const u of c.units) {
+    if (u.type !== "single") continue;
+    const d = recordDiff(u.rec);
+    if (!d) continue;
+    out.add += d.add;
+    out.del += d.del;
+    if (!d.exact) out.exact = false;
+  }
+  return out;
+}
 
 export function cardTitle(path: string | null): string {
   return path ? baseName(path) : "File name hidden";
@@ -224,6 +259,7 @@ export function cardsForDay(day: string, units: Unit[]): Card[] {
     if (c.kind === "batch") continue;
     c.title = cardTitle(c.path);
     c.amount = changeAmount(c.delta);
+    c.diff = cardDiff(c);
     c.summary = cardSummary(c);
   }
   return cards;
@@ -247,6 +283,7 @@ function mostCommon(xs: string[]): string {
 export function cardSummary(c: Card): string {
   if (c.est) return c.kind === "created" ? "Created · from file date" : "Last modified · from file date";
   if (c.kind === "deleted") {
+    if (c.diff) return "Deleted";
     const r = c.units[c.units.length - 1];
     const words = r.type === "single" ? r.rec.lastWords : undefined;
     return words ? `Deleted · had ${plural(words, "word")}` : "Deleted";
@@ -258,8 +295,10 @@ export function cardSummary(c: Card): string {
     }
     return c.kind === "renamed" ? "Renamed" : "Moved";
   }
-  const parts = deltaParts(c.delta);
+  // with word counts in front of the summary, the summary leaves words out
+  const parts = deltaParts(c.delta, false, !!c.diff);
   if (parts.length) return parts.join(" · ");
+  if (c.diff) return c.kind === "created" ? "New file" : "";
   return c.kind === "created" ? "New file" : "Saved, no countable change";
 }
 

@@ -58,6 +58,65 @@ export function countWords(text: string): number {
   return n;
 }
 
+const TOKEN = new RegExp(`${CJK.source}|${WORD.source}`, "gu");
+
+/** The words of a piece of text in order, split the same way as `countWords`. */
+export function wordTokens(text: string): string[] {
+  return text.replace(CJK, " $& ").match(TOKEN) ?? [];
+}
+
+/** Note text without its frontmatter, the part whose words are counted. */
+export function bodyText(text: string): string {
+  const fm = FRONTMATTER.exec(text);
+  return fm ? text.slice(fm[0].length) : text;
+}
+
+/** Above this many token pairs the diff counts words instead of aligning them, to stay fast. */
+const LCS_LIMIT = 4_000_000;
+
+/**
+ * Words added and removed between two versions of a note, as git counts lines: a changed word
+ * is one removed and one added. Unchanged lines at the start and end are skipped first; the rest
+ * is aligned word by word, or for very large changes compared as word counts.
+ */
+export function wordDiff(before: string, after: string): { added: number; removed: number } {
+  const a = bodyText(before).split(/\r?\n/);
+  const b = bodyText(after).split(/\r?\n/);
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  let ea = a.length;
+  let eb = b.length;
+  while (ea > i && eb > i && a[ea - 1] === b[eb - 1]) {
+    ea--;
+    eb--;
+  }
+  const ta = wordTokens(a.slice(i, ea).join("\n"));
+  const tb = wordTokens(b.slice(i, eb).join("\n"));
+  if (!ta.length || !tb.length) return { added: tb.length, removed: ta.length };
+  let common: number;
+  if (ta.length * tb.length <= LCS_LIMIT) {
+    let prev = new Int32Array(tb.length + 1);
+    let cur = new Int32Array(tb.length + 1);
+    for (let x = 1; x <= ta.length; x++) {
+      for (let y = 1; y <= tb.length; y++) cur[y] = ta[x - 1] === tb[y - 1] ? prev[y - 1] + 1 : Math.max(prev[y], cur[y - 1]);
+      [prev, cur] = [cur, prev];
+    }
+    common = prev[tb.length];
+  } else {
+    const n = new Map<string, number>();
+    for (const t of ta) n.set(t, (n.get(t) ?? 0) + 1);
+    common = 0;
+    for (const t of tb) {
+      const c = n.get(t) ?? 0;
+      if (c > 0) {
+        common++;
+        n.set(t, c - 1);
+      }
+    }
+  }
+  return { added: tb.length - common, removed: ta.length - common };
+}
+
 /** Reads the counts the plugin compares between saves. Note text itself is never stored. */
 export function computeStats(text: string): FileStats {
   let body = text;

@@ -49,6 +49,11 @@ export interface ActivityRecord {
   linkUpdates?: number;
   /** Change arrived for a file that was not open in an editor (Sync, another app, or while Obsidian was closed). */
   ext?: boolean;
+  /**
+   * The word counts in `delta` come from comparing the note's text before and after, so they are
+   * words added and removed. Without it they are only the net change of the word count.
+   */
+  wordsExact?: boolean;
 }
 
 export type LaneSource = "tags" | "folders";

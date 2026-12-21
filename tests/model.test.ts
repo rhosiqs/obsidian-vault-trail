@@ -65,9 +65,14 @@ describe("cardsForDay", () => {
     ];
     const cards = cardsForDay("2026-12-15", groupUnits(recs));
     expect(cards.map((c) => c.kind)).toEqual(["created", "renamed", "deleted"]);
-    expect(cards[0].summary).toBe("+450 words · 1 task done · 4 tasks added");
+    expect(cards[0].summary).toBe("1 task done · 4 tasks added");
+    // the edit was not compared word by word, so only the net change is known
+    expect(cards[0].diff).toEqual({ add: 450, del: 0, exact: false });
+    expect(cards[1].diff).toBeUndefined();
+    expect(cards[2].diff).toEqual({ add: 0, del: 1240, exact: true });
+    expect(cards[2].summary).toBe("Deleted");
     expect(cards[1].summary).toBe("Thesis/Seminar figs.md → Thesis/Seminar report figures.md");
-    expect(cards[2].summary).toBe("Deleted · had 1,240 words");
+    
   });
   it("follows a file through a rename and later edit", () => {
     const recs = [

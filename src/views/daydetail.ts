@@ -1,6 +1,7 @@
 import { addDays, dateRange, fmtNum, hm, longDate, mediumDate, plural } from "../dates";
 import { baseName, parentFolder } from "../log";
-import { batchSummary, batchTitle, cardTitle, dayStats, deltaParts, folderLabel, type Unit } from "../model";
+import { batchSummary, batchTitle, cardTitle, dayStats, deltaParts, folderLabel, recordDiff, type Unit } from "../model";
+import { diffEl } from "../ui/diff";
 import type { ActivityRecord } from "../types";
 import { h, icon } from "../ui/dom";
 import { I } from "../ui/icons";
@@ -35,8 +36,9 @@ function manualRow(ctx: ViewContext, r: ActivityRecord): HTMLElement {
   let action = ACTION[r.kind];
   if (r.kind === "edited" && (r.saves ?? 1) > 1) action += ` · ${fmtNum(r.saves ?? 1)} saves`;
   if (r.ext) action += " · outside the editor";
-  const chips: string[] = r.est ? [] : deltaParts(r.delta, true);
-  if (r.kind === "deleted" && r.lastWords) chips.push(`had ${plural(r.lastWords, "word")}`);
+  const diff = recordDiff(r);
+  const chips: string[] = r.est ? [] : deltaParts(r.delta, true, !!diff);
+  if (!diff && r.kind === "deleted" && r.lastWords) chips.push(`had ${plural(r.lastWords, "word")}`);
   if (r.linkUpdates) chips.push(`${plural(r.linkUpdates, "link")} updated`);
   const clickable = !!r.path && r.kind !== "deleted";
   const row = h(
@@ -63,7 +65,7 @@ function manualRow(ctx: ViewContext, r: ActivityRecord): HTMLElement {
       "span",
       { cls: "at-detail-side" },
       h("span", { cls: "at-detail-action", text: r.est ? (r.kind === "created" ? "Created · from file date" : "Last modified · from file date") : action }),
-      chips.length ? h("span", { cls: "at-detail-chips" }, ...chips.map((c) => h("span", { cls: "at-chip is-static", text: c }))) : null,
+      chips.length || diff ? h("span", { cls: "at-detail-chips" }, diff ? diffEl(diff) : null, ...chips.map((c) => h("span", { cls: "at-chip is-static", text: c }))) : null,
     ),
   );
   row.addEventListener("click", (ev) => {
