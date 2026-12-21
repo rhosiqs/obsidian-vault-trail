@@ -1,0 +1,31 @@
+import { today } from "../src/dates";
+import { DayIndex } from "../src/model";
+import { initialState, renderInto } from "../src/view";
+import type { UIState, ViewContext } from "../src/views/context";
+import { sampleRecords } from "../tests/fixtures";
+
+const LANES = ["#reading", "#exp", "#method", "#meeting", "#thesis", "#data", "#idea", "#admin"].map((k, i) => ({ key: k, label: k, color: `var(--at-lane-${i + 1})` }));
+const params = new URLSearchParams(location.search);
+const TODAY = today();
+const data = params.get("empty") ? { records: [], trackingStart: Date.now() } : sampleRecords(TODAY);
+const narrow = params.get("w") === "360";
+const width = Number(params.get("w") ?? 1280);
+const container = document.getElementById("app") as HTMLElement;
+container.style.width = `${width}px`;
+container.style.height = `${Number(params.get("h") ?? 900)}px`;
+let state: UIState = { ...initialState(), ...(JSON.parse(params.get("state") ?? "{}") as Partial<UIState>) };
+const index = new DayIndex(data.records);
+function render(): void {
+  const ctx: ViewContext = {
+    host: container, index, lanes: LANES, source: (params.get("src") as "tags") ?? "tags", today: TODAY, narrow, width, state,
+    trackingStart: data.trackingStart, hasEstimates: data.records.some((r) => r.est), showFirstRun: !!params.get("first"),
+    mergeMinutes: 10, privacy: false,
+    set: (p) => { state = { ...state, ...p }; render(); },
+    setFilters: (p) => { state = { ...state, filters: { ...state.filters, ...p } }; render(); },
+    setSource: () => {}, openPath: () => {}, pathExists: () => true, openSettings: () => {}, buildEstimated: () => {}, dismissFirstRun: () => {},
+    openBatch: (c) => { state = { ...state, mode: "detail", day: c.day, openBatches: { [c.id]: 5 } }; render(); },
+  };
+  renderInto(container, ctx, params.get("look") ?? "composed");
+}
+render();
+(window as unknown as { ready: boolean }).ready = true;

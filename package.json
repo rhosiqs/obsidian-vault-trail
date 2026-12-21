@@ -1,0 +1,29 @@
+{
+  "name": "obsidian-activity-timeline",
+  "version": "0.1.0",
+  "description": "Records what happens in an Obsidian vault and shows it as a timeline and a heatmap.",
+  "private": true,
+  "type": "module",
+  "main": "main.js",
+  "scripts": {
+    "dev": "node esbuild.config.mjs",
+    "build": "tsc --noEmit && node esbuild.config.mjs production",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src tests",
+    "test": "vitest run",
+    "version": "node version-bump.mjs && git add manifest.json versions.json",
+    "harness": "esbuild harness/entry.ts --bundle --outfile=harness/out/harness.js --alias:obsidian=./tests/obsidian-stub.ts --format=iife"
+  },
+  "license": "GPL-3.0-only",
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.17.0",
+    "jsdom": "^31.3.0",
+    "obsidian": "^1.16.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,239 @@
+import { addDays, dayKey, daysBetween, fmtNum, MONTHS_SHORT, mediumDate, parseDay, plural } from "../dates";
+import { dayStats, heatLevel, METRICS, metricValue, quartiles, type MetricId } from "../model";
+import { h } from "../ui/dom";
+import { menuButton, openChoice } from "../ui/menu";
+import type { Span, ViewContext } from "./context";
+import { segmented, settingsButton, viewSwitch } from "./common";
+
+const SPANS: { key: Span; label: string; days?: number }[] = [
+  { key: "w", label: "7 days", days: 7 },
+  { key: "m", label: "30 days", days: 30 },
+  { key: "q", label: "90 days", days: 90 },
+  { key: "y", label: "Year" },
+  { key: "ytd", label: "YTD" },
+];
+
+const CELL: Record<Span, [number, number]> = { w: [34, 30], m: [26, 22], q: [20, 18], y: [14, 15], ytd: [14, 15] };
+
+export interface HeatRange {
+  first: string;
+  last: string;
+  /** Sunday of the first week shown. */
+  gridStart: string;
+  weeks: number;
+}
+
+/** Days covered by a span, with weeks starting on Sunday. */
+export function heatRange(span: Span, today: string): HeatRange {
+  let first: string;
+  if (span === "y") {
+    const sundayThisWeek = addDays(today, -parseDay(today).getDay());
+    first = addDays(sundayThisWeek, -52 * 7);
+  } else if (span === "ytd") {
+    first = today.slice(0, 4) + "-01-01";
+  } else {
+    first = addDays(today, -((SPANS.find((s) => s.key === span)?.days ?? 7) - 1));
+  }
+  const gridStart = addDays(first, -parseDay(first).getDay());
+  const weeks = Math.floor(daysBetween(gridStart, today) / 7) + 1;
+  return { first, last: today, gridStart, weeks };
+}
+
+function tipLines(ctx: ViewContext, day: string): string[] {
+  const st = dayStats(ctx.index.units(day));
+  if (st.estimatedOnly) return [`${plural(st.estFiles, "file")} created or modified`, "Estimated from file dates"];
+  if (!st.events) return ["No activity"];
+  return [
+    `${plural(st.events, "event")} · ${plural(st.files, "file")}`,
+    `+${fmtNum(st.wordsAdded)} words · ${plural(st.sessions, "edit session")}`,
+    `${plural(st.tasksDone, "task")} done · ${fmtNum(st.structural)} created, deleted or renamed`,
+  ];
+}
+
+export function renderHeatmap(ctx: ViewContext, root: HTMLElement): HTMLElement {
+  const span = ctx.state.span;
+  const metric = ctx.state.metric;
+  const mdef = METRICS.find((m) => m.id === metric) ?? METRICS[0];
+  const vertical = ctx.narrow;
+  const [cw, cn] = CELL[span];
+  const cs = vertical ? cn : cw;
+  const gap = 3;
+  const R = heatRange(span, ctx.today);
+
+  const metricBtn = menuButton(mdef.label, (b) =>
+    openChoice(root, b, "Metric", METRICS.map((m) => ({ key: m.id, label: m.label })), metric, (k) => ctx.set({ metric: k as MetricId })),
+  );
+  metricBtn.setAttribute("aria-label", `Metric: ${mdef.label}`);
+  const spanSeg = segmented("Time span", SPANS.map((s) => ({ key: s.key, label: s.label })), span, (k) => ctx.set({ span: k as Span }));
+  root.appendChild(
+    ctx.narrow
+      ? h(
+          "div",
+          { cls: "at-toolbar is-narrow" },
+          h("div", { cls: "at-tool-row" }, viewSwitch(ctx), h("span", { cls: "at-grow" }), settingsButton(ctx)),
+          h("div", { cls: "at-tool-row" }, spanSeg),
+          h("div", { cls: "at-tool-row" }, h("span", { cls: "at-faint", text: "Metric" }), metricBtn),
+        )
+      : h("div", { cls: "at-toolbar" }, viewSwitch(ctx), spanSeg, h("span", { cls: "at-faint", text: "Metric" }), metricBtn, h("div", { cls: "at-tool-end" }, settingsButton(ctx))),
+  );
+
+  // values and quartiles over all recorded days, so colours mean the same in every span
+  const values: number[] = [];
+  for (const d of ctx.index.days) {
+    const st = dayStats(ctx.index.units(d));
+    if (!st.estimatedOnly) values.push(metricValue(st, metric));
+  }
+  const th = quartiles(values);
+  let total = 0;
+  for (let d = R.first; d <= R.last; d = addDays(d, 1)) {
+    const st = dayStats(ctx.index.units(d));
+    if (!st.estimatedOnly) total += metricValue(st, metric);
+  }
+  const spanLabel = span === "y" ? "last 53 weeks" : span === "ytd" ? "since Jan 1" : `last ${SPANS.find((s) => s.key === span)?.days} days`;
+  const estNote = ctx.hasEstimates && R.first < dayKey(ctx.trackingStart)
+    ? (mdef.knownForEstimates ? "Days before tracking started are estimated from file dates." : "Days before tracking started are estimated and have no value for this metric.")
+    : "";
+
+  const scroll = h("div", { cls: "at-scroll at-heat-scroll", attr: { tabindex: "-1" } });
+  root.appendChild(scroll);
+  scroll.appendChild(h("div", { cls: "at-summary" }, h("strong", { text: `${fmtNum(total)} ${mdef.unit}` }), ` · ${spanLabel}`, estNote ? h("div", { cls: "at-faint", text: estNote }) : null));
+
+  const wrap = h("div", { cls: ["at-heat", vertical && "is-vertical"] });
+  scroll.appendChild(wrap);
+  const grid = h("div", { cls: "at-heat-grid", attr: { role: "grid", "aria-label": `${mdef.label} per day` } });
+  const tip = h("div", { cls: "at-heat-tip", attr: { role: "tooltip" } });
+  tip.hidden = true;
+
+  // axis labels
+  const months = h("div", { cls: "at-heat-months" });
+  const wdays = h("div", { cls: "at-heat-wdays" });
+  const wdLabels = vertical ? ["S", "M", "T", "W", "T", "F", "S"] : ["", "Mon", "", "Wed", "", "Fri", ""];
+  wdLabels.forEach((t, i) => {
+    const el = h("span", { text: t });
+    if (vertical) el.style.left = `${i * (cs + gap)}px`;
+    else el.style.top = `${i * (cs + gap)}px`;
+    el.style.setProperty(vertical ? "width" : "height", `${cs}px`);
+    wdays.appendChild(el);
+  });
+  let lastMonth = -1;
+  const cellEls = new Map<string, HTMLElement>();
+  const along = (w: number): number => w * (cs + gap);
+  for (let w = 0; w < R.weeks; w++) {
+    for (let d = 0; d < 7; d++) {
+      const day = addDays(R.gridStart, w * 7 + d);
+      const date = parseDay(day);
+      if (day >= R.first && date.getMonth() !== lastMonth && (d === 0 || day === R.first)) {
+        lastMonth = date.getMonth();
+        const lab = h("span", { text: MONTHS_SHORT[lastMonth] });
+        lab.style.setProperty(vertical ? "top" : "left", `${along(w)}px`);
+        months.appendChild(lab);
+      }
+      if (day < R.first || day > R.last) continue;
+      const st = dayStats(ctx.index.units(day));
+      const v = metricValue(st, metric);
+      let cls = "at-heat-cell";
+      let aria: string;
+      let lvl: number;
+      if (st.estimatedOnly) {
+        lvl = mdef.knownForEstimates ? heatLevel(v, th) : 0;
+        cls += " is-est" + (lvl ? ` est-${Math.max(2, lvl)}` : mdef.knownForEstimates ? "" : " is-unknown");
+        aria = `${mediumDate(day)}, estimated`;
+      } else {
+        lvl = heatLevel(v, th);
+        aria = `${mediumDate(day)}, ${fmtNum(v)} ${mdef.unit}`;
+      }
+      if (day === ctx.today) cls += " is-today";
+      const cell = h("button", {
+        cls: cls + ` lvl-${st.estimatedOnly ? 0 : lvl}`,
+        attr: { type: "button", role: "gridcell", "aria-label": aria, "data-day": day, tabindex: "-1" },
+        style: vertical ? { top: along(w), left: d * (cs + gap), width: cs, height: cs } : { left: along(w), top: d * (cs + gap), width: cs, height: cs },
+      });
+      cellEls.set(day, cell);
+      grid.appendChild(cell);
+    }
+  }
+  const gridW = vertical ? 7 * (cs + gap) - gap : along(R.weeks) - gap;
+  const gridH = vertical ? along(R.weeks) - gap : 7 * (cs + gap) - gap;
+  grid.style.width = `${gridW}px`;
+  grid.style.height = `${gridH}px`;
+  months.style.setProperty(vertical ? "height" : "width", `${vertical ? gridH : gridW}px`);
+  wrap.append(h("div", { cls: "at-heat-corner" }), vertical ? wdays : months, vertical ? months : wdays, grid);
+  grid.appendChild(tip);
+
+  const showTip = (day: string): void => {
+    const cell = cellEls.get(day);
+    if (!cell) return;
+    tip.replaceChildren(
+      h("div", { cls: "at-heat-tip-date", text: mediumDate(day) }),
+      ...tipLines(ctx, day).map((t) => h("div", { text: t })),
+      h("div", { cls: "at-faint", text: "Click to open the day" }),
+    );
+    tip.hidden = false;
+    const x = cell.offsetLeft;
+    const y = cell.offsetTop;
+    const tw = tip.offsetWidth || 200;
+    tip.style.left = `${Math.max(0, Math.min(gridW - tw, x - tw / 2 + cs / 2))}px`;
+    tip.style.top = `${y + cs + 8}px`;
+  };
+  const hideTip = (): void => {
+    tip.hidden = true;
+  };
+  const focusDay = ctx.state.heatFocus && cellEls.has(ctx.state.heatFocus) ? ctx.state.heatFocus : cellEls.has(ctx.today) ? ctx.today : [...cellEls.keys()].pop();
+  if (focusDay) cellEls.get(focusDay)?.setAttribute("tabindex", "0");
+
+  grid.addEventListener("mouseover", (ev) => {
+    const d = (ev.target as HTMLElement).dataset?.day;
+    if (d) showTip(d);
+  });
+  grid.addEventListener("mouseleave", hideTip);
+  grid.addEventListener("focusin", (ev) => {
+    const d = (ev.target as HTMLElement).dataset?.day;
+    if (d) showTip(d);
+  });
+  grid.addEventListener("focusout", hideTip);
+  grid.addEventListener("click", (ev) => {
+    const d = (ev.target as HTMLElement).dataset?.day;
+    if (d) ctx.set({ mode: "detail", day: d, back: "heatmap", heatFocus: d });
+  });
+  grid.addEventListener("keydown", (ev) => {
+    const cur = (document.activeElement as HTMLElement | null)?.dataset?.day;
+    if (!cur) return;
+    const keys = [...cellEls.keys()];
+    let next: string | undefined;
+    const stepAlong = vertical ? { ArrowUp: -7, ArrowDown: 7, ArrowLeft: -1, ArrowRight: 1 } : { ArrowLeft: -7, ArrowRight: 7, ArrowUp: -1, ArrowDown: 1 };
+    if (ev.key in stepAlong) next = addDays(cur, stepAlong[ev.key as keyof typeof stepAlong]);
+    else if (ev.key === "Home") next = keys[0];
+    else if (ev.key === "End") next = keys[keys.length - 1];
+    else if (ev.key === "Enter") {
+      ev.preventDefault();
+      ctx.set({ mode: "detail", day: cur, back: "heatmap", heatFocus: cur });
+      return;
+    }
+    if (next && cellEls.has(next)) {
+      ev.preventDefault();
+      cellEls.get(cur)?.setAttribute("tabindex", "-1");
+      const el = cellEls.get(next);
+      el?.setAttribute("tabindex", "0");
+      el?.focus();
+    }
+  });
+
+  // legend
+  scroll.appendChild(
+    h(
+      "div",
+      { cls: "at-heat-legend" },
+      h("span", { text: "Less" }),
+      ...[0, 1, 2, 3, 4].map((l) => h("span", { cls: `at-heat-cell is-swatch lvl-${l}` })),
+      h("span", { text: "More" }),
+      h("span", { cls: "at-heat-cell is-swatch is-est est-3" }),
+      h("span", { text: "Estimated" }),
+      h("span", { cls: "at-heat-cell is-swatch is-today lvl-0" }),
+      h("span", { text: "Today" }),
+    ),
+  );
+  if (!ctx.index.days.length) {
+    scroll.appendChild(h("p", { cls: "at-faint at-pad", text: "Nothing recorded yet. Activity appears here as you create, edit, delete, rename and move files." }));
+  }
+  return scroll;
+}

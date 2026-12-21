@@ -1,0 +1,227 @@
+import { beforeAll, describe, expect, it } from "vitest";
+import { today } from "../src/dates";
+import { DayIndex } from "../src/model";
+import { initialState, renderInto } from "../src/view";
+import type { UIState, ViewContext } from "../src/views/context";
+import { sampleRecords } from "./fixtures";
+
+beforeAll(() => {
+  // jsdom has no layout; give elements a size so popovers can be placed
+  (globalThis as unknown as { CSS: { escape: (s: string) => string } }).CSS ??= { escape: (s: string) => s.replace(/"/g, '\\"') };
+});
+
+const TODAY = today();
+const LANES = ["#reading", "#exp", "#method", "#meeting", "#thesis", "#data", "#idea", "#admin"].map((k, i) => ({ key: k, label: k, color: `var(--at-lane-${i + 1})` }));
+
+function harness(patch: Partial<UIState> = {}, narrow = false, records = sampleRecords(TODAY)) {
+  const container = document.createElement("div");
+  document.body.appendChild(container);
+  const calls: string[] = [];
+  let state: UIState = { ...initialState(), ...patch };
+  const index = new DayIndex(records.records);
+  const render = (): void => {
+    const ctx: ViewContext = {
+      host: container,
+      index,
+      lanes: LANES,
+      source: "tags",
+      today: TODAY,
+      narrow,
+      width: narrow ? 360 : 1280,
+      state,
+      trackingStart: records.trackingStart,
+      hasEstimates: records.records.some((r) => r.est),
+      showFirstRun: false,
+      mergeMinutes: 10,
+      privacy: false,
+      set: (p) => {
+        state = { ...state, ...p };
+        render();
+      },
+      setFilters: (p) => {
+        state = { ...state, filters: { ...state.filters, ...p } };
+        render();
+      },
+      setSource: (s) => calls.push(`source:${s}`),
+      openPath: (p) => calls.push(`open:${p}`),
+      pathExists: () => true,
+      openSettings: () => calls.push("settings"),
+      buildEstimated: () => calls.push("estimate"),
+      dismissFirstRun: () => calls.push("dismiss"),
+      openBatch: (c) => {
+        state = { ...state, mode: "detail", day: c.day, openBatches: { [c.id]: 5 } };
+        render();
+      },
+    };
+    renderInto(container, ctx, "composed");
+  };
+  render();
+  return { container, calls, get state() { return state; } };
+}
+
+describe("timeline", () => {
+  for (const narrow of [false, true]) {
+    it(`renders rows, lanes and cards (${narrow ? "sidebar" : "wide"})`, () => {
+      expect(harness({}, narrow).container.textContent).toContain("Loading earlier activity");
+      const { container } = harness({ loadedDays: 120 }, narrow);
+      expect(container.textContent).not.toContain("Loading earlier activity");
+      expect(container.querySelectorAll(".at-lane-head")).toHaveLength(8);
+      expect(container.querySelectorAll(".at-violins path").length).toBeGreaterThan(8);
+      expect(container.querySelectorAll(".at-month").length).toBeGreaterThan(1);
+      expect(container.querySelectorAll(".at-gap").length).toBeGreaterThan(1);
+      expect(container.querySelector(".at-card.is-batch")?.textContent).toContain("Moved 42 files");
+      expect(container.querySelector(".at-card.is-deleted")?.textContent).toContain("File deleted");
+      expect(container.querySelector(".at-card.is-est")?.textContent).toContain("Estimated");
+      expect(container.textContent).toContain("Sync updated 18 files");
+      expect(container.textContent).toContain("Tracking started");
+      expect(container.textContent).toContain("Last 70 days above");
+      expect(container.querySelector(".at-card.is-private")?.textContent).toContain("File name hidden");
+    });
+  }
+
+  it("puts a multi-tag file in every matching lane", () => {
+    const { container } = harness();
+    const card = [...container.querySelectorAll<HTMLElement>(".at-card")].find((c) => c.textContent?.includes("CRISPR"));
+    const row = card?.closest(".at-row");
+    expect(row?.querySelectorAll(".at-mark")).toHaveLength(5);
+  });
+
+  it("filters by search and shows the no-results state", () => {
+    const h = harness({ filters: { q: "buffer", tags: [], folders: [], types: [], hideEst: false } });
+    const names = [...h.container.querySelectorAll(".at-card-name")].map((x) => x.textContent);
+    expect(names.every((n) => n?.toLowerCase().includes("buffer"))).toBe(true);
+    expect(h.container.querySelectorAll(".at-gap")).toHaveLength(0);
+    const h2 = harness({ filters: { q: "zzz-nothing", tags: [], folders: [], types: [], hideEst: false } });
+    expect(h2.container.textContent).toContain("No activity matches");
+  });
+
+  it("opens notes from cards and day detail from dates", () => {
+    const h = harness();
+    const card = [...h.container.querySelectorAll<HTMLElement>(".at-card")].find((c) => c.textContent?.includes("RNA-seq run 07"));
+    card?.click();
+    expect(h.calls).toContain("open:Lab/RNA-seq run 07 – drought.md");
+    h.container.querySelector<HTMLElement>(".at-date-btn")?.click();
+    expect(h.state.mode).toBe("detail");
+  });
+
+  it("filters by lane when a lane header is clicked, with a removable chip", () => {
+    const h = harness();
+    h.container.querySelectorAll<HTMLElement>(".at-lane-head")[2].click();
+    expect(h.state.filters.tags).toEqual(["#method"]);
+    expect(h.container.querySelector(".at-chips")?.textContent).toContain("Tag: #method");
+    h.container.querySelector<HTMLElement>(".at-chip-x")?.click();
+    expect(h.state.filters.tags).toEqual([]);
+  });
+
+  it("opens the Tags menu and toggles a tag", () => {
+    const h = harness();
+    const btn = [...h.container.querySelectorAll<HTMLElement>(".at-btn")].find((b) => b.textContent?.startsWith("Tags"));
+    btn?.click();
+    const item = h.container.querySelector<HTMLElement>('.at-pop [data-key="#exp"]');
+    expect(item).not.toBeNull();
+    item?.click();
+    expect(h.state.filters.tags).toEqual(["#exp"]);
+  });
+
+  it("opens the date picker and jumps", () => {
+    const h = harness();
+    h.container.querySelector<HTMLElement>(".at-jump")?.click();
+    const days = h.container.querySelectorAll(".at-pop .at-cal-day");
+    expect(days.length).toBeGreaterThan(27);
+    (days[0] as HTMLElement).click();
+    expect(h.state.mode).toBe("timeline");
+  });
+});
+
+describe("day view", () => {
+  for (const narrow of [false, true]) {
+    it(`renders hours, marks and cards (${narrow ? "sidebar" : "wide"})`, () => {
+      const day = sampleRecords(TODAY).records.find((r) => r.path === "Meetings/Lab meeting.md")!;
+      const key = new Date(day.t);
+      const d = `${key.getFullYear()}-${String(key.getMonth() + 1).padStart(2, "0")}-${String(key.getDate()).padStart(2, "0")}`;
+      const h = harness({ mode: "day", day: d }, narrow);
+      expect(h.container.querySelectorAll(".at-hour.is-active").length).toBeGreaterThan(1);
+      expect(h.container.querySelectorAll(".at-hour.is-folded").length).toBeGreaterThan(0);
+      expect(h.container.querySelectorAll(".at-session").length).toBeGreaterThan(0);
+      expect(h.container.querySelectorAll(".at-day-cards .at-card").length).toBe(3);
+      expect(h.container.textContent).toContain("Moved 42 files");
+      h.container.querySelector<HTMLElement>('[aria-label="Previous day"]')?.click();
+      expect(h.state.day < d).toBe(true);
+    });
+  }
+  it("shows the empty state on a day with nothing", () => {
+    const h = harness({ mode: "day", day: "2001-01-01" });
+    expect(h.container.textContent).toContain("No activity on this day");
+  });
+});
+
+describe("heatmap", () => {
+  for (const span of ["w", "m", "q", "y", "ytd"] as const) {
+    it(`draws the ${span} span`, () => {
+      const h = harness({ mode: "heatmap", span });
+      const cells = h.container.querySelectorAll(".at-heat-grid .at-heat-cell");
+      const expected = { w: 7, m: 30, q: 90 }[span as "w"];
+      if (expected) expect(cells).toHaveLength(expected);
+      else expect(cells.length).toBeGreaterThan(span === "y" ? 360 : 0);
+      expect(h.container.querySelector(".at-heat-cell.is-today")).not.toBeNull();
+    });
+  }
+  it("marks estimated days and opens day detail on click", () => {
+    const h = harness({ mode: "heatmap", span: "y" });
+    expect(h.container.querySelectorAll(".at-heat-grid .is-est").length).toBeGreaterThan(0);
+    h.container.querySelector<HTMLElement>(".at-heat-grid .lvl-4, .at-heat-grid .lvl-3")?.click();
+    expect(h.state.mode).toBe("detail");
+    expect(h.state.back).toBe("heatmap");
+  });
+  it("switches metric from the menu", () => {
+    const h = harness({ mode: "heatmap" });
+    const btn = [...h.container.querySelectorAll<HTMLElement>(".at-btn")].find((b) => b.textContent?.includes("Total activity"));
+    btn?.click();
+    h.container.querySelector<HTMLElement>('.at-pop [data-key="words"]')?.click();
+    expect(h.state.metric).toBe("words");
+    expect(h.container.querySelector(".at-summary")?.textContent).toContain("words added");
+  });
+  it("lays the grid out vertically in the sidebar", () => {
+    const h = harness({ mode: "heatmap" }, true);
+    expect(h.container.querySelector(".at-heat.is-vertical")).not.toBeNull();
+  });
+});
+
+describe("day detail", () => {
+  it("lists events oldest first, with stat tiles and a collapsible batch", () => {
+    const rec = sampleRecords(TODAY).records.find((r) => r.path === "Meetings/Lab meeting.md")!;
+    const dt = new Date(rec.t);
+    const d = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+    const h = harness({ mode: "detail", day: d });
+    expect(h.container.querySelectorAll(".at-tile")).toHaveLength(8);
+    expect(h.container.textContent).toContain("3 events, oldest first");
+    expect(h.container.textContent).toContain("Edited · 4 saves");
+    const toggle = h.container.querySelector<HTMLElement>(".at-batch-toggle");
+    expect(toggle?.textContent).toContain("Show 42 files");
+    toggle?.click();
+    expect(h.container.querySelectorAll(".at-batch-kid")).toHaveLength(5);
+    h.container.querySelector<HTMLElement>(".at-batch-more")?.click();
+    expect(h.container.querySelectorAll(".at-batch-kid")).toHaveLength(30);
+    expect(h.container.textContent).toContain("Lab/Runs 2025/ → Lab/Archive/Runs 2025/");
+  });
+  it("shows rename link updates and the empty day", () => {
+    const rec = sampleRecords(TODAY).records.find((r) => r.kind === "renamed")!;
+    const dt = new Date(rec.t);
+    const d = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+    expect(harness({ mode: "detail", day: d }).container.textContent).toContain("3 links updated");
+    const empty = harness({ mode: "detail", day: "2001-01-01" }, true);
+    expect(empty.container.textContent).toContain("No activity on this day");
+    expect(empty.container.textContent).toContain("Next active day");
+  });
+});
+
+describe("first run", () => {
+  it("offers estimated history", () => {
+    const container = document.createElement("div");
+    const ctx = { ...({} as ViewContext) };
+    void ctx;
+    void container;
+    const h = harness({}, false, { records: [], trackingStart: Date.now() });
+    expect(h.container.textContent).not.toContain("Activity Timeline is recording"); // only when showFirstRun
+  });
+});

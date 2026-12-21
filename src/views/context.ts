@@ -1,0 +1,77 @@
+import type { Card, DayIndex, MetricId } from "../model";
+import type { LaneSource } from "../types";
+
+export type Mode = "timeline" | "day" | "heatmap" | "detail";
+export type Span = "w" | "m" | "q" | "y" | "ytd";
+
+export interface Filters {
+  q: string;
+  tags: string[];
+  folders: string[];
+  /** created | edited | deleted | renamed | moved | batch */
+  types: string[];
+  hideEst: boolean;
+}
+
+export const EMPTY_FILTERS: Filters = { q: "", tags: [], folders: [], types: [], hideEst: false };
+
+export interface UIState {
+  mode: Mode;
+  /** Day shown in Day view and Day detail. */
+  day: string;
+  span: Span;
+  metric: MetricId;
+  filters: Filters;
+  /** Where Day detail's back button returns to. */
+  back: Exclude<Mode, "detail">;
+  /** Days loaded into the timeline, counting back from today. */
+  loadedDays: number;
+  /** Timeline should scroll to this day after rendering. */
+  scrollTo?: string;
+  /** Batch groups expanded in Day detail: id → number of files shown. */
+  openBatches: Record<string, number>;
+  /** Heatmap cell with keyboard focus. */
+  heatFocus?: string;
+}
+
+export interface LaneInfo {
+  key: string;
+  label: string;
+  color: string;
+}
+
+/** What a view needs from the plugin. */
+export interface ViewContext {
+  /** Element popovers are placed in. */
+  host: HTMLElement;
+  index: DayIndex;
+  lanes: LaneInfo[];
+  source: LaneSource;
+  today: string;
+  narrow: boolean;
+  width: number;
+  state: UIState;
+  trackingStart: number;
+  hasEstimates: boolean;
+  showFirstRun: boolean;
+  mergeMinutes: number;
+  privacy: boolean;
+  set(patch: Partial<UIState>): void;
+  setFilters(patch: Partial<Filters>): void;
+  setSource(src: LaneSource): void;
+  openPath(path: string, newTab: boolean): void;
+  pathExists(path: string): boolean;
+  openSettings(): void;
+  buildEstimated(): void;
+  dismissFirstRun(): void;
+  openBatch(card: Card): void;
+}
+
+export const TYPE_LABELS: Record<string, string> = {
+  created: "Created",
+  edited: "Edited",
+  deleted: "Deleted",
+  renamed: "Renamed",
+  moved: "Moved",
+  batch: "Batch operations",
+};
