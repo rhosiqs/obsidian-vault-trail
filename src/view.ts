@@ -91,7 +91,8 @@ export class ActivityView extends ItemView {
     this.ro = new ResizeObserver(() => {
       const w = this.contentEl.clientWidth;
       const crossed = (w < NARROW_WIDTH) !== (this.width < NARROW_WIDTH);
-      const changed = Math.abs(w - this.width) > 40;
+      // the heatmap sizes its cells to the pane, so it redraws on small changes too
+      const changed = Math.abs(w - this.width) > (this.state.mode === "heatmap" ? 4 : 40);
       this.width = w;
       if (crossed || (changed && this.state.mode !== "detail")) this.render();
     });

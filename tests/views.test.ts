@@ -417,3 +417,24 @@ describe("date picker circle scale", () => {
     expect(circleSize(25, 100)).toBe(19);
   });
 });
+
+describe("heatmap fit (v0.3.1)", () => {
+  it("shrinks cells so the year fits the pane, never below the minimum", async () => {
+    const { fitCell } = await import("../src/views/heatmap");
+    expect(fitCell(17, 1280, 53, 4)).toBe(17);
+    const c = fitCell(17, 900, 53, 4);
+    expect(c).toBeLessThan(17);
+    expect(53 * (c + 4) - 4 + 104).toBeLessThanOrEqual(900);
+    expect(fitCell(17, 300, 53, 4)).toBe(8);
+  });
+
+  it("keeps the tooltip outside the grid's scroll area", () => {
+    const h = harness({ mode: "heatmap", span: "y" });
+    const tip = h.container.querySelector(".at-heat-tip");
+    expect(tip).not.toBeNull();
+    expect(tip?.closest(".at-scroll")).toBeNull();
+    const cell = h.container.querySelector<HTMLElement>(".at-heat-grid .at-heat-cell")!;
+    cell.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    expect((tip as HTMLElement).hidden).toBe(false);
+  });
+});

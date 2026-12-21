@@ -16,9 +16,17 @@ const SPANS: { key: Span; label: string; days?: number }[] = [
 /** Cell size per span: [main pane, sidebar]. In the main pane cells grow so the grid fills the width. */
 const CELL: Record<Span, [number, number]> = { w: [52, 30], m: [44, 22], q: [38, 18], y: [17, 15], ytd: [17, 15] };
 /** Smallest main-pane cell when the pane is too narrow for the full size. */
-const MIN_CELL = 12;
-/** Horizontal room the grid does not get: pane padding and the weekday column. */
-const HEAT_CHROME = 24 * 2 + 44 + 8;
+const MIN_CELL = 8;
+/** Room kept for a vertical scrollbar. */
+const SCROLLBAR = 16;
+/** Horizontal room the grid does not get: pane padding, the weekday column and a safety margin. */
+const HEAT_CHROME = 24 * 2 + 44 + 12;
+
+/** Cell size that lets `weeks` columns fit in `avail` px: the span's target, smaller if needed. */
+export function fitCell(target: number, avail: number, weeks: number, gap: number): number {
+  const fit = Math.floor((avail - HEAT_CHROME + gap) / Math.max(1, weeks)) - gap;
+  return Math.max(MIN_CELL, Math.min(target, fit));
+}
 
 export interface HeatRange {
   first: string;
@@ -63,8 +71,10 @@ export function renderHeatmap(ctx: ViewContext, root: HTMLElement): HTMLElement 
   const [cw, cn] = CELL[span];
   const gap = vertical ? 3 : 4;
   const R = heatRange(span, ctx.today);
-  const fit = Math.floor((ctx.width - HEAT_CHROME + gap) / Math.max(1, R.weeks)) - gap;
-  const cs = vertical ? cn : Math.max(MIN_CELL, Math.min(cw, fit));
+  // width actually free inside the pane (no padding, no scrollbar); the view's own width as fallback
+  const probe = root.clientWidth;
+  const avail = probe > 0 ? probe - SCROLLBAR : ctx.width;
+  const cs = vertical ? cn : fitCell(cw, avail, R.weeks, gap);
 
   const metricBtn = menuButton(mdef.label, (b) =>
     openChoice(root, b, "Metric", METRICS.map((m) => ({ key: m.id, label: m.label })), metric, (k) => ctx.set({ metric: k as MetricId })),
@@ -132,6 +142,9 @@ export function renderHeatmap(ctx: ViewContext, root: HTMLElement): HTMLElement 
         lastMonth = date.getMonth();
         const lab = h("span", { text: MONTHS_SHORT[lastMonth] });
         lab.style.setProperty(vertical ? "top" : "left", `${along(w)}px`);
+        // a partial first month whose label would run into the next one is left unlabelled
+        const prev = months.lastElementChild as HTMLElement | null;
+        if (prev && along(w) - parseFloat(prev.style.getPropertyValue(vertical ? "top" : "left")) < 34) prev.remove();
         months.appendChild(lab);
       }
       if (day < R.first || day > R.last) continue;
@@ -164,7 +177,9 @@ export function renderHeatmap(ctx: ViewContext, root: HTMLElement): HTMLElement 
   grid.style.height = `${gridH}px`;
   months.style.setProperty(vertical ? "height" : "width", `${vertical ? gridH : gridW}px`);
   wrap.append(h("div", { cls: "at-heat-corner" }), vertical ? wdays : months, vertical ? months : wdays, grid);
-  grid.appendChild(tip);
+  // the tooltip lives in the view root so no scroll area clips it
+  const layer = ctx.host;
+  layer.appendChild(tip);
 
   const showTip = (day: string): void => {
     const cell = cellEls.get(day);
@@ -175,11 +190,16 @@ export function renderHeatmap(ctx: ViewContext, root: HTMLElement): HTMLElement 
       h("div", { cls: "at-faint", text: "Click to open the day" }),
     );
     tip.hidden = false;
-    const x = cell.offsetLeft;
-    const y = cell.offsetTop;
+    const box = layer.getBoundingClientRect();
+    const c = cell.getBoundingClientRect();
     const tw = tip.offsetWidth || 200;
-    tip.style.left = `${Math.max(0, Math.min(gridW - tw, x - tw / 2 + cs / 2))}px`;
-    tip.style.top = `${y + cs + 8}px`;
+    const tipH = tip.offsetHeight || 90;
+    const pad = 8;
+    const left = Math.max(pad, Math.min(box.width - tw - pad, c.left - box.left + c.width / 2 - tw / 2));
+    const below = c.bottom - box.top + 8;
+    const top = below + tipH + pad <= box.height ? below : Math.max(pad, c.top - box.top - tipH - 8);
+    tip.style.left = `${Math.round(left)}px`;
+    tip.style.top = `${Math.round(top)}px`;
   };
   const hideTip = (): void => {
     tip.hidden = true;
@@ -192,6 +212,7 @@ export function renderHeatmap(ctx: ViewContext, root: HTMLElement): HTMLElement 
     if (d) showTip(d);
   });
   grid.addEventListener("mouseleave", hideTip);
+  scroll.addEventListener("scroll", hideTip, { passive: true });
   grid.addEventListener("focusin", (ev) => {
     const d = (ev.target as HTMLElement).dataset?.day;
     if (d) showTip(d);
