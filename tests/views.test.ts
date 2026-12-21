@@ -225,3 +225,20 @@ describe("first run", () => {
     expect(h.container.textContent).not.toContain("Activity Timeline is recording"); // only when showFirstRun
   });
 });
+
+describe("No tag lane and filter", () => {
+  it("draws untagged files on the No tag lane and filters by it", () => {
+    const records = sampleRecords(TODAY);
+    records.records.push({ id: "untagged", t: Date.now() - 60_000, kind: "edited", path: "Daily/note.md", folder: "Daily", tags: [] });
+    const h = harness({}, false, records);
+    expect(h.container.textContent).toContain("Daily/note.md".split("/")[1]);
+    const tagsBtn = [...h.container.querySelectorAll<HTMLElement>(".at-btn")].find((b) => b.textContent?.startsWith("Tags"));
+    tagsBtn?.click();
+    const noTag = [...h.container.querySelectorAll<HTMLElement>(".at-pop .at-pop-item")].find((b) => b.textContent?.startsWith("No tag"));
+    expect(noTag).toBeDefined();
+    noTag?.click();
+    const names = [...h.container.querySelectorAll(".at-card-name")].map((x) => x.textContent);
+    expect(names).toContain("note.md");
+    expect(names).not.toContain("RNA-seq run 07 – drought.md");
+  });
+});
