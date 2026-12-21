@@ -12,7 +12,7 @@
     "lint": "eslint src tests",
     "test": "vitest run",
     "version": "node version-bump.mjs && git add manifest.json versions.json",
-    "harness": "esbuild harness/entry.ts --bundle --outfile=harness/out/harness.js --alias:obsidian=./tests/obsidian-stub.ts --format=iife"
+    "harness": "esbuild harness/entry.ts --bundle --outfile=harness/out/harness.js --alias:obsidian=./tests/obsidian-stub.ts --format=iife && esbuild harness/settings.ts --bundle --outfile=harness/out/settings.js --alias:obsidian=./harness/obsidian-harness.ts --format=iife"
   },
   "license": "GPL-3.0-only",
   "devDependencies": {

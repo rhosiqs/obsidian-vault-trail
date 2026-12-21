@@ -6,3 +6,4 @@ activity-log.json
 .DS_Store
 harness/out/
 harness/shoot.cjs
+harness/shoot2.cjs

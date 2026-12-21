@@ -1,0 +1,17 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="../styles.css"><style>
+/* rough stand-in for Obsidian's settings window, for screenshots only */
+body{margin:0;background:#333;font-family:Inter,system-ui,sans-serif;font-size:14px}
+body.theme-dark{--background-primary:#1e1e1e;--background-secondary:#262626;--background-modifier-border:#363636;--text-normal:#dadada;--text-muted:#b3b3b3;--text-faint:#666;--interactive-accent:#7f6df2;--text-on-accent:#fff}
+body.theme-light{--background-primary:#fff;--background-secondary:#f6f6f6;--background-modifier-border:#e0e0e0;--text-normal:#222;--text-muted:#5c5c5c;--text-faint:#999;--interactive-accent:#7f6df2;--text-on-accent:#fff}
+#app{background:var(--background-primary);color:var(--text-normal);padding:24px 32px 32px;box-sizing:border-box}
+.at-settings.at-composed{background:var(--background-primary);color:var(--text-normal)}
+.setting-item{display:flex;align-items:center;gap:16px;padding:14px 0;border-top:1px solid var(--background-modifier-border)}
+.setting-item-heading{border-top:none;padding-top:22px}
+.setting-item-heading .setting-item-name{font-size:16px;font-weight:600}
+.setting-item-info{flex:1 1 auto;min-width:0}
+.setting-item-name{font-size:14px;color:var(--text-normal)}
+.setting-item-description{font-size:12.5px;color:var(--text-muted);padding-top:4px;line-height:1.4}
+.setting-item-control{flex:0 0 auto;display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+button{display:inline-flex;align-items:center;justify-content:center;height:30px;padding:4px 12px;white-space:nowrap;font:inherit;font-size:13px;font-weight:500;border:0;border-radius:6px;background:var(--background-secondary);color:var(--text-normal);box-shadow:0 1px 2px rgba(0,0,0,.4)}
+</style></head>
+<body><div id="app"></div><script src="out/settings.js"></script></body></html>
