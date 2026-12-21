@@ -3,6 +3,14 @@ import { baseName, parentFolder } from "./log";
 import { changeAmount, emptyDelta, mergeDelta } from "./stats";
 import type { ActivityRecord, Delta, Kind, LaneSource } from "./types";
 
+/** Lane and filter key for files without any tag (in tag mode). */
+export const NO_TAG = "";
+
+/** Display name of a tag key. */
+export function tagLabel(key: string): string {
+  return key === NO_TAG ? "No tag" : key;
+}
+
 /** Batches: this many files changed by one operation, with no pause longer than BATCH_GAP_MS. */
 export const BATCH_MIN = 10;
 /** Changes to files that were not open in the editor arriving this close together are a Sync batch. */
@@ -304,6 +312,7 @@ export class DayIndex {
       }
     }
     for (const r of records) {
+      if (!r.tags.length) this.allTags.set(NO_TAG, (this.allTags.get(NO_TAG) ?? 0) + 1);
       for (const t of r.tags) this.allTags.set(t, (this.allTags.get(t) ?? 0) + 1);
       this.allFolders.set(r.folder, (this.allFolders.get(r.folder) ?? 0) + 1);
     }
@@ -493,7 +502,7 @@ export function laneIndices(tags: string[], folder: string, laneKeys: string[], 
   }
   const out: number[] = [];
   laneKeys.forEach((k, i) => {
-    if (tags.some((t) => t === k || t.startsWith(k + "/"))) out.push(i);
+    if (k === NO_TAG ? tags.length === 0 : tags.some((t) => t === k || t.startsWith(k + "/"))) out.push(i);
   });
   return out;
 }

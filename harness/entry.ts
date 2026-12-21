@@ -4,7 +4,7 @@ import { initialState, renderInto } from "../src/view";
 import type { UIState, ViewContext } from "../src/views/context";
 import { sampleRecords } from "../tests/fixtures";
 
-const LANES = ["#reading", "#exp", "#method", "#meeting", "#thesis", "#data", "#idea", "#admin"].map((k, i) => ({ key: k, label: k, color: `var(--at-lane-${i + 1})` }));
+const LANES = ["#reading", "#exp", "#course/olericulture", "#personal/journal", "#thesis", "#data", "#idea", ""].map((k, i) => ({ key: k, label: k || "No tag", color: `var(--at-lane-${i + 1})` }));
 const params = new URLSearchParams(location.search);
 const TODAY = today();
 const data = params.get("empty") ? { records: [], trackingStart: Date.now() } : sampleRecords(TODAY);

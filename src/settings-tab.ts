@@ -203,7 +203,7 @@ export class SettingsTab extends PluginSettingTab {
       .setDesc(`Up to ${MAX_LANES} lanes, top to bottom in the order shown. Drag to reorder; click a swatch to change its colour.${auto ? " Showing your most-used ones until you change the list." : ""}`);
     setting.settingEl.addClass("at-setting-block");
     const list = h("div", { cls: "at-lane-list", attr: { role: "list" } });
-    const label = (k: string): string => (src === "folders" ? (k === "" ? "Vault root" : k) : k);
+    const label = (k: string): string => (src === "folders" ? (k === "" ? "Vault root" : k) : k === "" ? "No tag" : k);
     lanes.forEach((l, i) => {
       const color = laneColor(l.color, i);
       const swatch = h("button", { cls: "at-swatch-btn", attr: { type: "button", "aria-label": `Lane colour for ${label(l.key)}`, "aria-haspopup": "dialog" }, style: { background: color } });
@@ -266,7 +266,7 @@ export class SettingsTab extends PluginSettingTab {
     for (const [t] of this.plugin.getIndex().allTags) tags.add(t);
     const mc = app.metadataCache as unknown as { getTags?: () => Record<string, number> };
     for (const t of Object.keys(mc.getTags?.() ?? {})) tags.add(normalizeTag(t));
-    return [...tags].filter(Boolean).sort();
+    return ["", ...[...tags].filter(Boolean).sort()];
   }
 
   private async move(src: LaneSource, lanes: LaneDef[], from: number, to: number): Promise<void> {

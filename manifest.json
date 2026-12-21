@@ -1,7 +1,7 @@
 {
   "id": "activity-timeline",
   "name": "Activity Timeline",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "minAppVersion": "1.5.0",
   "description": "Records what happens in your vault and shows it as a timeline, a day view and a heatmap.",
   "author": "rhosiqs",

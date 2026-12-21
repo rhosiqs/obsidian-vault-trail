@@ -1,5 +1,5 @@
 import { fmtNum } from "../dates";
-import { cardLanes, type Card } from "../model";
+import { cardLanes, tagLabel, type Card } from "../model";
 import { h, icon } from "../ui/dom";
 import { I } from "../ui/icons";
 import { markSvg } from "../ui/marks";
@@ -97,7 +97,8 @@ export function cardMatches(c: Card, f: Filters): boolean {
   }
   if (f.tags.length) {
     const tags = isBatch ? batchTags(c) : c.tags;
-    if (!tags.some((t) => f.tags.includes(t))) return false;
+    const noTag = f.tags.includes("") && (isBatch ? c.units.some((u) => u.type === "batch" && u.recs.some((r) => !r.tags.length)) : !c.tags.length);
+    if (!noTag && !tags.some((t) => f.tags.includes(t))) return false;
   }
   if (f.folders.length) {
     const folders = isBatch ? batchFolders(c) : [c.folder];
@@ -151,7 +152,7 @@ export function filterControls(ctx: ViewContext): { search: HTMLElement; menus: 
       items: () => {
         const cur = ctx.state.filters.tags;
         const keys = [...ctx.index.allTags.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-        return keys.map(([k, n]) => ({ key: k, label: k, count: n, checked: cur.includes(k), color: laneColor(k, "tags") }));
+        return keys.map(([k, n]) => ({ key: k, label: tagLabel(k), count: n, checked: cur.includes(k), color: laneColor(k, "tags") }));
       },
       onToggle: (k) => ctx.setFilters({ tags: toggle(ctx.state.filters.tags, k) }),
       onAll: () => ctx.setFilters({ tags: [...ctx.index.allTags.keys()] }),
@@ -212,7 +213,7 @@ export function filterControls(ctx: ViewContext): { search: HTMLElement; menus: 
 export function filterChips(ctx: ViewContext): HTMLElement | null {
   const f = ctx.state.filters;
   const chips: { label: string; rm: () => void }[] = [];
-  for (const t of f.tags) chips.push({ label: `Tag: ${t}`, rm: () => ctx.setFilters({ tags: f.tags.filter((x) => x !== t) }) });
+  for (const t of f.tags) chips.push({ label: `Tag: ${tagLabel(t)}`, rm: () => ctx.setFilters({ tags: f.tags.filter((x) => x !== t) }) });
   for (const x of f.folders) chips.push({ label: `Folder: ${folderName(x)}`, rm: () => ctx.setFilters({ folders: f.folders.filter((y) => y !== x) }) });
   for (const x of f.types) chips.push({ label: `Events: ${x === "batch" ? "Batch" : TYPE_LABELS[x]}`, rm: () => ctx.setFilters({ types: f.types.filter((y) => y !== x) }) });
   if (f.hideEst) chips.push({ label: "Hiding estimated", rm: () => ctx.setFilters({ hideEst: false }) });
@@ -243,7 +244,7 @@ export function laneHeaders(ctx: ViewContext, bars: number[][], laneW: number, b
       "button",
       { cls: ["at-lane-head", on && "is-on"], attr: { type: "button", title: `${l.label} · click to filter by this lane`, "aria-pressed": String(on) }, style: { width: laneW } },
       chart,
-      h("span", { cls: "at-lane-name", text: l.label, style: { color: l.color } }),
+      laneName(l.label, l.color),
     );
     head.addEventListener("click", () => {
       if (ctx.source === "tags") ctx.setFilters({ tags: toggle(ctx.state.filters.tags, l.key) });
@@ -252,6 +253,16 @@ export function laneHeaders(ctx: ViewContext, bars: number[][], laneW: number, b
     wrap.appendChild(head);
   });
   return wrap;
+}
+
+/** Lane name that may wrap onto a second line after a "/" in nested tags. */
+function laneName(label: string, color: string): HTMLElement {
+  const el = h("span", { cls: "at-lane-name", style: { color } });
+  label.split("/").forEach((part, i, all) => {
+    el.appendChild(document.createTextNode(part + (i < all.length - 1 ? "/" : "")));
+    if (i < all.length - 1) el.appendChild(document.createElement("wbr"));
+  });
+  return el;
 }
 
 /** The file card used in the timeline and day view. */

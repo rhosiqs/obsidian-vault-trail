@@ -2,7 +2,7 @@ import { addIcon, type MarkdownView, Notice, normalizePath, Plugin, TAbstractFil
 import { dayKey } from "./dates";
 import { toCSV, toJSON } from "./export";
 import { ActivityLog, buildEstimated, emptyLog, sanitizeLog, type FileDates } from "./log";
-import { DayIndex, topKeys } from "./model";
+import { DayIndex, NO_TAG, tagLabel, topKeys } from "./model";
 import { SettingsTab } from "./settings-tab";
 import { computeStats, EMPTY_STATS, hashPath, normalizeTag } from "./stats";
 import { DEFAULT_SETTINGS, MAX_LANES, type ActivityRecord, type LaneDef, type LaneSource, type Settings } from "./types";
@@ -261,8 +261,9 @@ export default class ActivityTimelinePlugin extends Plugin {
         if (excluded(file.path)) continue;
         const cache = this.app.metadataCache.getFileCache(file);
         if (!cache) continue;
-        const tags = new Set((getAllTags(cache) ?? []).map(normalizeTag));
-        for (const t of tags) if (t && !exTags.has(t)) counts.set(t, (counts.get(t) ?? 0) + 1);
+        const tags = new Set((getAllTags(cache) ?? []).map(normalizeTag).filter(Boolean));
+        if (!tags.size) counts.set(NO_TAG, (counts.get(NO_TAG) ?? 0) + 1);
+        for (const t of tags) if (!exTags.has(t)) counts.set(t, (counts.get(t) ?? 0) + 1);
       }
       // fall back to tags seen in the log if the metadata cache is still empty
       if (!counts.size) for (const [t, n] of this.getIndex().allTags) counts.set(t, n);
@@ -288,7 +289,7 @@ export default class ActivityTimelinePlugin extends Plugin {
   resolveLanes(source: LaneSource = this.settings.laneSource): LaneInfo[] {
     return this.laneDefs(source).map((d, i) => ({
       key: d.key,
-      label: source === "folders" ? (d.key === "" ? "Vault root" : d.key) : d.key,
+      label: source === "folders" ? (d.key === "" ? "Vault root" : d.key) : tagLabel(d.key),
       color: laneColor(d.color, i),
     }));
   }

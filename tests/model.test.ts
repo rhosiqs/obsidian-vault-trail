@@ -162,3 +162,12 @@ describe("export", () => {
     expect(lines[2]).toContain('"=cmd.md"');
   });
 });
+
+describe("No tag lane", () => {
+  it("collects files without tags", () => {
+    expect(laneIndices([], "Daily", ["#exp", ""], "tags")).toEqual([1]);
+    expect(laneIndices(["#exp"], "Lab", ["#exp", ""], "tags")).toEqual([0]);
+    const idx = new DayIndex([rec("created", "Daily/a.md", day(15)), rec("edited", "b.md", day(15), { tags: ["#x"] })]);
+    expect(idx.allTags.get("")).toBe(1);
+  });
+});
