@@ -55,7 +55,8 @@ export function batchMarkSvg(op: Kind, color: string, size: number): SVGSVGEleme
 }
 
 /** Legend row shared by the timeline and day view. */
-export function legend(narrow: boolean, laneNote: string): HTMLElement {
+/** Legend of marks. `stacked` lays it out one item per line, for the summary panel. */
+export function legend(narrow: boolean, laneNote: string, stacked = false): HTMLElement {
   const c = "var(--text-muted)";
   const item = (svg: SVGSVGElement, label: string): HTMLElement => h("span", { cls: "at-legend-item" }, svg, label);
   const sizes = h(
@@ -70,7 +71,7 @@ export function legend(narrow: boolean, laneNote: string): HTMLElement {
     s("path", { attr: { d: "M6 0 Q5 4 2.5 8 Q1 10 2.5 12 Q5 16 6 20 Q7 16 9.5 12 Q11 10 9.5 8 Q7 4 6 0Z" }, style: { fill: c, opacity: ".55" } }));
   return h(
     "div",
-    { cls: "at-legend", attr: { "aria-label": "Legend" } },
+    { cls: ["at-legend", stacked && "is-stacked"], attr: { "aria-label": "Legend" } },
     item(markSvg("created", c, 10), narrow ? "New" : "Created"),
     item(markSvg("edited", c, 10), narrow ? "Edit" : "Edited"),
     item(markSvg("deleted", c, 10), narrow ? "Delete" : "Deleted"),

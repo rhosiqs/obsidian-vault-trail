@@ -1,6 +1,6 @@
 import { fmtNum, plural } from "../dates";
-import { cardLanes, type Card } from "../model";
-import { h } from "../ui/dom";
+import { cardLanes, dayStats, type Card } from "../model";
+import { h, s } from "../ui/dom";
 import type { ViewContext } from "./context";
 import { sourceSwitch } from "./common";
 
@@ -46,11 +46,54 @@ export function panelCounts(cards: Card[], laneKeys: string[], source: "tags" | 
   return { total: cards.length, types, lanes };
 }
 
-/** Fills the summary panel: counts by event type, then the lanes with the lane source switch. */
-export function renderPanel(ctx: ViewContext, panel: HTMLElement, cards: Card[]): void {
+/** Width of the collapsed panel rail. */
+export const RAIL_W = 44;
+
+export function shortCount(n: number): string {
+  if (n < 1000) return String(n);
+  if (n < 1_000_000) return `${Math.round(n / 100) / 10}k`;
+  return `${Math.round(n / 100_000) / 10}m`;
+}
+
+function chevron(dir: "left" | "right"): SVGSVGElement {
+  return s("svg", { attr: { width: 14, height: 14, viewBox: "0 0 16 16", "aria-hidden": "true" }, cls: "at-icon" }, s("path", { attr: { d: dir === "right" ? "M6 4l4 4-4 4" : "M10 4L6 8l4 4" } }));
+}
+
+/**
+ * Fills the summary panel: total notes, counts by event type, the lanes with the lane source
+ * switch, and the legend. Collapsed, it is a narrow rail with the same numbers and no labels.
+ */
+export function renderPanel(ctx: ViewContext, panel: HTMLElement, cards: Card[], legendEl?: HTMLElement): void {
   const n = panelCounts(cards, ctx.lanes.map((l) => l.key), ctx.source);
+  const closed = panel.classList.contains("is-rail");
+  if (closed) {
+    panel.replaceChildren(
+      h("button", { cls: "at-side-toggle", attr: { type: "button", "aria-label": "Expand summary", title: "Expand summary" }, on: { click: () => ctx.setCollapsed("panel", false) } }, chevron("left")),
+      h("div", { cls: "at-rail-notes", attr: { title: `Total notes: ${fmtNum(ctx.totalNotes)}` } }, h("span", { cls: "at-rail-label", text: "NOTES" }), h("span", { cls: "at-mono", text: shortCount(ctx.totalNotes) })),
+      h("div", { cls: "at-rail-rule" }),
+      ...EVENT_GROUPS.map((g) =>
+        h("div", { cls: "at-rail-type", attr: { title: `${g.label}: ${fmtNum(n.types[g.key])}`, "data-type": g.key } }, h("span", { cls: `at-ev-swatch is-${g.key}` }), h("span", { cls: "at-mono at-side-count", text: shortCount(n.types[g.key]) })),
+      ),
+      h("div", { cls: "at-rail-rule" }),
+      ...ctx.lanes.map((l, i) => h("span", { cls: "at-side-dot", attr: { title: `${l.label}: ${fmtNum(n.lanes[i])}` }, style: { background: l.color } })),
+    );
+    return;
+  }
   const max = Math.max(1, ...EVENT_GROUPS.map((g) => n.types[g.key]));
+  if (legendEl) legendEl.setAttribute("aria-label", "Legend");
   panel.replaceChildren(
+    h(
+      "section",
+      { cls: "at-side-sec", attr: { "aria-label": "Total notes" } },
+      h(
+        "div",
+        { cls: "at-side-head" },
+        h("span", { cls: "at-side-title", text: "Total notes" }),
+        h("button", { cls: "at-side-toggle", attr: { type: "button", "aria-label": "Collapse summary", title: "Collapse summary" }, on: { click: () => ctx.setCollapsed("panel", true) } }, chevron("right")),
+      ),
+      h("div", { cls: "at-mono at-side-total", text: fmtNum(ctx.totalNotes) }),
+      h("div", { cls: "at-side-note", text: "Markdown notes in the vault now" }),
+    ),
     h(
       "section",
       { cls: "at-side-sec", attr: { "aria-label": "Events by type" } },
@@ -85,4 +128,11 @@ export function renderPanel(ctx: ViewContext, panel: HTMLElement, cards: Card[])
       ctx.lanes.length ? null : h("div", { cls: "at-faint", text: "No lanes yet" }),
     ),
   );
+  if (legendEl) panel.appendChild(h("section", { cls: "at-side-sec" }, h("div", { cls: "at-side-title", text: "Legend" }), legendEl));
+}
+
+/** Notes changed on a day, for the date picker: live files plus estimated entries; a batch counts its files. */
+export function notesOn(ctx: ViewContext, day: string): number {
+  const st = dayStats(ctx.index.units(day));
+  return st.files + st.estFiles;
 }

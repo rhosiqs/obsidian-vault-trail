@@ -7,11 +7,18 @@ export interface DatePickerOptions {
   title: string;
   value: string;
   today: string;
-  isActive: (day: string) => boolean;
+  /** Notes changed that day; a batch counts its files. 0 means no activity. */
+  notes: (day: string) => number;
   onPick: (day: string) => void;
 }
 
-/** Month calendar with active-day dots, a typed date field and a Today link. */
+/** Diameter of the activity circle behind a day number: square-root scale, 11 to 28 px. */
+export function circleSize(n: number, monthMax: number): number {
+  if (n <= 0) return 0;
+  return Math.max(11, Math.min(28, Math.round(9 + 19 * Math.sqrt(n / Math.max(1, monthMax)))));
+}
+
+/** Month calendar with activity circles, a typed date field and a Today link. */
 export function openDatePicker(host: HTMLElement, anchor: HTMLElement, o: DatePickerOptions): Popover {
   let sel = o.value;
   let month = sel.slice(0, 7);
@@ -33,17 +40,22 @@ export function openDatePicker(host: HTMLElement, anchor: HTMLElement, o: DatePi
     const lead = first.getDay();
     for (let i = 0; i < lead; i++) grid.appendChild(h("span", { cls: "at-cal-blank" }));
     const daysIn = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+    const counts: number[] = [];
+    for (let d = 1; d <= daysIn; d++) counts.push(o.notes(`${month}-${String(d).padStart(2, "0")}`));
+    const max = Math.max(1, ...counts);
     for (let d = 1; d <= daysIn; d++) {
       const key = `${month}-${String(d).padStart(2, "0")}`;
-      const act = o.isActive(key);
+      const n = counts[d - 1];
+      const size = circleSize(n, max);
+      const label = n ? `${n} ${n === 1 ? "note" : "notes"}` : "no activity";
       const b = h(
         "button",
         {
-          cls: ["at-cal-day", key === sel && "is-sel", key === o.today && "is-today", key > o.today && "is-future", act && "is-active"],
-          attr: { type: "button", "data-day": key, tabindex: key === sel ? "0" : "-1", "aria-label": key + (act ? ", has activity" : "") },
-          text: String(d),
+          cls: ["at-cal-day", key === sel && "is-sel", key === o.today && "is-today", key > o.today && "is-future", n > 0 && "is-active"],
+          attr: { type: "button", "data-day": key, tabindex: key === sel ? "0" : "-1", "aria-label": `${key}, ${label}`, title: label },
         },
-        act ? h("span", { cls: "at-cal-dot", attr: { "aria-hidden": "true" } }) : null,
+        size ? h("span", { cls: "at-cal-circle", attr: { "aria-hidden": "true" }, style: { width: size, height: size, margin: `${-size / 2}px 0 0 ${-size / 2}px` } }) : null,
+        h("span", { cls: "at-cal-num", text: String(d) }),
       );
       b.addEventListener("click", () => pick(key));
       grid.appendChild(b);
@@ -107,7 +119,13 @@ export function openDatePicker(host: HTMLElement, anchor: HTMLElement, o: DatePi
       "div",
       { cls: "at-pop-foot" },
       h("button", { cls: "at-link", attr: { type: "button" }, text: "Today", on: { click: () => pick(o.today) } }),
-      h("span", { cls: "at-pop-hint", text: "• active day · Enter jumps" }),
+      h(
+        "span",
+        { cls: "at-cal-key" },
+        h("span", { cls: "at-cal-circle is-sample", style: { width: 6, height: 6 } }),
+        h("span", { cls: "at-cal-circle is-sample", style: { width: 11, height: 11 } }),
+        "notes that day",
+      ),
     ),
   );
   pop = new Popover(host, anchor, content, { label: o.title, role: "dialog", width: 256, focus: () => input });

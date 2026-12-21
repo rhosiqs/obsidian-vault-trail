@@ -6,7 +6,7 @@ import { ActivityLog, buildEstimated, emptyLog, sanitizeLog, type FileDates } fr
 import { DayIndex, NO_TAG, tagLabel, topKeys } from "./model";
 import { SettingsTab } from "./settings-tab";
 import { computeStats, EMPTY_STATS, hashPath, normalizeTag } from "./stats";
-import { DEFAULT_SETTINGS, MAX_LANES, type ActivityRecord, type LaneDef, type LaneSource, type Settings } from "./types";
+import { DEFAULT_SETTINGS, MAX_LANES, NO_COLLAPSE, type Collapsed, type PanelView, type ActivityRecord, type LaneDef, type LaneSource, type Settings } from "./types";
 import { ActivityView, ICON, VIEW_TYPE } from "./view";
 import { laneColor } from "./lanes";
 import type { LaneInfo, Mode } from "./views/context";
@@ -76,7 +76,7 @@ export default class ActivityTimelinePlugin extends Plugin {
   async loadSettings(): Promise<void> {
     await this.importFromOldFolder();
     const raw = ((await this.loadData()) ?? {}) as Partial<Settings>;
-    this.settings = { ...DEFAULT_SETTINGS, ...raw };
+    this.settings = { ...DEFAULT_SETTINGS, ...raw, collapsed: readCollapsed(raw.collapsed) };
     this.settings.mergeMinutes = Math.max(1, Math.min(60, Number(this.settings.mergeMinutes) || 10));
   }
 
@@ -309,6 +309,16 @@ export default class ActivityTimelinePlugin extends Plugin {
     }));
   }
 
+  /** Remembers a collapsed panel or lane header for one view. Only redraws, lanes stay as they are. */
+  async setCollapsed(part: keyof Collapsed, view: PanelView, closed: boolean): Promise<void> {
+    const c = this.settings.collapsed;
+    this.settings.collapsed = { ...c, [part]: { ...c[part], [view]: closed } };
+    await this.saveData(this.settings);
+    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
+      if (leaf.view instanceof ActivityView) leaf.view.refresh();
+    }
+  }
+
   async setLaneSource(src: LaneSource): Promise<void> {
     this.settings.laneSource = src;
     await this.saveSettings();
@@ -398,3 +408,9 @@ function collect(folder: TFolder, out: TFile[]): void {
   }
 }
 
+
+function readCollapsed(raw: unknown): Collapsed {
+  const r = (raw ?? {}) as Partial<Record<keyof Collapsed, Partial<Record<PanelView, unknown>>>>;
+  const pick = (k: keyof Collapsed): Record<PanelView, boolean> => ({ timeline: r[k]?.timeline === true, day: r[k]?.day === true });
+  return raw && typeof raw === "object" ? { panel: pick("panel"), laneHeader: pick("laneHeader") } : { ...NO_COLLAPSE };
+}
