@@ -54,7 +54,7 @@ npm run build      # typecheck + production build
 npm run harness    # bundles harness/ to view the screens in a browser with sample data
 ```
 
-Releases are tagged `vX.Y.Z`; pushing a tag builds the plugin and attaches the three files to a GitHub release. Bump with `npm version <x.y.z>` so `manifest.json` and `versions.json` follow.
+Releases are automatic: when a commit on `main` carries a `manifest.json` version that has no release yet, the Release workflow builds the plugin, tags the commit `vX.Y.Z` and publishes a release with the three files (0.x versions are marked as pre-releases). To release, bump the version in the PR with `npm version <x.y.z> --no-git-tag-version` so `manifest.json` and `versions.json` follow.
 
 ## Licence
 

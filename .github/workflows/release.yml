@@ -1,32 +1,60 @@
 name: Release
 
+# On every push to main: if manifest.json has a version with no release yet,
+# build the plugin, create tag v<version> on this commit and publish a release
+# with main.js, manifest.json and styles.css. The tag and release are made in
+# this same run because a tag pushed with GITHUB_TOKEN starts no other workflow.
+
 on:
   push:
-    tags: ["v*.*.*"]
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   release:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm test
-      - run: npm run build
-      - name: Check the tag matches manifest.json
+      - name: Read the version
+        id: v
         run: |
           v=$(node -p "require('./manifest.json').version")
-          [ "v$v" = "${GITHUB_REF_NAME}" ] || { echo "manifest.json is $v but the tag is ${GITHUB_REF_NAME}"; exit 1; }
-      - name: Create the release with the plugin files
+          echo "tag=v$v" >> "$GITHUB_OUTPUT"
+          if [[ "$v" == 0.* || "$v" == *-* ]]; then echo "pre=--prerelease" >> "$GITHUB_OUTPUT"; else echo "pre=" >> "$GITHUB_OUTPUT"; fi
+      - name: Skip if this version is already released
+        id: check
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" main.js manifest.json styles.css \
-            --title "${GITHUB_REF_NAME}" --prerelease \
+          if gh release view "${{ steps.v.outputs.tag }}" >/dev/null 2>&1; then
+            echo "Release ${{ steps.v.outputs.tag }} already exists; nothing to do."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@v4
+        if: steps.check.outputs.skip == 'false'
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.check.outputs.skip == 'false'
+        run: npm ci
+      - if: steps.check.outputs.skip == 'false'
+        run: npm test
+      - if: steps.check.outputs.skip == 'false'
+        run: npm run build
+      - name: Tag and publish the release
+        if: steps.check.outputs.skip == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.v.outputs.tag }}" main.js manifest.json styles.css \
+            --target "$GITHUB_SHA" --title "${{ steps.v.outputs.tag }}" ${{ steps.v.outputs.pre }} \
             --notes "To install, copy main.js, manifest.json and styles.css into <vault>/.obsidian/plugins/activity-timeline/ and turn the plugin on in Settings > Community plugins."
