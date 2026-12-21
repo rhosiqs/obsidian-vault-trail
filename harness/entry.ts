@@ -1,10 +1,11 @@
+import { NO_COLLAPSE, type Collapsed } from "../src/types";
 import { today } from "../src/dates";
 import { DayIndex } from "../src/model";
 import { initialState, renderInto } from "../src/view";
 import type { UIState, ViewContext } from "../src/views/context";
 import { sampleRecords } from "../tests/fixtures";
 
-const LANES = ["#reading", "#exp", "#course/olericulture", "#personal/journal", "#thesis", "#data", "#idea", ""].map((k, i) => ({ key: k, label: k || "No tag", color: `var(--at-lane-${i + 1})` }));
+const LANES = ["#reading", "#exp", "#method", "#project/long-nested-name", "#thesis", "#data", "#idea", ""].map((k, i) => ({ key: k, label: k || "No tag", color: `var(--at-lane-${i + 1})` }));
 const params = new URLSearchParams(location.search);
 const TODAY = today();
 const data = params.get("empty") ? { records: [], trackingStart: Date.now() } : sampleRecords(TODAY);
@@ -18,13 +19,15 @@ const width = Number(params.get("w") ?? 1280);
 const container = document.getElementById("app") as HTMLElement;
 container.style.width = `${width}px`;
 container.style.height = `${Number(params.get("h") ?? 900)}px`;
+let collapsed: Collapsed = JSON.parse(params.get("collapsed") ?? "null") ?? NO_COLLAPSE;
 let state: UIState = { ...initialState(), ...(JSON.parse(params.get("state") ?? "{}") as Partial<UIState>) };
 const index = new DayIndex(data.records);
 function render(): void {
   const ctx: ViewContext = {
     host: container, index, lanes: LANES, source: (params.get("src") as "tags") ?? "tags", today: TODAY, narrow, width, state,
     trackingStart: data.trackingStart, hasEstimates: data.records.some((r) => r.est), showFirstRun: !!params.get("first"),
-    mergeMinutes: 10, privacy: false,
+    mergeMinutes: 10, privacy: false, totalNotes: 1284, collapsed,
+    setCollapsed: (part, closed) => { const v = state.mode === "day" ? "day" : "timeline"; collapsed = { ...collapsed, [part]: { ...collapsed[part], [v]: closed } }; render(); },
     set: (p) => { state = { ...state, ...p }; render(); },
     setFilters: (p) => { state = { ...state, filters: { ...state.filters, ...p } }; render(); },
     setSource: () => {}, openPath: () => {}, pathExists: () => true, openSettings: () => {}, buildEstimated: () => {}, dismissFirstRun: () => {},

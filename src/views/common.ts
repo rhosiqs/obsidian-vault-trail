@@ -1,6 +1,6 @@
 import { fmtNum } from "../dates";
 import { cardLanes, tagLabel, type Card } from "../model";
-import { h, icon } from "../ui/dom";
+import { h, icon, s } from "../ui/dom";
 import { I } from "../ui/icons";
 import { markSvg } from "../ui/marks";
 import { menuButton, openChecklist } from "../ui/menu";
@@ -255,14 +255,55 @@ export function laneHeaders(ctx: ViewContext, bars: number[][], laneW: number, b
   return wrap;
 }
 
-/** Lane name that may wrap onto a second line after a "/" in nested tags. */
+/** Lane name on one line, cut with an ellipsis; the full name is on hover. */
 function laneName(label: string, color: string): HTMLElement {
-  const el = h("span", { cls: "at-lane-name", style: { color } });
-  label.split("/").forEach((part, i, all) => {
-    el.appendChild(document.createTextNode(part + (i < all.length - 1 ? "/" : "")));
-    if (i < all.length - 1) el.appendChild(document.createElement("wbr"));
-  });
-  return el;
+  return h("span", { cls: "at-lane-name", text: label, style: { color } });
+}
+
+function caret(up: boolean): SVGSVGElement {
+  return s("svg", { cls: "at-icon", attr: { width: 12, height: 12, viewBox: "0 0 16 16", "aria-hidden": "true" }, style: up ? { transform: "rotate(180deg)" } : {} }, s("path", { attr: { d: "M4 6l4 4 4-4" } }));
+}
+
+/**
+ * The row above the lanes: bar charts and names, or, when collapsed, a thin strip with one
+ * coloured dot per lane. The toggle at the right end is remembered per view.
+ */
+export function laneHeaderRow(ctx: ViewContext, o: { dateW: number; laneW: number; dateLabel: string; heads: () => HTMLElement; note: string }): HTMLElement {
+  const closed = ctx.collapsed.laneHeader[ctx.state.mode === "day" ? "day" : "timeline"];
+  const toggle = h(
+    "button",
+    {
+      cls: "at-head-toggle",
+      attr: { type: "button", "aria-label": closed ? "Expand lane header" : "Collapse lane header", title: closed ? "Expand lane header" : "Collapse lane header", "aria-expanded": String(!closed) },
+      on: { click: () => ctx.setCollapsed("laneHeader", !closed) },
+    },
+    caret(!closed),
+    ctx.narrow ? null : closed ? "Lane header" : "Collapse",
+  );
+  const date = h("div", { cls: "at-lane-header-date", style: { width: o.dateW }, text: ctx.narrow ? "" : o.dateLabel });
+  if (closed) {
+    return h(
+      "div",
+      { cls: ["at-lane-header", "is-closed", ctx.narrow && "is-narrow"] },
+      date,
+      h(
+        "div",
+        { cls: "at-lane-dots", style: { width: ctx.lanes.length * o.laneW } },
+        ...ctx.lanes.map((l) => h("span", { cls: "at-lane-dot-cell", attr: { title: l.label }, style: { width: o.laneW } }, h("span", { cls: "at-lane-dot", style: { background: l.color } }))),
+      ),
+      h("span", { cls: "at-grow" }),
+      toggle,
+    );
+  }
+  return h(
+    "div",
+    { cls: ["at-lane-header", ctx.narrow && "is-narrow"] },
+    date,
+    o.heads(),
+    ctx.narrow ? null : h("div", { cls: "at-lane-header-note", text: o.note }),
+    h("span", { cls: "at-grow" }),
+    toggle,
+  );
 }
 
 /** The file card used in the timeline and day view. */

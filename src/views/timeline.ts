@@ -7,8 +7,8 @@ import { legend, markSvg, batchMarkSvg } from "../ui/marks";
 import { closePopovers } from "../ui/menu";
 import { openDatePicker } from "../ui/datepicker";
 import type { ViewContext } from "./context";
-import { renderPanel } from "./panel";
-import { cardKeys, cardMatches, fileCard, filterChips, filterControls, filtersActive, laneHeaders, settingsButton, sourceSwitch, textButton, viewSwitch } from "./common";
+import { notesOn, renderPanel } from "./panel";
+import { cardKeys, cardMatches, fileCard, filterChips, filterControls, filtersActive, laneHeaderRow, laneHeaders, settingsButton, sourceSwitch, textButton, viewSwitch } from "./common";
 
 export interface TimelineLayout {
   dateW: number;
@@ -335,7 +335,7 @@ export function openJump(ctx: ViewContext, root: HTMLElement, anchor: HTMLElemen
     title: "Jump to date",
     value: ctx.state.day,
     today: ctx.today,
-    isActive: (d) => ctx.index.records(d).length > 0,
+    notes: (d) => notesOn(ctx, d),
     onPick: (d) => jumpTo(ctx, d),
   });
 }
@@ -352,17 +352,18 @@ export function renderTimeline(ctx: ViewContext, root: HTMLElement): HTMLElement
   root.appendChild(renderToolbar(ctx, root));
   const chips = filterChips(ctx);
   if (chips) root.appendChild(chips);
-  root.appendChild(legend(ctx.narrow, "Lane width = activity, stronger in the last 70 days"));
+  // beside the summary panel the legend moves into the panel
+  const lg = legend(ctx.narrow, "Lane width = activity, stronger in the last 70 days", !!ctx.panel);
+  if (!ctx.panel) root.appendChild(lg);
 
-  const bars = weeklyBars(ctx.index, ctx.lanes.map((l) => l.key), ctx.source, ctx.today, L.nBars);
   root.appendChild(
-    h(
-      "div",
-      { cls: ["at-lane-header", ctx.narrow && "is-narrow"] },
-      h("div", { cls: "at-lane-header-date", style: { width: L.dateW }, text: ctx.narrow ? "" : "Date" }),
-      laneHeaders(ctx, bars, L.laneW, L.barH, `files per week over the last ${L.nBars} weeks`),
-      ctx.narrow ? null : h("div", { cls: "at-lane-header-note", text: `Files · ${L.nBars}-week bars above each lane` }),
-    ),
+    laneHeaderRow(ctx, {
+      dateW: L.dateW,
+      laneW: L.laneW,
+      dateLabel: "Date",
+      note: `Files · ${L.nBars}-week bars above each lane`,
+      heads: () => laneHeaders(ctx, weeklyBars(ctx.index, ctx.lanes.map((l) => l.key), ctx.source, ctx.today, L.nBars), L.laneW, L.barH, `files per week over the last ${L.nBars} weeks`),
+    }),
   );
 
   const scroll = h("div", { cls: "at-scroll", attr: { tabindex: "-1" } });
@@ -370,7 +371,7 @@ export function renderTimeline(ctx: ViewContext, root: HTMLElement): HTMLElement
   if (ctx.showFirstRun) scroll.appendChild(firstRun(ctx));
 
   const built = buildRows(ctx, L);
-  if (ctx.panel) renderPanel(ctx, ctx.panel, built.cards);
+  if (ctx.panel) renderPanel(ctx, ctx.panel, built.cards, lg);
   if (filtersActive(ctx.state.filters) && built.matches === 0) {
     scroll.appendChild(noResults(ctx));
     return scroll;

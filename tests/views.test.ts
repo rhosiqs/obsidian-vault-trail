@@ -3,6 +3,7 @@ import { today } from "../src/dates";
 import { DayIndex } from "../src/model";
 import { initialState, renderInto } from "../src/view";
 import type { UIState, ViewContext } from "../src/views/context";
+import { NO_COLLAPSE, type Collapsed } from "../src/types";
 import { sampleRecords } from "./fixtures";
 
 beforeAll(() => {
@@ -13,7 +14,7 @@ beforeAll(() => {
 const TODAY = today();
 const LANES = ["#reading", "#exp", "#method", "#meeting", "#thesis", "#data", "#idea", "#admin"].map((k, i) => ({ key: k, label: k, color: `var(--at-lane-${i + 1})` }));
 
-function harness(patch: Partial<UIState> = {}, narrow = false, records = sampleRecords(TODAY)) {
+function harness(patch: Partial<UIState> = {}, narrow = false, records = sampleRecords(TODAY), collapsed: Collapsed = NO_COLLAPSE) {
   const container = document.createElement("div");
   document.body.appendChild(container);
   const calls: string[] = [];
@@ -34,6 +35,14 @@ function harness(patch: Partial<UIState> = {}, narrow = false, records = sampleR
       showFirstRun: false,
       mergeMinutes: 10,
       privacy: false,
+      totalNotes: 1234,
+      collapsed,
+      setCollapsed: (part, closed) => {
+        const view = state.mode === "day" ? "day" : "timeline";
+        collapsed = { ...collapsed, [part]: { ...collapsed[part], [view]: closed } };
+        calls.push(`collapse:${part}:${view}:${closed}`);
+        render();
+      },
       set: (p) => {
         state = { ...state, ...p };
         render();
@@ -315,5 +324,96 @@ describe("summary panel", () => {
     expect(harness({ loadedDays: 120 }, true).container.querySelector(".at-side")).toBeNull();
     expect(harness({ mode: "heatmap" }).container.querySelector(".at-side")).toBeNull();
     expect(harness({ mode: "detail", day: TODAY }).container.querySelector(".at-side")).toBeNull();
+  });
+});
+
+describe("v0.3 layout", () => {
+  it("shows total notes and the legend in the panel, not above the lanes", () => {
+    const { container } = harness({ loadedDays: 120 });
+    const side = container.querySelector(".at-side")!;
+    expect(side.textContent).toContain("Total notes");
+    expect(side.textContent).toContain("1,234");
+    expect(side.textContent).toContain("Markdown notes in the vault now");
+    expect(side.querySelector(".at-legend.is-stacked")).not.toBeNull();
+    expect(container.querySelector(".at-main > .at-legend")).toBeNull();
+    // the sidebar keeps its legend row
+    expect(harness({}, true).container.querySelector(".at-legend")).not.toBeNull();
+  });
+
+  it("collapses the panel to a rail with notes, type counts and lane dots, and remembers it", () => {
+    const h = harness({ loadedDays: 120 });
+    h.container.querySelector<HTMLElement>('[aria-label="Collapse summary"]')?.click();
+    expect(h.calls).toContain("collapse:panel:timeline:true");
+    const rail = h.container.querySelector(".at-side.is-rail")!;
+    expect(rail).not.toBeNull();
+    expect(rail.textContent).toContain("1.2k");
+    expect(rail.querySelectorAll(".at-rail-type")).toHaveLength(5);
+    expect(rail.querySelectorAll(".at-side-dot")).toHaveLength(8);
+    expect(rail.querySelector(".at-legend")).toBeNull();
+    expect(h.container.querySelector(".at-legend")).toBeNull();
+    rail.querySelector<HTMLElement>('[aria-label="Expand summary"]')?.click();
+    expect(h.container.querySelector(".at-side.is-rail")).toBeNull();
+  });
+
+  it("starts with the panel collapsed when that was saved, per view", () => {
+    const saved = { panel: { timeline: true, day: false }, laneHeader: { timeline: false, day: true } };
+    const tl = harness({ loadedDays: 120 }, false, sampleRecords(TODAY), saved);
+    expect(tl.container.querySelector(".at-side.is-rail")).not.toBeNull();
+    expect(tl.container.querySelector(".at-lane-header.is-closed")).toBeNull();
+    const day = harness({ mode: "day", day: TODAY }, false, sampleRecords(TODAY), saved);
+    expect(day.container.querySelector(".at-side.is-rail")).toBeNull();
+    expect(day.container.querySelector(".at-lane-header.is-closed")).not.toBeNull();
+  });
+
+  for (const narrow of [false, true]) {
+    it(`collapses the lane header to a row of dots (${narrow ? "sidebar" : "wide"})`, () => {
+      const h = harness({ loadedDays: 120 }, narrow);
+      h.container.querySelector<HTMLElement>('[aria-label="Collapse lane header"]')?.click();
+      const strip = h.container.querySelector(".at-lane-header.is-closed")!;
+      expect(strip).not.toBeNull();
+      expect(strip.querySelectorAll(".at-lane-dot")).toHaveLength(8);
+      expect(strip.querySelector('[title="#reading"]')).not.toBeNull();
+      expect(h.container.querySelector(".at-lane-head")).toBeNull();
+      strip.querySelector<HTMLElement>('[aria-label="Expand lane header"]')?.click();
+      expect(h.container.querySelectorAll(".at-lane-head")).toHaveLength(8);
+    });
+  }
+
+  it("keeps lane names on one line with the full name on hover", () => {
+    const { container } = harness({ loadedDays: 120 });
+    const name = container.querySelector(".at-lane-name")!;
+    expect(name.querySelector("wbr")).toBeNull();
+    expect(container.querySelector(".at-lane-head")?.getAttribute("title")).toContain("#reading");
+  });
+
+  it("sizes date picker circles by notes changed that day", () => {
+    const h = harness();
+    h.container.querySelector<HTMLElement>(".at-jump")?.click();
+    const circles = [...h.container.querySelectorAll<HTMLElement>(".at-pop .at-cal-day .at-cal-circle")];
+    expect(circles.length).toBeGreaterThan(0);
+    const sizes = circles.map((c) => parseFloat(c.style.width));
+    expect(Math.min(...sizes)).toBeGreaterThanOrEqual(11);
+    expect(Math.max(...sizes)).toBeLessThanOrEqual(28);
+    expect(h.container.querySelector(".at-pop")?.textContent).toContain("notes that day");
+    const empty = [...h.container.querySelectorAll(".at-pop .at-cal-day")].find((b) => b.getAttribute("aria-label")?.endsWith("no activity"));
+    expect(empty?.querySelector(".at-cal-circle")).toBeFalsy();
+  });
+
+  it("grows heatmap cells in the main pane and keeps the sidebar size", () => {
+    const size = (span: "w" | "y", narrow = false): number =>
+      parseFloat(harness({ mode: "heatmap", span }, narrow).container.querySelector<HTMLElement>(".at-heat-grid .at-heat-cell")!.style.width);
+    expect(size("w")).toBe(52);
+    expect(size("y")).toBe(17);
+    expect(size("y", true)).toBe(15);
+  });
+});
+
+describe("date picker circle scale", () => {
+  it("runs from 11 to 28 px on a square-root scale", async () => {
+    const { circleSize } = await import("../src/ui/datepicker");
+    expect(circleSize(0, 10)).toBe(0);
+    expect(circleSize(1, 1)).toBe(28);
+    expect(circleSize(1, 100)).toBe(11);
+    expect(circleSize(25, 100)).toBe(19);
   });
 });

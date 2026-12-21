@@ -13,7 +13,12 @@ const SPANS: { key: Span; label: string; days?: number }[] = [
   { key: "ytd", label: "YTD" },
 ];
 
-const CELL: Record<Span, [number, number]> = { w: [34, 30], m: [26, 22], q: [20, 18], y: [14, 15], ytd: [14, 15] };
+/** Cell size per span: [main pane, sidebar]. In the main pane cells grow so the grid fills the width. */
+const CELL: Record<Span, [number, number]> = { w: [52, 30], m: [44, 22], q: [38, 18], y: [17, 15], ytd: [17, 15] };
+/** Smallest main-pane cell when the pane is too narrow for the full size. */
+const MIN_CELL = 12;
+/** Horizontal room the grid does not get: pane padding and the weekday column. */
+const HEAT_CHROME = 24 * 2 + 44 + 8;
 
 export interface HeatRange {
   first: string;
@@ -56,9 +61,10 @@ export function renderHeatmap(ctx: ViewContext, root: HTMLElement): HTMLElement 
   const mdef = METRICS.find((m) => m.id === metric) ?? METRICS[0];
   const vertical = ctx.narrow;
   const [cw, cn] = CELL[span];
-  const cs = vertical ? cn : cw;
-  const gap = 3;
+  const gap = vertical ? 3 : 4;
   const R = heatRange(span, ctx.today);
+  const fit = Math.floor((ctx.width - HEAT_CHROME + gap) / Math.max(1, R.weeks)) - gap;
+  const cs = vertical ? cn : Math.max(MIN_CELL, Math.min(cw, fit));
 
   const metricBtn = menuButton(mdef.label, (b) =>
     openChoice(root, b, "Metric", METRICS.map((m) => ({ key: m.id, label: m.label })), metric, (k) => ctx.set({ metric: k as MetricId })),
@@ -96,7 +102,7 @@ export function renderHeatmap(ctx: ViewContext, root: HTMLElement): HTMLElement 
 
   const scroll = h("div", { cls: "at-scroll at-heat-scroll", attr: { tabindex: "-1" } });
   root.appendChild(scroll);
-  scroll.appendChild(h("div", { cls: "at-summary" }, h("strong", { text: `${fmtNum(total)} ${mdef.unit}` }), ` · ${spanLabel}`, estNote ? h("div", { cls: "at-faint", text: estNote }) : null));
+  scroll.appendChild(h("div", { cls: "at-summary at-heat-summary" }, h("strong", { text: `${fmtNum(total)} ${mdef.unit}` }), ` · ${spanLabel}`, estNote ? h("div", { cls: "at-faint", text: estNote }) : null));
 
   const wrap = h("div", { cls: ["at-heat", vertical && "is-vertical"] });
   scroll.appendChild(wrap);

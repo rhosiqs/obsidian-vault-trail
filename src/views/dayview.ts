@@ -6,8 +6,8 @@ import { I } from "../ui/icons";
 import { batchMarkSvg, legend, markSvg } from "../ui/marks";
 import { openDatePicker } from "../ui/datepicker";
 import type { ViewContext } from "./context";
-import { renderPanel } from "./panel";
-import { cardKeys, cardMatches, fileCard, laneHeaders, settingsButton, sourceSwitch, textButton, viewSwitch } from "./common";
+import { notesOn, renderPanel } from "./panel";
+import { cardKeys, cardMatches, fileCard, laneHeaderRow, laneHeaders, settingsButton, sourceSwitch, textButton, viewSwitch } from "./common";
 
 interface Block {
   h0: number;
@@ -71,7 +71,6 @@ export function renderDayView(ctx: ViewContext, root: HTMLElement): HTMLElement 
   const laneKeys = ctx.lanes.map((l) => l.key);
   const laneArea = ctx.lanes.length * C.laneW;
   const items = dayItems(ctx, day).sort((a, b) => a.t0 - b.t0);
-  if (ctx.panel) renderPanel(ctx, ctx.panel, items.map((i) => i.card));
   const stats = dayStats(ctx.index.units(day));
   const streak = ctx.index.streak(day);
 
@@ -82,7 +81,7 @@ export function renderDayView(ctx: ViewContext, root: HTMLElement): HTMLElement 
       title: "Go to day",
       value: day,
       today: ctx.today,
-      isActive: (d) => ctx.index.records(d).length > 0,
+      notes: (d) => notesOn(ctx, d),
       onPick: (d) => ctx.set({ day: d }),
     }),
   );
@@ -122,7 +121,7 @@ export function renderDayView(ctx: ViewContext, root: HTMLElement): HTMLElement 
     `${streak.n}-day streak`,
   ];
   root.appendChild(h("div", { cls: "at-summary" }, h("strong", { text: sum[0] }), " · " + sum.slice(1).join(" · ")));
-  const lg = legend(narrow, "Lane width = activity in that hour");
+  const lg = legend(narrow, "Lane width = activity in that hour", !!ctx.panel);
   if (!narrow) {
     lg.appendChild(
       h(
@@ -133,19 +132,21 @@ export function renderDayView(ctx: ViewContext, root: HTMLElement): HTMLElement 
       ),
     );
   }
-  root.appendChild(lg);
+  // beside the summary panel the legend moves into the panel
+  if (ctx.panel) renderPanel(ctx, ctx.panel, items.map((i) => i.card), lg);
+  else root.appendChild(lg);
 
   // lane headers: events per 3-hour block
   const bars = ctx.lanes.map(() => new Array<number>(8).fill(0));
   for (const it of items) for (const l of cardLanes(it.card, laneKeys, ctx.source)) bars[l][Math.min(7, Math.floor(it.t0 / 180))] += 1;
   root.appendChild(
-    h(
-      "div",
-      { cls: ["at-lane-header", narrow && "is-narrow"] },
-      h("div", { cls: "at-lane-header-date", style: { width: C.dateW }, text: narrow ? "" : "Time" }),
-      laneHeaders(ctx, bars, C.laneW, C.barH, "events per 3-hour block on this day"),
-      narrow ? null : h("div", { cls: "at-lane-header-note", text: "Files · bars show each lane by 3-hour block" }),
-    ),
+    laneHeaderRow(ctx, {
+      dateW: C.dateW,
+      laneW: C.laneW,
+      dateLabel: "Time",
+      note: "Files · bars show each lane by 3-hour block",
+      heads: () => laneHeaders(ctx, bars, C.laneW, C.barH, "events per 3-hour block on this day"),
+    }),
   );
 
   const scroll = h("div", { cls: "at-scroll", attr: { tabindex: "-1" } });

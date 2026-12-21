@@ -1,13 +1,13 @@
 import { ItemView, type ViewStateResult, type WorkspaceLeaf } from "obsidian";
 import { today } from "./dates";
 import type { Card } from "./model";
-import type { LaneSource } from "./types";
+import type { LaneSource, PanelView } from "./types";
 import { closePopovers } from "./ui/menu";
 import { EMPTY_FILTERS, type Filters, type Mode, type UIState, type ViewContext } from "./views/context";
 import { renderDayDetail } from "./views/daydetail";
 import { renderDayView } from "./views/dayview";
 import { renderHeatmap } from "./views/heatmap";
-import { hasPanel, PANEL_W } from "./views/panel";
+import { hasPanel, PANEL_W, RAIL_W } from "./views/panel";
 import { openJump, renderTimeline, scrollToDay } from "./views/timeline";
 import type ActivityTimelinePlugin from "./main";
 
@@ -33,11 +33,12 @@ export function renderInto(container: HTMLElement, ctx: ViewContext, look: strin
     root.classList.add("has-panel");
     main = document.createElement("div");
     main.className = "at-main";
+    const rail = ctx.collapsed.panel[ctx.state.mode as PanelView];
     const panel = document.createElement("aside");
-    panel.className = "at-side";
-    panel.setAttribute("aria-label", "Summary");
+    panel.className = rail ? "at-side is-rail" : "at-side";
+    panel.setAttribute("aria-label", rail ? "Summary (collapsed)" : "Summary");
     root.append(main, panel);
-    ctxWithHost = { ...ctxWithHost, width: ctx.width - PANEL_W, panel };
+    ctxWithHost = { ...ctxWithHost, width: ctx.width - (rail ? RAIL_W : PANEL_W), panel };
   }
   let scroll: HTMLElement;
   switch (ctx.state.mode) {
@@ -173,6 +174,12 @@ export class ActivityView extends ItemView {
       showFirstRun: !p.settings.estimatedOffered,
       mergeMinutes: p.settings.mergeMinutes,
       privacy: p.settings.privacy,
+      totalNotes: this.app.vault.getMarkdownFiles().length,
+      collapsed: p.settings.collapsed,
+      setCollapsed: (part, closed) => {
+        const m = this.state.mode;
+        if (m === "timeline" || m === "day") void p.setCollapsed(part, m, closed);
+      },
       set: (patch) => this.set(patch),
       setFilters: (patch) => this.setFilters(patch),
       setSource: (src: LaneSource) => void p.setLaneSource(src),

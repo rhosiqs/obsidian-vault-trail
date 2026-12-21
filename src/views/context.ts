@@ -1,5 +1,5 @@
 import type { Card, DayIndex, MetricId } from "../model";
-import type { LaneSource } from "../types";
+import type { Collapsed, LaneSource } from "../types";
 
 export type Mode = "timeline" | "day" | "heatmap" | "detail";
 export type Span = "w" | "m" | "q" | "y" | "ytd";
@@ -60,6 +60,11 @@ export interface ViewContext {
   showFirstRun: boolean;
   mergeMinutes: number;
   privacy: boolean;
+  /** Markdown notes in the vault right now. */
+  totalNotes: number;
+  /** Collapsed summary panel and lane header, per view. */
+  collapsed: Collapsed;
+  setCollapsed(part: keyof Collapsed, closed: boolean): void;
   set(patch: Partial<UIState>): void;
   setFilters(patch: Partial<Filters>): void;
   setSource(src: LaneSource): void;
