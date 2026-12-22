@@ -1,5 +1,10 @@
 # Vault Trail
 
+<p align="center">
+  <a href="https://github.com/rhosiqs/obsidian-vault-trail/releases/latest"><img alt="version" src="https://img.shields.io/github/v/release/rhosiqs/obsidian-vault-trail?label=version&color=blue"></a>
+  <a href="LICENSE"><img alt="license GPL-3.0-only" src="https://img.shields.io/badge/license-GPL--3.0--only-green"></a>
+</p>
+
 Vault Trail is an Obsidian desktop plugin that keeps a record of what happens in your vault (which notes you create, edit, delete, rename and move) and shows it as a timeline, a day view and a heatmap.
 
 ![Timeline in the main pane, dark](docs/screenshots/timeline-dark.png)
