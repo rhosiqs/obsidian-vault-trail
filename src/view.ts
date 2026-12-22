@@ -123,7 +123,7 @@ export class ActivityView extends ItemView {
   }
 
   getState(): Record<string, unknown> {
-    return { mode: this.state.mode, day: this.state.day, span: this.state.span, metric: this.state.metric, back: this.state.back };
+    return { mode: this.state.mode, day: this.state.day, span: this.state.span, metric: this.state.metric, back: this.state.back, rangeFrom: this.state.rangeFrom, rangeTo: this.state.rangeTo };
   }
 
   async setState(st: unknown, result: ViewStateResult): Promise<void> {
@@ -132,6 +132,8 @@ export class ActivityView extends ItemView {
     if (s.mode === "timeline" || s.mode === "day" || s.mode === "heatmap" || s.mode === "detail") patch.mode = s.mode;
     if (typeof s.day === "string") patch.day = s.day;
     if (s.span) patch.span = s.span;
+    if (typeof s.rangeFrom === "string") patch.rangeFrom = s.rangeFrom;
+    if (typeof s.rangeTo === "string") patch.rangeTo = s.rangeTo;
     if (s.metric) patch.metric = s.metric;
     if (s.back) patch.back = s.back;
     this.state = { ...this.state, ...patch };
@@ -146,7 +148,7 @@ export class ActivityView extends ItemView {
     if (patch.mode && patch.mode !== prevMode) closePopovers();
     if ((patch.day && patch.day !== prevDay) || (patch.mode && patch.mode !== prevMode)) this.pendingFocus = "first";
     this.render();
-    if (patch.mode || patch.day) this.app.workspace.requestSaveLayout();
+    if (patch.mode || patch.day || patch.span || patch.rangeFrom) this.app.workspace.requestSaveLayout();
   }
 
   setFilters(patch: Partial<Filters>): void {
@@ -198,7 +200,7 @@ export class ActivityView extends ItemView {
       lanes: p.resolveLanes(p.settings.laneSource, lanesThatFit(narrow, laneW)),
       source: p.settings.laneSource,
       match: p.laneMatch(),
-      vaultBytes: p.vaultBytes(),
+      vault: p.vaultSize(),
       zoom,
       setZoom: (z) => p.setZoom(z),
       today: today(),
@@ -221,6 +223,7 @@ export class ActivityView extends ItemView {
       setSource: (src: LaneSource) => void p.setLaneSource(src),
       openPath: (path, newTab) => p.openPath(path, newTab),
       pathExists: (path) => !!this.app.vault.getAbstractFileByPath(path),
+      currentPath: (path, t) => p.currentPath(path, t),
       openSettings: () => p.openSettings(),
       buildEstimated: () => void p.buildEstimatedHistory(),
       dismissFirstRun: () => void p.dismissFirstRun(),

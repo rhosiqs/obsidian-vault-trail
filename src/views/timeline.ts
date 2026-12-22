@@ -31,11 +31,11 @@ export interface TimelineLayout {
 
 export function timelineLayout(narrow: boolean, width: number, laneCount: number): TimelineLayout {
   if (narrow) {
-    return { dateW: 44, laneW: 16, evH: 46, gapH: 26, monthH: 34, markH: 26, loadH: 40, sizes: [7, 9, 12, 13], maxTags: 2, cardGap: 8, barH: 22, nBars: 3, sigma: 30, step: 8, minW: 1.2, vmax: 13 };
+    return { dateW: 44, laneW: 16, evH: 46, gapH: 26, monthH: 34, markH: 26, loadH: 40, sizes: [7, 9, 12, 13], maxTags: 2, cardGap: 8, barH: 11, nBars: 3, sigma: 30, step: 8, minW: 1.2, vmax: 13 };
   }
   const n = Math.max(1, laneCount);
   const laneW = Math.max(28, Math.min(76, Math.floor((width - 84 - 300) / n)));
-  return { dateW: 84, laneW, evH: 52, gapH: 28, monthH: 38, markH: 28, loadH: 44, sizes: [9, 13, 17, 19], maxTags: 3, cardGap: 16, barH: 28, nBars: 10, sigma: 34, step: 8, minW: 1.5, vmax: 44 };
+  return { dateW: 84, laneW, evH: 52, gapH: 28, monthH: 38, markH: 28, loadH: 44, sizes: [9, 13, 17, 19], maxTags: 3, cardGap: 16, barH: 14, nBars: 10, sigma: 34, step: 8, minW: 1.5, vmax: 44 };
 }
 
 export const LOAD_STEP = 30;
@@ -201,10 +201,24 @@ function eventRow(ctx: ViewContext, r: Extract<Row, { type: "event" }>, L: Timel
   return h(
     "div",
     { cls: ["at-row", "at-ev", r.first && "is-first"], style: { height: L.evH }, attr: { "data-day": r.day } },
-    r.first ? dateCell(ctx, r.day, L, r.foldable ? { folded: false, n: ctx.index.cards(r.day).length } : undefined) : h("div", { cls: "at-date", style: { width: L.dateW } }),
     cell,
     h("div", { cls: "at-card-cell", style: { "padding-left": L.cardGap } }, fileCard(ctx, c, L.maxTags)),
   );
+}
+
+/**
+ * One day's rows beside a date column whose label is sticky: it stays at the top of the scroll
+ * area while the day's rows pass, and leaves with the day's last row.
+ */
+function dayGroup(ctx: ViewContext, day: string, L: TimelineLayout, fold?: { folded: boolean; n: number }): { group: HTMLElement; rows: HTMLElement } {
+  const rows = h("div", { cls: "at-day-rows" });
+  const group = h(
+    "div",
+    { cls: "at-dayrows", attr: { "data-day": day } },
+    h("div", { cls: "at-day-col", style: { width: L.dateW } }, h("div", { cls: "at-day-sticky" }, dateCell(ctx, day, L, fold))),
+    rows,
+  );
+  return { group, rows };
 }
 
 /** One row standing for a folded day: a mark on every lane with activity and a summary card. */
@@ -252,7 +266,6 @@ function foldedRow(ctx: ViewContext, r: Extract<Row, { type: "folded" }>, L: Tim
   return h(
     "div",
     { cls: "at-row at-ev is-first is-folded-row", style: { height: L.evH }, attr: { "data-day": r.day } },
-    dateCell(ctx, r.day, L, { folded: true, n: r.cards.length }),
     cell,
     h("div", { cls: "at-card-cell", style: { "padding-left": L.cardGap } }, card),
   );
@@ -398,7 +411,9 @@ export function renderTimeline(ctx: ViewContext, root: HTMLElement): HTMLElement
 
   const list = h("div", { cls: "at-rows", attr: { role: "list", "aria-label": "Activity, newest day first" } });
   body.appendChild(list);
+  let group: HTMLElement | null = null;
   for (const r of built.rows) {
+    if (r.type !== "event") group = null;
     if (r.type === "month") list.appendChild(h("div", { cls: "at-row at-month", style: { height: r.h } }, h("span", { text: r.label })));
     else if (r.type === "gap") {
       list.appendChild(
@@ -423,9 +438,17 @@ export function renderTimeline(ctx: ViewContext, root: HTMLElement): HTMLElement
     } else if (r.type === "load") {
       list.appendChild(h("div", { cls: "at-row at-load", style: { height: r.h, "padding-left": L.dateW + laneArea + L.cardGap }, attr: { role: "status" } }, icon(I.spinner, 13, "at-icon at-spin"), "Loading earlier activity…"));
     } else if (r.type === "folded") {
-      list.appendChild(foldedRow(ctx, r, L));
+      const g = dayGroup(ctx, r.day, L, { folded: true, n: r.cards.length });
+      g.rows.appendChild(foldedRow(ctx, r, L));
+      list.appendChild(g.group);
     } else {
-      list.appendChild(eventRow(ctx, r, L));
+      // rows of one day share a group, so the day's date can stay in view while they scroll by
+      if (r.first) {
+        const g = dayGroup(ctx, r.day, L, r.foldable ? { folded: false, n: ctx.index.cards(r.day).length } : undefined);
+        group = g.rows;
+        list.appendChild(g.group);
+      }
+      (group ?? list).appendChild(eventRow(ctx, r, L));
     }
   }
   cardKeys(list, ".at-card, .at-date-btn, .at-fold");
@@ -452,9 +475,10 @@ export function scrollToDay(scroll: HTMLElement, day: string): void {
     return;
   }
   // step back to the month row when the day is the first of its month block
-  const prev = target.previousElementSibling as HTMLElement | null;
-  const el = prev && prev.classList.contains("at-month") ? prev : target;
+  const block = (target.closest(".at-dayrows") as HTMLElement | null) ?? target;
+  const prev = block.previousElementSibling as HTMLElement | null;
+  const el = prev && prev.classList.contains("at-month") ? prev : block;
   scroll.scrollTop = Math.max(0, scroll.scrollTop + el.getBoundingClientRect().top - scroll.getBoundingClientRect().top - 4);
-  const focus = target.querySelector<HTMLElement>(".at-date-btn");
+  const focus = (target.closest(".at-dayrows") ?? target).querySelector<HTMLElement>(".at-date-btn");
   focus?.focus({ preventScroll: true });
 }

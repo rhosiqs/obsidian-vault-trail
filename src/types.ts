@@ -57,8 +57,11 @@ export interface ActivityRecord {
 }
 
 export type LaneSource = "tags" | "folders";
-/** How lanes are chosen: by the plugin from recent activity, or from the list in Settings. */
-export type LaneMode = "auto" | "manual";
+/**
+ * How lanes are chosen: all by the plugin from recent activity, your pinned lanes with the rest
+ * picked by the plugin, or only the list in Settings.
+ */
+export type LaneMode = "auto" | "mixed" | "manual";
 export type Look = "composed" | "obsidian";
 export type PrivacyScope = "new" | "all";
 

@@ -1,13 +1,27 @@
 import { type App, Modal, PluginSettingTab, Setting } from "obsidian";
 import type ActivityTimelinePlugin from "./main";
-import { laneColor } from "./lanes";
+import { GREY_PRESET, LANE_PRESETS, laneColor, presetFor } from "./lanes";
 import { normalizeTag } from "./stats";
-import { MAX_LANES, type LaneDef, type LaneSource } from "./types";
+import { NO_TAG } from "./model";
+import { MAX_LANES, type LaneDef, type LaneMode, type LaneSource } from "./types";
 import { h, icon } from "./ui/dom";
 import { I } from "./ui/icons";
 import { menuButton, menuTitle, openChoice, Popover } from "./ui/menu";
 
-const PRESETS = ["Orange", "Sky blue", "Bluish green", "Yellow", "Blue", "Vermilion", "Reddish purple", "Grey", "Violet", "Brick", "Leaf green", "Sand"];
+/**
+ * Reads a typed hex colour. Takes "#56b4e9", "56B4E9", "#5be", a pasted "Hex #56B4E9", a
+ * full-width ＃ and stray spaces. Returns "#RRGGBB" in capitals, or null.
+ */
+export function parseHex(raw: string): string | null {
+  let v = raw.normalize("NFKC").trim().replace(/^hex\s*[:=]?\s*/i, "").replace(/\s+/g, "");
+  if (v.startsWith("#")) v = v.slice(1);
+  if (!/^[0-9a-f]{3}([0-9a-f]{3})?$/i.test(v)) return null;
+  if (v.length === 3) v = v.split("").map((c) => c + c).join("");
+  return `#${v.toUpperCase()}`;
+}
+
+/** Preset names by number; 8, the grey, is kept for the No tag lane. */
+const PRESET_NAMES: Record<number, string> = { 1: "Orange", 2: "Sky blue", 3: "Bluish green", 4: "Yellow", 5: "Blue", 6: "Vermilion", 7: "Reddish purple", 8: "Grey", 9: "Violet", 10: "Brick", 11: "Leaf green", 12: "Sand", 13: "Teal" };
 
 class ConfirmModal extends Modal {
   constructor(app: App, private titleText: string, private body: string, private action: string, private onYes: () => void) {
@@ -87,15 +101,20 @@ export class SettingsTab extends PluginSettingTab {
           }),
         ),
       );
-    const auto = this.s.laneMode[src] === "auto";
+    const mode = this.s.laneMode[src];
     const what = src === "tags" ? "tags" : "folders";
+    const modeDesc: Record<LaneMode, string> = {
+      auto: `Auto: Vault Trail picks every lane: the ${what} with the most changes in the last 90 days, then the ones on the most notes. A narrow pane shows fewer.`,
+      mixed: `Mixed: the ${what} you pin always get a lane, in your order and colours; Auto picks the rest, up to Most lanes.`,
+      manual: `Manual: only the ${what} in the list below, up to ${MAX_LANES}.`,
+    };
     new Setting(el)
       .setName("Choose lanes")
-      .setDesc(auto ? `Auto: Vault Trail picks the ${what} with the most changes in the last 90 days, then the ones on the most notes, and shows fewer lanes when the pane is narrow.` : `Manual: the ${what} in the list below, up to ${MAX_LANES}.`)
+      .setDesc(modeDesc[mode])
       .controlEl.appendChild(
-        this.segment("Choose lanes", [{ key: "auto", label: "Auto" }, { key: "manual", label: "Manual" }], auto ? "auto" : "manual", (k) => void this.setMode(src, k as "auto" | "manual")),
+        this.segment("Choose lanes", [{ key: "auto", label: "Auto" }, { key: "mixed", label: "Mixed" }, { key: "manual", label: "Manual" }], mode, (k) => void this.setMode(src, k as LaneMode)),
       );
-    if (auto) {
+    if (mode !== "manual") {
       const max = this.s.autoMax;
       const maxLabel = h("span", { cls: "at-mono at-slider-value", text: `${max} lanes` });
       const maxSlider = h("input", { cls: "at-slider", attr: { type: "range", min: 3, max: MAX_LANES, step: 1, value: max, "aria-label": "Most lanes in Auto mode" } });
@@ -105,7 +124,7 @@ export class SettingsTab extends PluginSettingTab {
         this.s.autoMax = Number(maxSlider.value);
         void this.save();
       });
-      new Setting(el).setName("Most lanes").setDesc("Auto shows up to this many when the pane is wide enough.").controlEl.append(maxSlider, maxLabel);
+      new Setting(el).setName("Most lanes").setDesc(mode === "mixed" ? "Pinned lanes plus Auto's picks come to at most this many, when the pane is wide enough." : "Auto shows up to this many when the pane is wide enough.").controlEl.append(maxSlider, maxLabel);
     }
     if (src === "tags") {
       const nested = this.s.nestedTags;
@@ -156,23 +175,45 @@ export class SettingsTab extends PluginSettingTab {
       void this.plugin.setPrivacy(on, false).then(() => this.display());
     });
     privSetting.controlEl.appendChild(sw);
+    privSetting.settingEl.addClass("at-setting-top");
 
+    // the choice sits in the Privacy mode row's own text column, so it lines up with its name and
+    // description; plain elements, not buttons, so Obsidian's button styles can't shift it
     const scope = h("div", { cls: "at-radio-group", attr: { role: "radiogroup", "aria-label": "When privacy mode is turned on" } });
     const radio = (key: "new" | "all", label: string): HTMLElement => {
       const on = this.s.privacyScope === key;
-      const b = h("button", { cls: ["at-radio", on && "is-on"], attr: { type: "button", role: "radio", "aria-checked": String(on) } }, h("span", { cls: "at-radio-dot" }), label);
-      b.addEventListener("click", () => {
+      const pick = (): void => {
         this.s.privacyScope = key;
         void this.save();
-      });
-      return b;
+      };
+      return h(
+        "div",
+        {
+          cls: ["at-radio", on && "is-on"],
+          attr: { role: "radio", "aria-checked": String(on), tabindex: on ? "0" : "-1" },
+          on: {
+            click: pick,
+            keydown: (ev: KeyboardEvent) => {
+              if (ev.key === " " || ev.key === "Enter") {
+                ev.preventDefault();
+                pick();
+              } else if (["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight"].includes(ev.key)) {
+                ev.preventDefault();
+                this.s.privacyScope = key === "new" ? "all" : "new";
+                void this.save();
+              }
+            },
+          },
+        },
+        h("span", { cls: "at-radio-dot", attr: { "aria-hidden": "true" } }),
+        h("span", { cls: "at-radio-label", text: label }),
+      );
     };
     scope.append(radio("new", "Apply to new records only"), radio("all", "Also remove file names from existing records (can’t be undone)"));
-    const scopeSetting = new Setting(el).setName("When privacy mode is turned on");
-    scopeSetting.settingEl.addClass("at-setting-sub", "at-setting-block");
-    scopeSetting.settingEl.appendChild(h("div", { cls: "at-setting-wide" }, scope));
+    privSetting.infoEl.appendChild(h("div", { cls: "at-privacy-scope" }, h("div", { cls: "at-privacy-scope-title", text: "When privacy mode is turned on" }), scope));
     if (this.s.privacy && this.s.privacyScope === "all") {
-      scopeSetting.descEl.setText("Names already recorded are kept until you turn privacy mode off and on again, or remove them now.");
+      const scopeSetting = new Setting(el).setDesc("Names already recorded are kept until you turn privacy mode off and on again, or remove them now.");
+      scopeSetting.settingEl.addClass("at-setting-sub");
       scopeSetting.controlEl.appendChild(
         h("button", {
           cls: "at-btn",
@@ -230,8 +271,8 @@ export class SettingsTab extends PluginSettingTab {
     return h("button", { cls: ["at-switch", on && "is-on"], attr: { type: "button", role: "switch", "aria-checked": String(on), "aria-label": label }, on: { click: onClick } }, h("span", { cls: "at-switch-knob" }));
   }
 
-  /** Switching to Manual starts from the lanes Auto shows now, so nothing jumps. */
-  private async setMode(src: LaneSource, mode: "auto" | "manual"): Promise<void> {
+  /** Switching to Manual starts from the lanes Auto shows now, so nothing jumps. Mixed keeps the list as its pinned lanes. */
+  private async setMode(src: LaneSource, mode: LaneMode): Promise<void> {
     if (mode === "manual") {
       const list = src === "tags" ? this.s.tagLanes : this.s.folderLanes;
       if (!list.length) {
@@ -251,13 +292,17 @@ export class SettingsTab extends PluginSettingTab {
   private async setLanes(src: LaneSource, lanes: LaneDef[]): Promise<void> {
     if (src === "tags") this.s.tagLanes = lanes;
     else this.s.folderLanes = lanes;
-    this.s.laneMode = { ...this.s.laneMode, [src]: "manual" };
+    // editing the list in Auto makes it Manual; Mixed stays Mixed
+    if (this.s.laneMode[src] === "auto") this.s.laneMode = { ...this.s.laneMode, [src]: "manual" };
     await this.save();
   }
 
   private laneList(el: HTMLElement, src: LaneSource): void {
-    const lanes = this.lanesFor(src);
-    const auto = this.s.laneMode[src] === "auto";
+    const mode = this.s.laneMode[src];
+    const auto = mode === "auto";
+    const all = this.lanesFor(src);
+    // in Mixed the list holds only the pinned lanes; Auto's picks follow them
+    const lanes = mode === "mixed" ? (src === "tags" ? this.s.tagLanes : this.s.folderLanes).map((d) => ({ ...d })) : all;
     const label0 = (k: string): string => (src === "folders" ? (k === "" ? "Vault root" : k) : k === "" ? "No tag" : k);
     if (auto) {
       const setting = new Setting(el).setName("Lanes now").setDesc("What Auto picks today, in a wide pane. Switch to Manual to reorder, recolour or change them.");
@@ -265,20 +310,20 @@ export class SettingsTab extends PluginSettingTab {
       const list = h(
         "div",
         { cls: "at-auto-lanes" },
-        ...lanes.map((l, i) => h("span", { cls: "at-auto-lane" }, h("span", { cls: "at-side-dot", style: { background: laneColor(l.color, i) } }), label0(l.key))),
+        ...lanes.map((l, i) => h("span", { cls: "at-auto-lane" }, h("span", { cls: "at-side-dot", style: { background: laneColor(l.color, i, src === "tags" && l.key === NO_TAG) } }), label0(l.key))),
       );
       if (!lanes.length) list.appendChild(h("span", { cls: "at-faint", text: src === "tags" ? "No tags found in this vault yet." : "No folders found in this vault yet." }));
       setting.settingEl.appendChild(h("div", { cls: "at-setting-wide" }, list));
       return;
     }
     const setting = new Setting(el)
-      .setName("Lanes")
-      .setDesc(`Up to ${MAX_LANES} lanes, top to bottom in the order shown. Drag to reorder; click a swatch to change its colour.`);
+      .setName(mode === "mixed" ? "Pinned lanes" : "Lanes")
+      .setDesc(mode === "mixed" ? "These always get a lane, top to bottom in the order shown. Drag to reorder; click a swatch to change its colour." : `Up to ${MAX_LANES} lanes, top to bottom in the order shown. Drag to reorder; click a swatch to change its colour.`);
     setting.settingEl.addClass("at-setting-block");
     const list = h("div", { cls: "at-lane-list", attr: { role: "list" } });
     const label = (k: string): string => (src === "folders" ? (k === "" ? "Vault root" : k) : k === "" ? "No tag" : k);
     lanes.forEach((l, i) => {
-      const color = laneColor(l.color, i);
+      const color = laneColor(l.color, i, src === "tags" && l.key === NO_TAG);
       const swatch = h("button", { cls: "at-swatch-btn", attr: { type: "button", "aria-label": `Lane colour for ${label(l.key)}`, "aria-haspopup": "dialog" }, style: { background: color } });
       swatch.addEventListener("click", () => this.colourPopover(el, swatch, src, lanes, i));
       const row = h(
@@ -323,10 +368,20 @@ export class SettingsTab extends PluginSettingTab {
       "div",
       { cls: "at-lane-foot" },
       add,
-      h("span", { cls: "at-faint", text: full ? `${MAX_LANES} of ${MAX_LANES} lanes used. Remove one to add another.` : `${lanes.length} of ${MAX_LANES} lanes used.` }),
-      h("button", { cls: "at-link", attr: { type: "button" }, text: "Let Vault Trail choose (Auto)", on: { click: () => void this.setMode(src, "auto") } }),
+      h("span", { cls: "at-faint", text: full ? `${MAX_LANES} of ${MAX_LANES} lanes used. Remove one to add another.` : `${lanes.length} of ${MAX_LANES} lanes ${mode === "mixed" ? "pinned" : "used"}.` }),
+      mode === "manual" ? h("button", { cls: "at-link", attr: { type: "button" }, text: "Let Vault Trail choose (Auto)", on: { click: () => void this.setMode(src, "auto") } }) : null,
     );
-    setting.settingEl.appendChild(h("div", { cls: "at-setting-wide" }, list, foot));
+    const autoPart = mode === "mixed" ? all.slice(lanes.length) : [];
+    const autoRow =
+      mode === "mixed"
+        ? h(
+            "div",
+            { cls: "at-auto-after" },
+            h("span", { cls: "at-faint", text: autoPart.length ? "Auto adds now:" : "Auto adds nothing now: the pinned lanes fill Most lanes." }),
+            ...autoPart.map((l, i) => h("span", { cls: "at-auto-lane" }, h("span", { cls: "at-side-dot", style: { background: laneColor(l.color, lanes.length + i, src === "tags" && l.key === NO_TAG) } }), label0(l.key))),
+          )
+        : null;
+    setting.settingEl.appendChild(h("div", { cls: "at-setting-wide" }, list, foot, autoRow));
   }
 
   private candidates(src: LaneSource): string[] {
@@ -345,14 +400,15 @@ export class SettingsTab extends PluginSettingTab {
   private async move(src: LaneSource, lanes: LaneDef[], from: number, to: number): Promise<void> {
     if (to < 0 || to >= lanes.length) return;
     // keep each lane's colour when it moves
-    const withColours = lanes.map((l, i) => ({ ...l, color: l.color ?? `lane-${(i % MAX_LANES) + 1}` }));
+    const withColours = lanes.map((l, i) => ({ ...l, color: l.color ?? presetFor(i, src === "tags" && l.key === NO_TAG) }));
     const [x] = withColours.splice(from, 1);
     withColours.splice(to, 0, x);
     await this.setLanes(src, withColours);
   }
 
   private colourPopover(host: HTMLElement, anchor: HTMLElement, src: LaneSource, lanes: LaneDef[], i: number): void {
-    const cur = lanes[i].color ?? `lane-${i + 1}`;
+    const noTag = src === "tags" && lanes[i].key === NO_TAG;
+    const cur = lanes[i].color && !(lanes[i].color === `lane-${GREY_PRESET}` && !noTag) ? (lanes[i].color as string) : presetFor(i, noTag);
     let pop: Popover | null = null;
     const apply = (c: string): void => {
       pop?.close(true);
@@ -360,19 +416,23 @@ export class SettingsTab extends PluginSettingTab {
       void this.setLanes(src, next);
     };
     const grid = h("div", { cls: "at-preset-grid" });
-    PRESETS.forEach((name, j) => {
-      const key = `lane-${j + 1}`;
-      const b = h("button", { cls: ["at-preset", cur === key && "is-on"], attr: { type: "button", "aria-label": name, title: name }, style: { background: `var(--at-lane-${j + 1})` } });
+    // grey only for the No tag lane
+    for (const n of noTag ? [GREY_PRESET, ...LANE_PRESETS] : LANE_PRESETS) {
+      const name = PRESET_NAMES[n];
+      const key = `lane-${n}`;
+      const b = h("button", { cls: ["at-preset", cur === key && "is-on"], attr: { type: "button", "aria-label": name, title: name }, style: { background: `var(--at-lane-${n})` } });
       b.addEventListener("click", () => apply(key));
       grid.appendChild(b);
-    });
-    const hex = h("input", { cls: "at-mono at-hex-input", attr: { type: "text", "aria-label": "Hex colour", placeholder: "#56B4E9", value: cur.startsWith("#") ? cur : "", spellcheck: "false" } });
+    }
+    // start from the current colour, so the field is never an empty box that looks filled in
+    const curHex = cur.startsWith("#") ? cur : parseHex(getComputedStyle(host).getPropertyValue(`--at-${cur}`)) ?? "";
+    const hex = h("input", { cls: "at-mono at-hex-input", attr: { type: "text", "aria-label": "Hex colour", placeholder: "#RRGGBB", value: curHex, spellcheck: "false" } });
+    hex.value = curHex;
     const err = h("span", { cls: "at-hex-err" });
     const tryHex = (): void => {
-      let v = hex.value.trim();
-      if (v && !v.startsWith("#")) v = "#" + v;
-      if (/^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(v)) apply(v.toUpperCase());
-      else err.textContent = "Use 3 or 6 hex digits, like #56B4E9.";
+      const v = parseHex(hex.value);
+      if (v) apply(v);
+      else err.textContent = hex.value.trim() ? "Use 3 or 6 hex digits, like #56B4E9." : "Type a colour first, like #56B4E9.";
     };
     hex.addEventListener("keydown", (ev) => {
       if (ev.key === "Enter") {

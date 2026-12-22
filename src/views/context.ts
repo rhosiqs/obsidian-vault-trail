@@ -2,7 +2,7 @@ import type { Card, DayIndex, LaneMatch, MetricId } from "../model";
 import type { Collapsed, LaneSource } from "../types";
 
 export type Mode = "timeline" | "day" | "heatmap" | "detail";
-export type Span = "w" | "m" | "q" | "y" | "ytd";
+export type Span = "w" | "m" | "q" | "y" | "ytd" | "custom";
 
 export interface Filters {
   q: string;
@@ -32,12 +32,21 @@ export interface UIState {
   openBatches: Record<string, number>;
   /** Days the user folded (true) or unfolded (false) in the timeline. */
   collapsed: Record<string, boolean>;
+  /** First and last day of the heatmap's custom range. */
+  rangeFrom?: string;
+  rangeTo?: string;
   /** Heatmap cell with keyboard focus. */
   heatFocus?: string;
   /** Sidebar only: the search row is shown. */
   searchOpen?: boolean;
   /** Sidebar only: the filters, lanes and legend sheet is shown. */
   filtersOpen?: boolean;
+}
+
+export interface VaultSize {
+  total: number;
+  /** Largest first; kinds with no files are left out. */
+  parts: { key: string; label: string; bytes: number; files: number }[];
 }
 
 export interface LaneInfo {
@@ -57,8 +66,8 @@ export interface ViewContext {
   source: LaneSource;
   /** How cards are matched to lanes (folders, exact tags, or tags with nested tags). */
   match: LaneMatch;
-  /** Bytes in all files of the vault, when known. */
-  vaultBytes?: number;
+  /** Size of the vault's files, in total and by kind, when known. */
+  vault?: VaultSize;
   /** Zoom of the view, 1 = 100%. */
   zoom: number;
   setZoom(z: number): void;
@@ -81,6 +90,8 @@ export interface ViewContext {
   setSource(src: LaneSource): void;
   openPath(path: string, newTab: boolean): void;
   pathExists(path: string): boolean;
+  /** Where a file recorded at `path` at time `t` is now, following later renames and moves. */
+  currentPath?(path: string, t: number): string;
   openSettings(): void;
   buildEstimated(): void;
   dismissFirstRun(): void;

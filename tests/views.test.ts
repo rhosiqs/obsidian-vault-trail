@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { today } from "../src/dates";
+import { addDays, today } from "../src/dates";
 import { DayIndex } from "../src/model";
 import { initialState, renderInto } from "../src/view";
 import type { UIState, ViewContext } from "../src/views/context";
@@ -8,7 +8,10 @@ import { sampleRecords } from "./fixtures";
 import type { Card } from "../src/model";
 import { formatGB } from "../src/views/panel";
 import { cardMatches } from "../src/views/common";
-import { lanesThatFit } from "../src/lanes";
+import { laneColor, lanesThatFit } from "../src/lanes";
+import { formatSize, vaultSize } from "../src/vaultsize";
+import { parseHex } from "../src/settings-tab";
+import { hourBlocks } from "../src/views/dayview";
 
 beforeAll(() => {
   // jsdom has no layout; give elements a size so popovers can be placed
@@ -32,7 +35,7 @@ function harness(patch: Partial<UIState> = {}, narrow = false, records = sampleR
       lanes: LANES,
       source: "tags",
       match: "tags",
-      vaultBytes: 2_480_000_000,
+      vault: { total: 2_480_000_000, parts: [{ key: "images", label: "Images", bytes: 1_600_000_000, files: 900 }, { key: "notes", label: "Notes", bytes: 600_000_000, files: 1234 }, { key: "pdf", label: "PDF", bytes: 280_000_000, files: 40 }] },
       zoom,
       setZoom: (z) => {
         zoom = z;
@@ -287,7 +290,7 @@ describe("folding busy days", () => {
   });
   it("offers a fold triangle on days with a few changes", () => {
     const h = harness({}, false, busy(4));
-    const fold = h.container.querySelector<HTMLElement>('.at-row[data-day] .at-fold');
+    const fold = h.container.querySelector<HTMLElement>('.at-dayrows .at-fold');
     expect(fold).not.toBeNull();
     fold?.click();
     expect(h.container.querySelector(".at-card.is-folded")).not.toBeNull();
@@ -530,9 +533,15 @@ describe("v1 sidebar toolbar", () => {
 
 
 describe("v1.1", () => {
-  it("shows the vault size in GB beside Total notes, and in the rail", () => {
+  it("shows the vault size in its own panel section with shares by kind, and in the rail", () => {
     const h = harness({ loadedDays: 120 });
-    expect(h.container.querySelector(".at-side-size")?.textContent).toContain("2.48 GB");
+    const sec = h.container.querySelector('[aria-label="Vault size"]')!;
+    expect(sec.textContent).toContain("2.48 GB");
+    const rows = [...sec.querySelectorAll(".at-size-row")].map((r) => r.textContent);
+    expect(rows[0]).toContain("Images");
+    expect(rows[0]).toContain("1.60 GB · 65%");
+    expect(rows[2]).toContain("PDF");
+    expect(sec.querySelectorAll(".at-size-seg")).toHaveLength(3);
     h.container.querySelector<HTMLElement>('[aria-label="Collapse summary"]')?.click();
     expect(h.container.querySelector(".at-side.is-rail")?.textContent).toContain("2.48");
   });
@@ -573,5 +582,98 @@ describe("v1.1", () => {
     expect(lanesThatFit(false, 1280)).toBe(12);
     expect(lanesThatFit(false, 600)).toBe(6);
     expect(lanesThatFit(false, 400)).toBe(3);
+  });
+});
+
+describe("v1.2 helpers", () => {
+  it("adds up vault size by kind of file", () => {
+    const v = vaultSize([
+      { ext: "md", size: 1000 },
+      { ext: "PNG", size: 5000 },
+      { ext: "pdf", size: 3000 },
+      { ext: "zip", size: 500 },
+      { ext: "md", size: 2000 },
+    ]);
+    expect(v.total).toBe(11500);
+    expect(v.parts.map((p) => [p.key, p.bytes, p.files])).toEqual([["images", 5000, 1], ["notes", 3000, 2], ["pdf", 3000, 1], ["other", 500, 1]]);
+    expect(formatSize(2_480_000_000)).toBe("2.48 GB");
+    expect(formatSize(34_000_000)).toBe("34 MB");
+    expect(formatSize(4_200_000)).toBe("4.2 MB");
+    expect(formatSize(12_300)).toBe("12 KB");
+  });
+
+  it("reads hex colours however they are typed", () => {
+    expect(parseHex("#56B4E9")).toBe("#56B4E9");
+    expect(parseHex("56b4e9")).toBe("#56B4E9");
+    expect(parseHex(" Hex #56B4E9 ")).toBe("#56B4E9");
+    expect(parseHex("＃56Ｂ4Ｅ9")).toBe("#56B4E9");
+    expect(parseHex("#5be")).toBe("#55BBEE");
+    expect(parseHex("")).toBeNull();
+    expect(parseHex("#56B4E")).toBeNull();
+    expect(parseHex("blue")).toBeNull();
+  });
+
+  it("keeps grey for the No tag lane", () => {
+    expect(laneColor(undefined, 0, true)).toBe("var(--at-lane-8)");
+    expect(laneColor("lane-3", 0, true)).toBe("var(--at-lane-8)");
+    expect(laneColor("#123456", 0, true)).toBe("#123456");
+    // other lanes never take grey, even when it was saved
+    expect(laneColor("lane-8", 7)).toBe("var(--at-lane-9)");
+    const auto = Array.from({ length: 12 }, (_, i) => laneColor(undefined, i));
+    expect(auto).not.toContain("var(--at-lane-8)");
+    expect(new Set(auto).size).toBe(12);
+  });
+
+  it("grows a Day view hour to fit the cards in it", () => {
+    const items = Array.from({ length: 10 }, () => ({ t0: 22 * 60 + 17, t1: null }));
+    const blocks = hourBlocks(items, 72, 30, 50);
+    const hour = blocks.find((b) => b.act)!;
+    expect(hour.h0).toBe(22);
+    // the first card sits 17 minutes into the hour and nine more stack under it
+    expect(hour.h * (17 / 60) + 10 * 50).toBeLessThanOrEqual(hour.h);
+    expect(hourBlocks([{ t0: 9 * 60, t1: null }], 72, 30, 50).find((b) => b.act)?.h).toBe(72);
+  });
+});
+
+describe("v1.2 views", () => {
+  it("keeps each day's date in a sticky label over its rows", () => {
+    const h = harness({ loadedDays: 120 });
+    const group = h.container.querySelector(".at-dayrows")!;
+    expect(group.firstElementChild?.classList.contains("at-day-col")).toBe(true);
+    expect(group.querySelector(".at-day-col > .at-day-sticky")).not.toBeNull();
+    expect(group.querySelector(".at-day-sticky .at-date-btn")).not.toBeNull();
+    expect(group.querySelectorAll(".at-row.at-ev").length).toBeGreaterThan(0);
+    expect(h.container.querySelector(".at-row.at-ev .at-date-btn")).toBeNull();
+  });
+
+  it("shows a custom heatmap range", () => {
+    const from = addDays(TODAY, -20);
+    const to = addDays(TODAY, -6);
+    const h = harness({ mode: "heatmap", span: "custom", rangeFrom: from, rangeTo: to });
+    const cells = h.container.querySelectorAll(".at-heat-cell[data-day]");
+    expect(cells).toHaveLength(15);
+    expect(h.container.querySelector('.at-seg [data-key="custom"]')?.getAttribute("aria-pressed")).toBe("true");
+    expect(h.container.querySelector(".at-heat-summary")?.textContent).toContain("15 days");
+  });
+
+  it("opens the range fields from Custom", () => {
+    const h = harness({ mode: "heatmap", span: "y" });
+    h.container.querySelector<HTMLElement>('.at-seg [data-key="custom"]')?.click();
+    const pop = h.container.querySelector(".at-pop .at-range")!;
+    expect(pop).not.toBeNull();
+    const [a, b] = [...pop.querySelectorAll<HTMLInputElement>("input")];
+    a.value = addDays(TODAY, -9);
+    b.value = TODAY;
+    pop.querySelector<HTMLElement>(".at-btn")?.click();
+    expect(h.state.span).toBe("custom");
+    expect(h.state.rangeFrom).toBe(addDays(TODAY, -9));
+  });
+
+  it("gives cards a hidden label instead of a tooltip label", () => {
+    const h = harness({ loadedDays: 120 });
+    const card = h.container.querySelector<HTMLElement>(".at-card[data-card]")!;
+    expect(card.getAttribute("aria-label")).toBeNull();
+    const id = card.getAttribute("aria-labelledby")!;
+    expect(card.querySelector(`#${id}`)?.textContent).toMatch(/:/);
   });
 });

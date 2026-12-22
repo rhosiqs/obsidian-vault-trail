@@ -1,7 +1,8 @@
 import { fmtNum, plural } from "../dates";
 import { cardLanes, dayStats, type Card, type LaneMatch } from "../model";
 import { h, s } from "../ui/dom";
-import type { ViewContext } from "./context";
+import type { VaultSize, ViewContext } from "./context";
+import { formatSize } from "../vaultsize";
 import { sourceSwitch } from "./common";
 
 /** Width of the summary panel on the right of the main pane. */
@@ -53,6 +54,34 @@ export function formatGB(bytes: number): string {
   return `${gb.toFixed(gb < 10 ? 2 : gb < 100 ? 1 : 0)} GB`;
 }
 
+/** Vault size with a stacked bar and one row per kind of file, largest first. */
+function vaultSection(v: VaultSize): HTMLElement {
+  const total = Math.max(1, v.total);
+  const pct = (b: number): string => {
+    const p = (b / total) * 100;
+    return p > 0 && p < 1 ? "<1%" : `${Math.round(p)}%`;
+  };
+  return h(
+    "section",
+    { cls: "at-side-sec", attr: { "aria-label": "Vault size" } },
+    h("div", { cls: "at-side-head" }, h("span", { cls: "at-side-title", text: "Vault size" }), h("span", { cls: "at-mono at-side-size-num", attr: { title: `${fmtNum(v.total)} bytes` }, text: formatGB(v.total) })),
+    h(
+      "div",
+      { cls: "at-size-bar", attr: { role: "img", "aria-label": v.parts.map((p) => `${p.label} ${pct(p.bytes)}`).join(", ") } },
+      ...v.parts.filter((p) => p.bytes > 0).map((p) => h("span", { cls: `at-size-seg is-${p.key}`, style: { width: `${(p.bytes / total) * 100}%` }, attr: { title: `${p.label}: ${formatSize(p.bytes)}` } })),
+    ),
+    ...v.parts.map((p) =>
+      h(
+        "div",
+        { cls: "at-side-line at-size-row", attr: { "data-kind": p.key, title: `${fmtNum(p.files)} ${p.files === 1 ? "file" : "files"}` } },
+        h("span", { cls: "at-side-name" }, h("span", { cls: `at-size-swatch is-${p.key}` }), p.label),
+        h("span", { cls: "at-mono at-side-count" }, formatSize(p.bytes), h("span", { cls: "at-size-pct", text: ` · ${pct(p.bytes)}` })),
+      ),
+    ),
+    h("div", { cls: "at-side-note", text: "All files Obsidian sees in the vault" }),
+  );
+}
+
 /** Width of the collapsed panel rail. */
 export const RAIL_W = 44;
 
@@ -77,9 +106,9 @@ export function renderPanel(ctx: ViewContext, panel: HTMLElement, cards: Card[],
     panel.replaceChildren(
       h("button", { cls: "at-side-toggle", attr: { type: "button", "aria-label": "Expand summary", title: "Expand summary" }, on: { click: () => ctx.setCollapsed("panel", false) } }, chevron("left")),
       h("div", { cls: "at-rail-notes", attr: { title: `Total notes: ${fmtNum(ctx.totalNotes)}` } }, h("span", { cls: "at-rail-label", text: "NOTES" }), h("span", { cls: "at-mono", text: shortCount(ctx.totalNotes) })),
-      ...(ctx.vaultBytes === undefined
+      ...(ctx.vault === undefined
         ? []
-        : [h("div", { cls: "at-rail-notes", attr: { title: `Vault size: ${formatGB(ctx.vaultBytes)}` } }, h("span", { cls: "at-rail-label", text: "GB" }), h("span", { cls: "at-mono", text: formatGB(ctx.vaultBytes).replace(" GB", "") }))]),
+        : [h("div", { cls: "at-rail-notes", attr: { title: `Vault size: ${formatGB(ctx.vault.total)}` } }, h("span", { cls: "at-rail-label", text: "GB" }), h("span", { cls: "at-mono", text: formatGB(ctx.vault.total).replace(" GB", "") }))]),
       h("div", { cls: "at-rail-rule" }),
       ...EVENT_GROUPS.map((g) =>
         h("div", { cls: "at-rail-type", attr: { title: `${g.label}: ${fmtNum(n.types[g.key])}`, "data-type": g.key } }, h("span", { cls: `at-ev-swatch is-${g.key}` }), h("span", { cls: "at-mono at-side-count", text: shortCount(n.types[g.key]) })),
@@ -101,16 +130,10 @@ export function renderPanel(ctx: ViewContext, panel: HTMLElement, cards: Card[],
         h("span", { cls: "at-side-title", text: "Total notes" }),
         h("button", { cls: "at-side-toggle", attr: { type: "button", "aria-label": "Collapse summary", title: "Collapse summary" }, on: { click: () => ctx.setCollapsed("panel", true) } }, chevron("right")),
       ),
-      h(
-        "div",
-        { cls: "at-side-totals" },
-        h("div", { cls: "at-mono at-side-total", text: fmtNum(ctx.totalNotes) }),
-        ctx.vaultBytes === undefined
-          ? null
-          : h("div", { cls: "at-side-size", attr: { title: `${fmtNum(ctx.vaultBytes)} bytes in all files of the vault` } }, h("span", { cls: "at-mono at-side-size-num", text: formatGB(ctx.vaultBytes) }), h("span", { cls: "at-side-size-label", text: "vault size" })),
-      ),
+      h("div", { cls: "at-mono at-side-total", text: fmtNum(ctx.totalNotes) }),
       h("div", { cls: "at-side-note", text: "Markdown notes in the vault now" }),
     ),
+    ...(ctx.vault ? [vaultSection(ctx.vault)] : []),
     h(
       "section",
       { cls: "at-side-sec", attr: { "aria-label": "Events by type" } },
