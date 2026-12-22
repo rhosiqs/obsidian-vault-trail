@@ -79,6 +79,38 @@ describe("exact and net counts in the log", () => {
     expect(diffEl(card.diff!).textContent).toBe("+2 net");
   });
 
+  it("lets a typo that was saved and then fixed cancel out within a session", () => {
+    const l = log();
+    const start = "the quick fox";
+    l.recordCreate("n.md", T, computeStats(start), T);
+    // first save of the session: a typo
+    const typo = "the quikc fox";
+    const s1 = l.recordModify("n.md", T + 60_000, computeStats(typo), T + 60_000, { words: wordDiff(start, typo) });
+    expect(s1?.delta?.wordsAdded).toBe(1);
+    expect(s1?.delta?.wordsRemoved).toBe(1);
+    expect(l.openSession("n.md", T + 62_000, false)?.id).toBe(s1?.id);
+    // second save fixes it; the words compare the session's start with now
+    const fixed = "the quick fox";
+    const s2 = l.recordModify("n.md", T + 62_000, computeStats(fixed), T + 62_000, { words: wordDiff(start, fixed), wordsSinceStart: true });
+    expect(s2?.id).toBe(s1?.id);
+    expect(s2?.delta?.wordsAdded ?? 0).toBe(0);
+    expect(s2?.delta?.wordsRemoved ?? 0).toBe(0);
+    expect(s2?.wordsExact).toBe(true);
+    // a real addition after that still counts once
+    const more = "the quick brown fox";
+    const s3 = l.recordModify("n.md", T + 64_000, computeStats(more), T + 64_000, { words: wordDiff(start, more), wordsSinceStart: true });
+    expect(s3?.delta?.wordsAdded).toBe(1);
+    expect(s3?.delta?.wordsRemoved).toBe(0);
+  });
+
+  it("starts a new session after the merge interval", () => {
+    const l = log();
+    l.recordCreate("n.md", T, computeStats("a"), T);
+    l.recordModify("n.md", T + 60_000, computeStats("a b"), T + 60_000, { words: { added: 1, removed: 0 } });
+    expect(l.openSession("n.md", T + 60_000 + 11 * 60_000, false)).toBeNull();
+    expect(l.openSession("n.md", T + 61_000, true)).toBeNull();
+  });
+
   it("draws green and red counts for an exact diff", () => {
     const el = diffEl({ add: 640, del: 14, exact: true });
     expect(el.querySelector(".at-diff-add")?.textContent).toBe("+640");

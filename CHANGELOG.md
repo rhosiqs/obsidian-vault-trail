@@ -1,0 +1,121 @@
+# Changelog
+
+All notable changes to Vault Trail. Each release on GitHub carries its section of this file as its release notes.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
+
+## [1.1.1] - 2026-12-22
+
+### Fixed
+
+- Word counts no longer count a typo twice. Within an edit session, each save is now compared with the note as it was when the session started, instead of with the previous save, so a typo that was saved and then corrected cancels out. Changes more than the merge interval apart (10 minutes by default) are still separate sessions with their own counts. The starting text is kept in memory only, like before, and never written to disk.
+
+## [1.1.0] - 2026-12-22
+
+### Added
+
+- Vault size in GB beside **Total notes** in the summary panel, and in the folded panel strip.
+- **Choose lanes: Auto / Manual** in Settings. Auto picks the tags or folders with the most changes in the last 90 days, then the ones on the most notes, and shows fewer lanes when the pane is narrow so they always fit. **Most lanes** sets Auto's maximum.
+- Up to 12 lanes, with four more lane colours.
+- **Include nested tags** option. Off (the default), `#test`, `#test/test1` and `#test/test2` are separate tags; on, a lane or filter for `#test` also takes its nested tags.
+- Zoom for the Vault Trail view only: a **− 100% +** control, Ctrl/Cmd + mouse wheel or trackpad pinch, and **Zoom in**, **Zoom out** and **Reset zoom** commands. The zoom is remembered.
+- Version and license badges at the top of the README.
+
+### Changed
+
+- A lane for a tag now counts only that exact tag unless **Include nested tags** is on. Before, it also counted nested tags.
+
+### Fixed
+
+- Settings: the lane list and the excluded folder and tag boxes use the full width, the privacy options sit under their heading, and the text under the lane list lines up.
+
+## [1.0.0] - 2026-12-22
+
+### Changed
+
+- In the sidebar the controls fit on one row: icon buttons for Timeline, Day view and Heatmap; a search button that opens the search field; a filter button with a count of active filters that opens the Tags, Folders and Events menus, the lane switch and the legend; then back to today, jump to date and settings.
+- Day view and the heatmap use two rows in the sidebar.
+- The lane header starts folded in the sidebar, remembered apart from the wide view.
+- First stable release.
+
+## [0.4.0] - 2026-12-21
+
+### Added
+
+- Git-style word counts on created, edited and deleted events: green **+N** added and red **−N** removed, on timeline cards, Day view and Day detail. When the text before a change isn't known (Sync, another app, Obsidian closed, note not opened yet), the grey net change is shown instead, such as **+85 net**. Note text is kept in memory only.
+
+## [0.3.1] - 2026-12-21
+
+### Fixed
+
+- The heatmap fits the pane width instead of scrolling sideways, and its hover tooltip is no longer cut off.
+
+### Added
+
+- README with screenshots, install steps (manual and BRAT), usage and settings.
+
+## [0.3.0] - 2026-12-21
+
+### Added
+
+- **Total notes** at the top of the summary panel, with the legend moved into the panel.
+- The summary panel folds into a narrow strip, and the lane header folds into a row of lane dots; both are remembered per view.
+- Date picker circles sized by the number of notes changed that day.
+
+### Changed
+
+- Lane names stay on one line with the full name on hover.
+- Every file card has a solid fill.
+- Heatmap cells grow to fill the pane.
+
+## [0.2.0] - 2026-12-21
+
+### Changed
+
+- Renamed to **Vault Trail** (plugin id `vault-trail`). On first start, history and settings are copied once from the old Activity Timeline folder; the old folder is left as it was.
+
+### Added
+
+- Ribbon button that opens Vault Trail or brings it to the front.
+- Summary panel beside Timeline and Day view in the main pane: events by type with their own colours, and the lanes with the Tags / Folders switch and per-lane counts.
+
+## [0.1.2] - 2026-12-21
+
+### Fixed
+
+- Day view "No activity" notes no longer overlap file cards.
+- Lanes with only small or estimated activity now show their violin.
+- Only days with changes get a date label.
+
+### Added
+
+- A triangle by the date folds a busy day into one row; days with more than 12 changes start folded.
+
+## [0.1.1] - 2026-12-21
+
+### Added
+
+- **No tag** lane and Tags filter entry for notes without tags.
+
+### Fixed
+
+- Jump to date showed two focus outlines.
+- Card and menu text is left-aligned.
+
+## [0.1.0] - 2026-12-21
+
+### Added
+
+- First release as Activity Timeline: records create, edit, delete, rename and move events from Obsidian's live file events and shows them as a Timeline with lanes, a Day view, a Heatmap and Day detail, in the main pane and the sidebar, dark and light.
+- Batches for many files changed at once, estimated history from file dates, privacy mode, JSON and CSV export, preset or hex lane colours, and command palette commands.
+
+[1.1.1]: https://github.com/rhosiqs/obsidian-vault-trail/releases/tag/v1.1.1
+[1.1.0]: https://github.com/rhosiqs/obsidian-vault-trail/releases/tag/v1.1.0
+[1.0.0]: https://github.com/rhosiqs/obsidian-vault-trail/releases/tag/v1.0.0
+[0.4.0]: https://github.com/rhosiqs/obsidian-vault-trail/releases/tag/v0.4.0
+[0.3.1]: https://github.com/rhosiqs/obsidian-vault-trail/releases/tag/v0.3.1
+[0.3.0]: https://github.com/rhosiqs/obsidian-vault-trail/releases/tag/v0.3.0
+[0.2.0]: https://github.com/rhosiqs/obsidian-vault-trail/releases/tag/v0.2.0
+[0.1.2]: https://github.com/rhosiqs/obsidian-vault-trail/releases/tag/v0.1.2
+[0.1.1]: https://github.com/rhosiqs/obsidian-vault-trail/releases/tag/v0.1.1
+[0.1.0]: https://github.com/rhosiqs/obsidian-vault-trail/releases/tag/v0.1.0

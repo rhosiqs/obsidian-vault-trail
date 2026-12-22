@@ -38,6 +38,12 @@ export interface RecordOptions {
   ext?: boolean;
   /** Words added and removed, from comparing the text before and after. Without it only the net change is known. */
   words?: { added: number; removed: number };
+  /**
+   * `words` compare the text at the start of the open edit session with the text now, so they
+   * replace the session's word counts instead of adding to them. A typo that was saved and then
+   * fixed within the session then cancels out.
+   */
+  wordsSinceStart?: boolean;
 }
 
 let idCounter = 0;
@@ -128,6 +134,14 @@ export class ActivityLog {
     return this.push(rec);
   }
 
+  /** The edit session a save of `path` at `t` would join, if any. */
+  openSession(path: string, t: number, ext: boolean): ActivityRecord | null {
+    const open = this.sessions.get(hashPath(path));
+    const mergeMs = Math.max(1, this.getSettings().mergeMinutes) * 60000;
+    if (open && open.kind === "edited" && !ext && !open.ext && t - (open.end ?? open.t) <= mergeMs && t >= open.t) return open;
+    return null;
+  }
+
   recordModify(path: string, t: number, stats: FileStats | null, mtime: number, opts?: RecordOptions): ActivityRecord | null {
     const prev = this.snapshot(path);
     const tags = stats?.tags ?? prev?.tags ?? [];
@@ -141,18 +155,22 @@ export class ActivityLog {
     }
     // a save that changed nothing countable still counts as an edit, but does not open a new record
     // when it falls inside a running session
-    const key = hashPath(path);
-    const mergeMs = Math.max(1, this.getSettings().mergeMinutes) * 60000;
-    const open = this.sessions.get(key);
-    if (open && open.kind === "edited" && !opts?.ext && !open.ext && t - (open.end ?? open.t) <= mergeMs && t >= open.t) {
+    const open = this.openSession(path, t, !!opts?.ext);
+    if (open) {
       open.end = t;
       open.saves = (open.saves ?? 1) + 1;
-      open.delta = mergeDelta(open.delta ?? emptyDelta(), delta);
+      const merged = mergeDelta(open.delta ?? emptyDelta(), delta);
+      if (opts?.words && opts.wordsSinceStart) {
+        merged.wordsAdded = opts.words.added;
+        merged.wordsRemoved = opts.words.removed;
+      }
+      open.delta = merged;
       if (open.wordsExact && !exact) delete open.wordsExact;
       open.tags = tags;
       this.onChange();
       return open;
     }
+    const key = hashPath(path);
     const rec = this.base("edited", path, t, tags, opts);
     rec.saves = 1;
     if (!isEmptyDelta(delta)) rec.delta = delta;

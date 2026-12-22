@@ -22,6 +22,7 @@ Vault Trail is an Obsidian desktop plugin that keeps a record of what happens in
 - [What is stored, and where](#what-is-stored-and-where)
 - [Moving over from Activity Timeline](#moving-over-from-activity-timeline)
 - [Develop](#develop)
+- [Changes](#changes)
 - [License](#license)
 
 ## What it shows
@@ -198,7 +199,8 @@ Created, edited and deleted events start their summary with git-style word count
 
 **These numbers are approximate, on purpose.** Telling words added from words removed needs the text from before the change. Vault Trail does not keep copies of your notes to get it:
 
-- While a note is open (or was opened recently), Vault Trail holds its last text **in memory only**, for up to the 200 most recently opened notes. On each save it compares the new text with that, records the two numbers and keeps nothing else. That text is never written to disk and is gone when Obsidian closes.
+- While a note is open (or was opened recently), Vault Trail holds its last text **in memory only**, for up to the 200 most recently opened notes, plus the text each note had when its current edit session started. That text is never written to disk and is gone when Obsidian closes.
+- Saves that come within the merge interval of each other (10 minutes by default) form one edit session. On each save, the note is compared with how it was **when the session started**, and the session's two numbers are replaced, not added up. So a typo that was saved and then corrected cancels out, and only what is left at the end of the session counts. Changes further apart are separate sessions, each with its own numbers.
 - When there is no earlier text in memory (the note was changed by Sync, by another app, while Obsidian was closed, or before it was opened in this session), only the change in the note's word count is known. That shows in grey as **net**, for example `+85 net` or `−40 net`.
 - Estimated history shows no counts, since only file dates are known.
 
@@ -236,6 +238,10 @@ npm run harness    # bundles harness/ to view the screens in a browser with samp
 The screenshots in `docs/screenshots/` come from `harness/index.html` and `harness/settings.html`, which draw the real views with the sample records in `tests/fixtures.ts`.
 
 Releases are automatic: when a commit on `main` carries a `manifest.json` version that has no release yet, the Release workflow builds the plugin, tags the commit `vX.Y.Z` and publishes a release with the three files (0.x versions are marked as pre-releases). To release, bump the version in the PR with `npm version <x.y.z> --no-git-tag-version` so `manifest.json` and `versions.json` follow.
+
+## Changes
+
+What changed in each version is in [CHANGELOG.md](CHANGELOG.md), and each [release](https://github.com/rhosiqs/obsidian-vault-trail/releases) carries its part as release notes.
 
 ## License
 

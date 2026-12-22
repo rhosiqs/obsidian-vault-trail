@@ -2,7 +2,8 @@ name: Release
 
 # On every push to main: if manifest.json has a version with no release yet,
 # build the plugin, create tag v<version> on this commit and publish a release
-# with main.js, manifest.json and styles.css. The tag and release are made in
+# with main.js, manifest.json and styles.css. The release notes are that
+# version's section of CHANGELOG.md. The tag and release are made in
 # this same run because a tag pushed with GITHUB_TOKEN starts no other workflow.
 
 on:
@@ -55,6 +56,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${{ steps.v.outputs.tag }}" main.js manifest.json styles.css \
-            --target "$GITHUB_SHA" --title "${{ steps.v.outputs.tag }}" ${{ steps.v.outputs.pre }} \
-            --notes "To install, copy main.js, manifest.json and styles.css into <vault>/.obsidian/plugins/vault-trail/ and turn the plugin on in Settings > Community plugins."
+          v="${{ steps.v.outputs.tag }}"
+          node scripts/release-notes.mjs "${v#v}" > release-notes.md
+          gh release create "$v" main.js manifest.json styles.css \
+            --target "$GITHUB_SHA" --title "$v" ${{ steps.v.outputs.pre }} \
+            --notes-file release-notes.md

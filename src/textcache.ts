@@ -3,8 +3,8 @@
  * with the version before it. Nothing here is ever written to disk; it is gone when Obsidian
  * closes. The least recently used note is dropped once the limit is reached.
  */
-export class TextCache {
-  private map = new Map<string, string>();
+export class TextCache<T = string> {
+  private map = new Map<string, T>();
 
   constructor(private readonly limit = 200) {}
 
@@ -16,7 +16,7 @@ export class TextCache {
     return this.map.has(path);
   }
 
-  get(path: string): string | undefined {
+  get(path: string): T | undefined {
     const t = this.map.get(path);
     if (t !== undefined) {
       this.map.delete(path);
@@ -25,7 +25,7 @@ export class TextCache {
     return t;
   }
 
-  set(path: string, text: string): void {
+  set(path: string, text: T): void {
     this.map.delete(path);
     this.map.set(path, text);
     while (this.map.size > this.limit) {
