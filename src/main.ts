@@ -34,6 +34,8 @@ export default class ActivityTimelinePlugin extends Plugin {
   private recentRenames = new Map<string, number>();
   /** Text of up to 200 recently opened notes, in memory only, for word-level change counts. */
   private texts = new TextCache(200);
+  /** Text of a note when its current edit session began, in memory only, keyed to that session's record. */
+  private baselines = new TextCache<{ id: string; text: string }>(200);
   settingsTab: SettingsTab | null = null;
 
   async onload(): Promise<void> {
@@ -60,6 +62,7 @@ export default class ActivityTimelinePlugin extends Plugin {
 
   onunload(): void {
     this.texts.clear();
+    this.baselines.clear();
     if (this.ready) {
       this.log.data.lastSeen = Date.now();
       void this.saveLog();
@@ -262,9 +265,15 @@ export default class ActivityTimelinePlugin extends Plugin {
     const stats = text === null ? null : computeStats(text);
     // words added and removed need the text before this save, which only recently opened notes have
     const before = this.texts.get(f.path);
-    const words = text !== null && before !== undefined ? wordDiff(before, text) : undefined;
-    if (text !== null && (before !== undefined || this.isOpen(f.path))) this.texts.set(f.path, text);
     const open = this.isOpen(f.path);
+    // inside an edit session, compare with the text the session started from, so a typo that was
+    // saved and then fixed cancels out; the first save of a session starts from the text before it
+    const session = this.log.openSession(f.path, t, !open);
+    const base = this.baselines.get(f.path);
+    const sinceStart = !!session && base?.id === session.id;
+    const from = sinceStart ? base?.text : before;
+    const words = text !== null && from !== undefined ? wordDiff(from, text) : undefined;
+    if (text !== null && (before !== undefined || open)) this.texts.set(f.path, text);
     const rw = this.renameWindow;
     if (!open && rw && t <= rw.until) {
       // Obsidian updating links after a rename: keep the snapshot right, count it on the rename
@@ -273,7 +282,9 @@ export default class ActivityTimelinePlugin extends Plugin {
       this.changed();
       return;
     }
-    this.log.recordModify(f.path, t, stats, f.stat.mtime, { ext: !open, words });
+    const rec = this.log.recordModify(f.path, t, stats, f.stat.mtime, { ext: !open, words, wordsSinceStart: sinceStart });
+    // a new session starts here: remember where it started from
+    if (rec && !session && rec.saves === 1 && !rec.ext && before !== undefined) this.baselines.set(f.path, { id: rec.id, text: before });
   }
 
   private onDelete(f: TAbstractFile): void {
@@ -284,6 +295,7 @@ export default class ActivityTimelinePlugin extends Plugin {
     for (const file of files) {
       // the snapshot doubles as "not recorded yet", so folder and file events don't both count
       this.texts.delete(file.path);
+      this.baselines.delete(file.path);
       if (!this.log.snapshot(file.path)) continue;
       this.log.recordDelete(file.path, t);
     }
@@ -301,6 +313,7 @@ export default class ActivityTimelinePlugin extends Plugin {
     for (const [k, ts] of this.recentRenames) if (t - ts > 10_000) this.recentRenames.delete(k);
     for (const [from, to] of pairs) {
       this.texts.rename(from, to);
+      this.baselines.rename(from, to);
       const key = `${from}\u0000${to}`;
       if (this.recentRenames.has(key)) continue;
       this.recentRenames.set(key, t);
