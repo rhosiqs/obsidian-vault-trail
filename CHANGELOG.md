@@ -4,6 +4,12 @@ All notable changes to Vault Trail. Each release on GitHub carries its section o
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.1.2] - 2026-12-22
+
+### Removed
+
+- The one-time copy of history and settings from the old Activity Timeline plugin folder, and its section in the README. Nothing changes for an existing Vault Trail install.
+
 ## [1.1.1] - 2026-12-22
 
 ### Fixed
@@ -109,6 +115,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - First release as Activity Timeline: records create, edit, delete, rename and move events from Obsidian's live file events and shows them as a Timeline with lanes, a Day view, a Heatmap and Day detail, in the main pane and the sidebar, dark and light.
 - Batches for many files changed at once, estimated history from file dates, privacy mode, JSON and CSV export, preset or hex lane colours, and command palette commands.
 
+[1.1.2]: https://github.com/rhosiqs/obsidian-vault-trail/releases/tag/v1.1.2
 [1.1.1]: https://github.com/rhosiqs/obsidian-vault-trail/releases/tag/v1.1.1
 [1.1.0]: https://github.com/rhosiqs/obsidian-vault-trail/releases/tag/v1.1.0
 [1.0.0]: https://github.com/rhosiqs/obsidian-vault-trail/releases/tag/v1.0.0

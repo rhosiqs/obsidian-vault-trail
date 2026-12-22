@@ -1,6 +1,5 @@
 import { addIcon, type MarkdownView, Notice, normalizePath, Plugin, TAbstractFile, TFile, TFolder, getAllTags } from "obsidian";
 import { dayKey } from "./dates";
-import { importOldData } from "./migrate";
 import { toCSV, toJSON } from "./export";
 import { ActivityLog, buildEstimated, emptyLog, sanitizeLog, type FileDates } from "./log";
 import { DayIndex, laneMatch, NO_TAG, tagLabel, topKeys, type LaneMatch } from "./model";
@@ -75,19 +74,7 @@ export default class ActivityTimelinePlugin extends Plugin {
     return normalizePath(`${this.manifest.dir ?? `.obsidian/plugins/${this.manifest.id}`}/${LOG_FILE}`);
   }
 
-  /** Copies history and settings over once from the folder used before the rename. */
-  private async importFromOldFolder(): Promise<void> {
-    try {
-      if (await importOldData(this.app.vault.adapter, this.manifest.dir)) {
-        new Notice("Vault Trail: copied your history and settings from the old Activity Timeline folder. You can remove that plugin now.");
-      }
-    } catch (e) {
-      console.error("Vault Trail: could not copy data from the old plugin folder.", e);
-    }
-  }
-
   async loadSettings(): Promise<void> {
-    await this.importFromOldFolder();
     const raw = ((await this.loadData()) ?? {}) as Partial<Settings>;
     this.settings = { ...DEFAULT_SETTINGS, ...raw, collapsed: readCollapsed(raw.collapsed) };
     // before 1.1 an empty lane list meant "pick automatically"
