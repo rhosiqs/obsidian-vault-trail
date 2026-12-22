@@ -20,7 +20,6 @@ Vault Trail is an Obsidian desktop plugin that keeps a record of what happens in
 - [How activity is detected](#how-activity-is-detected)
 - [Word counts](#word-counts)
 - [What is stored, and where](#what-is-stored-and-where)
-- [Moving over from Activity Timeline](#moving-over-from-activity-timeline)
 - [Develop](#develop)
 - [Changes](#changes)
 - [License](#license)
@@ -214,15 +213,6 @@ Everything stays in your vault. Vault Trail makes no network requests.
 - `<vault>/.obsidian/plugins/vault-trail/data.json`: your settings.
 
 Clear history in Settings deletes the records. Privacy mode keeps names out of new records.
-
-## Moving over from Activity Timeline
-
-Vault Trail was first released as "Activity Timeline" (plugin id `activity-timeline`). To move over without losing your history:
-
-1. Turn off **Activity Timeline** in Settings → Community plugins. Keep its folder for now.
-2. Install Vault Trail into `.obsidian/plugins/vault-trail/` as above and turn it on.
-3. On its first start Vault Trail copies `activity-log.json` and `data.json` from `.obsidian/plugins/activity-timeline/` and shows a notice. It never overwrites data it already has, and it only reads that folder when the plugin there is this one.
-4. Once your history shows up, delete the old `activity-timeline` folder.
 
 ## Develop
 
