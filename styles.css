@@ -515,3 +515,23 @@ button[class^="at-"]:disabled, button[class*=" at-"]:disabled, button[class*=" a
 .at-diff-del { color: var(--at-diff-del); }
 .at-diff.is-net { color: var(--text-faint); }
 .at-detail-chips .at-diff { align-self: center; margin-right: 4px; }
+
+/* ---------- sidebar toolbar ---------- */
+.at-toolbar.is-compact { padding: 8px 8px; gap: 8px; }
+.at-toolbar.is-compact .at-tool-row { gap: 4px; }
+.at-toolbar.is-compact .at-icon-btn { width: 28px; height: 28px; position: relative; }
+.at-toolbar.is-compact .at-icon-btn.is-on { background: var(--background-modifier-active); color: var(--text-normal); }
+.at-seg-item.is-icon { width: 30px; padding: 0 !important; justify-content: center; }
+.at-tool-div { width: 1px; height: 18px; margin: 0 2px; background: var(--background-modifier-border); flex: none; }
+.at-badge {
+  position: absolute; top: -5px; right: -5px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px;
+  background: var(--interactive-accent); color: var(--text-on-accent); font-size: 10px; line-height: 15px; text-align: center; pointer-events: none;
+}
+.at-tool-daynav { justify-content: space-between; }
+.at-sheet {
+  display: flex; flex-direction: column; gap: 10px; margin: 0 -8px -8px; padding: 10px 8px 12px;
+  border-top: 1px solid var(--background-modifier-border); background: var(--background-primary-alt);
+}
+.at-sheet-head { font-size: 10px; line-height: 12px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--text-faint); margin-bottom: 6px; }
+.at-legend.is-sheet { padding: 2px 0 0; border-bottom: none; }
+.at-toolbar.is-compact .at-btn { height: 28px; }

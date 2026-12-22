@@ -144,7 +144,7 @@ export class ActivityView extends ItemView {
   }
 
   focusSearch(): void {
-    if (this.state.mode !== "timeline") this.set({ mode: "timeline", back: "timeline" });
+    if (this.state.mode !== "timeline" || !this.state.searchOpen) this.set({ mode: "timeline", back: "timeline", searchOpen: true });
     this.rootEl?.querySelector<HTMLInputElement>(".at-search-input")?.focus();
   }
 

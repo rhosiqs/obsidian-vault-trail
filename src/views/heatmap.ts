@@ -85,10 +85,9 @@ export function renderHeatmap(ctx: ViewContext, root: HTMLElement): HTMLElement 
     ctx.narrow
       ? h(
           "div",
-          { cls: "at-toolbar is-narrow" },
-          h("div", { cls: "at-tool-row" }, viewSwitch(ctx), h("span", { cls: "at-grow" }), settingsButton(ctx)),
-          h("div", { cls: "at-tool-row" }, spanSeg),
-          h("div", { cls: "at-tool-row" }, h("span", { cls: "at-faint", text: "Metric" }), metricBtn),
+          { cls: "at-toolbar is-narrow is-compact" },
+          h("div", { cls: "at-tool-row" }, viewSwitch(ctx), h("span", { cls: "at-grow" }), metricBtn, settingsButton(ctx)),
+          h("div", { cls: "at-tool-row is-wrap" }, spanSeg),
         )
       : h("div", { cls: "at-toolbar" }, viewSwitch(ctx), spanSeg, h("span", { cls: "at-faint", text: "Metric" }), metricBtn, h("div", { cls: "at-tool-end" }, settingsButton(ctx))),
   );

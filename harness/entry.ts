@@ -1,4 +1,4 @@
-import { NO_COLLAPSE, type Collapsed } from "../src/types";
+import { DEFAULT_COLLAPSED, type Collapsed } from "../src/types";
 import { today } from "../src/dates";
 import { DayIndex } from "../src/model";
 import { initialState, renderInto } from "../src/view";
@@ -19,7 +19,7 @@ const width = Number(params.get("w") ?? 1280);
 const container = document.getElementById("app") as HTMLElement;
 container.style.width = `${width}px`;
 container.style.height = `${Number(params.get("h") ?? 900)}px`;
-let collapsed: Collapsed = JSON.parse(params.get("collapsed") ?? "null") ?? NO_COLLAPSE;
+let collapsed: Collapsed = JSON.parse(params.get("collapsed") ?? "null") ?? DEFAULT_COLLAPSED;
 let state: UIState = { ...initialState(), ...(JSON.parse(params.get("state") ?? "{}") as Partial<UIState>) };
 const index = new DayIndex(data.records);
 function render(): void {

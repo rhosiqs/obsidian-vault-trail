@@ -12,6 +12,8 @@ export interface SegItem {
   key: string;
   label: string;
   icon?: string;
+  /** Show only the icon; the label becomes the button's name and tooltip. */
+  iconOnly?: boolean;
 }
 
 /** Segmented control: the selected item is a text-coloured ground with an ink label. */
@@ -21,9 +23,12 @@ export function segmented(label: string, items: SegItem[], selected: string, onP
     const on = it.key === selected;
     const b = h(
       "button",
-      { cls: ["at-seg-item", on && "is-on"], attr: { type: "button", "aria-pressed": role === "group" ? String(on) : null, "aria-current": role === "nav" && on ? "page" : null } },
+      {
+        cls: ["at-seg-item", on && "is-on", it.iconOnly && "is-icon"],
+        attr: { type: "button", "aria-pressed": role === "group" ? String(on) : null, "aria-current": role === "nav" && on ? "page" : null, "aria-label": it.iconOnly ? it.label : null, title: it.iconOnly ? it.label : null },
+      },
       it.icon ? icon(it.icon) : null,
-      it.label,
+      it.iconOnly ? null : it.label,
     );
     b.addEventListener("click", () => {
       if (!on) onPick(it.key);
@@ -38,9 +43,9 @@ export function viewSwitch(ctx: ViewContext): HTMLElement {
   return segmented(
     "View",
     [
-      { key: "timeline", label: "Timeline", icon: ctx.narrow ? undefined : I.timeline },
-      { key: "day", label: "Day", icon: ctx.narrow ? undefined : I.day },
-      { key: "heatmap", label: "Heatmap", icon: ctx.narrow ? undefined : I.heatmap },
+      { key: "timeline", label: "Timeline", icon: I.timeline, iconOnly: ctx.narrow },
+      { key: "day", label: ctx.narrow ? "Day view" : "Day", icon: I.day, iconOnly: ctx.narrow },
+      { key: "heatmap", label: "Heatmap", icon: I.heatmap, iconOnly: ctx.narrow },
     ],
     cur,
     (k) => ctx.set({ mode: k as Mode, back: k as Exclude<Mode, "detail"> }),
@@ -54,6 +59,72 @@ export function sourceSwitch(ctx: ViewContext): HTMLElement {
 
 export function settingsButton(ctx: ViewContext): HTMLElement {
   return h("button", { cls: "at-icon-btn", attr: { type: "button", "aria-label": "Plugin settings", title: "Plugin settings" }, on: { click: () => ctx.openSettings() } }, icon(I.gear));
+}
+
+/** Number of active filters, shown as a badge on the sidebar's filter button. The search query is not counted. */
+export function filterCount(f: Filters): number {
+  return f.tags.length + f.folders.length + f.types.length + (f.hideEst ? 1 : 0);
+}
+
+/**
+ * Sidebar toolbar: one row of icon buttons so the content keeps most of the height. The search
+ * field and a sheet with the filter menus, lane source and legend open from that row.
+ */
+export function sidebarToolbar(
+  ctx: ViewContext,
+  o: { search?: HTMLElement; sheet: (HTMLElement | null)[]; sheetLabel: string; sheetIcon: string; count?: number; end: HTMLElement[]; rows?: HTMLElement[] },
+): HTMLElement {
+  const st = ctx.state;
+  const searchShown = !!o.search && (!!st.searchOpen || !!st.filters.q.trim());
+  const sheetShown = !!st.filtersOpen;
+  const container = ctx.host.parentElement;
+  const row = h("div", { cls: "at-tool-row" }, viewSwitch(ctx), h("span", { cls: "at-grow" }));
+  if (o.search) {
+    const b = h(
+      "button",
+      { cls: ["at-icon-btn", searchShown && "is-on"], attr: { type: "button", "aria-label": "Search file names", title: "Search file names", "aria-pressed": String(searchShown) } },
+      icon(I.search),
+    );
+    b.addEventListener("click", () => {
+      if (searchShown) ctx.set({ searchOpen: false, filters: { ...st.filters, q: "" } });
+      else {
+        ctx.set({ searchOpen: true });
+        (container ?? document).querySelector<HTMLInputElement>(".at-search-input")?.focus();
+      }
+    });
+    row.appendChild(b);
+  }
+  const n = o.count ?? 0;
+  const sheetBtn = h(
+    "button",
+    {
+      cls: ["at-icon-btn at-sheet-btn", sheetShown && "is-on"],
+      attr: { type: "button", "aria-label": n ? `${o.sheetLabel}, ${n} active` : o.sheetLabel, title: o.sheetLabel, "aria-expanded": String(sheetShown) },
+      on: { click: () => ctx.set({ filtersOpen: !sheetShown }) },
+    },
+    icon(o.sheetIcon),
+    n ? h("span", { cls: "at-badge at-mono", text: String(n) }) : null,
+  );
+  row.append(sheetBtn, h("span", { cls: "at-tool-div", attr: { "aria-hidden": "true" } }), ...o.end, settingsButton(ctx));
+  return h(
+    "div",
+    { cls: "at-toolbar is-narrow is-compact" },
+    row,
+    ...(o.rows ?? []),
+    searchShown && o.search ? h("div", { cls: "at-tool-search" }, o.search) : null,
+    sheetShown ? h("div", { cls: "at-sheet" }, ...o.sheet) : null,
+  );
+}
+
+/** Lane source switch with its label, as one row. */
+export function lanesRow(ctx: ViewContext): HTMLElement {
+  return h("div", { cls: "at-tool-row" }, h("span", { cls: "at-faint", text: "Lanes" }), sourceSwitch(ctx));
+}
+
+/** The legend with a small heading, for the sidebar sheet. */
+export function sheetLegend(lg: HTMLElement): HTMLElement {
+  lg.classList.add("is-sheet");
+  return h("div", { cls: "at-sheet-legend" }, h("div", { cls: "at-sheet-head", text: "Legend" }), lg);
 }
 
 export function textButton(label: string, ic: string | null, onClick: (b: HTMLButtonElement) => void, iconOnly = false): HTMLButtonElement {
@@ -270,13 +341,15 @@ function caret(up: boolean): SVGSVGElement {
  * coloured dot per lane. The toggle at the right end is remembered per view.
  */
 export function laneHeaderRow(ctx: ViewContext, o: { dateW: number; laneW: number; dateLabel: string; heads: () => HTMLElement; note: string }): HTMLElement {
-  const closed = ctx.collapsed.laneHeader[ctx.state.mode === "day" ? "day" : "timeline"];
+  // the sidebar keeps its own setting, which starts collapsed
+  const part = ctx.narrow ? "laneHeaderSide" : "laneHeader";
+  const closed = ctx.collapsed[part][ctx.state.mode === "day" ? "day" : "timeline"];
   const toggle = h(
     "button",
     {
       cls: "at-head-toggle",
       attr: { type: "button", "aria-label": closed ? "Expand lane header" : "Collapse lane header", title: closed ? "Expand lane header" : "Collapse lane header", "aria-expanded": String(!closed) },
-      on: { click: () => ctx.setCollapsed("laneHeader", !closed) },
+      on: { click: () => ctx.setCollapsed(part, !closed) },
     },
     caret(!closed),
     ctx.narrow ? null : closed ? "Lane header" : "Collapse",

@@ -88,8 +88,14 @@ export type PanelView = "timeline" | "day";
 export interface Collapsed {
   panel: Record<PanelView, boolean>;
   laneHeader: Record<PanelView, boolean>;
+  /** Lane header in the sidebar, where it starts collapsed. */
+  laneHeaderSide: Record<PanelView, boolean>;
 }
-export const NO_COLLAPSE: Collapsed = { panel: { timeline: false, day: false }, laneHeader: { timeline: false, day: false } };
+export const DEFAULT_COLLAPSED: Collapsed = {
+  panel: { timeline: false, day: false },
+  laneHeader: { timeline: false, day: false },
+  laneHeaderSide: { timeline: true, day: true },
+};
 
 export const DEFAULT_SETTINGS: Settings = {
   look: "composed",
@@ -102,7 +108,7 @@ export const DEFAULT_SETTINGS: Settings = {
   privacy: false,
   privacyScope: "new",
   estimatedOffered: false,
-  collapsed: NO_COLLAPSE,
+  collapsed: DEFAULT_COLLAPSED,
 };
 
 export interface SnapshotEntry extends FileStats {

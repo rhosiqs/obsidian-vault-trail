@@ -11,6 +11,8 @@ export const I = {
   back: "M13 8H3M7 4L3 8l4 4",
   down: "M4 6l4 4 4-4",
   up: "M4 10l4-4 4 4",
+  filter: "M2.5 3.5h11l-4.2 5v4l-2.6 1.2V8.5z",
+  sliders: "M2.5 4.5h11M2.5 11.5h11M5.5 3v3M10.5 10v3",
   search: "M7 12A5 5 0 1 0 7 2a5 5 0 0 0 0 10zM10.6 10.6L14 14",
   check: "M3.5 8.2l2.8 2.8 6-6.4",
   close: "M4 4l8 8M12 4l-8 8",

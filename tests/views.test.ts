@@ -3,7 +3,7 @@ import { today } from "../src/dates";
 import { DayIndex } from "../src/model";
 import { initialState, renderInto } from "../src/view";
 import type { UIState, ViewContext } from "../src/views/context";
-import { NO_COLLAPSE, type Collapsed } from "../src/types";
+import { DEFAULT_COLLAPSED, type Collapsed } from "../src/types";
 import { sampleRecords } from "./fixtures";
 
 beforeAll(() => {
@@ -14,7 +14,7 @@ beforeAll(() => {
 const TODAY = today();
 const LANES = ["#reading", "#exp", "#method", "#meeting", "#thesis", "#data", "#idea", "#admin"].map((k, i) => ({ key: k, label: k, color: `var(--at-lane-${i + 1})` }));
 
-function harness(patch: Partial<UIState> = {}, narrow = false, records = sampleRecords(TODAY), collapsed: Collapsed = NO_COLLAPSE) {
+function harness(patch: Partial<UIState> = {}, narrow = false, records = sampleRecords(TODAY), collapsed: Collapsed = DEFAULT_COLLAPSED) {
   const container = document.createElement("div");
   document.body.appendChild(container);
   const calls: string[] = [];
@@ -72,7 +72,8 @@ describe("timeline", () => {
   for (const narrow of [false, true]) {
     it(`renders rows, lanes and cards (${narrow ? "sidebar" : "wide"})`, () => {
       expect(harness({}, narrow).container.textContent).toContain("Loading earlier activity");
-      const { container } = harness({ loadedDays: 120 }, narrow);
+      const open = { ...DEFAULT_COLLAPSED, laneHeaderSide: { timeline: false, day: false } };
+      const { container } = harness({ loadedDays: 120 }, narrow, sampleRecords(TODAY), open);
       expect(container.textContent).not.toContain("Loading earlier activity");
       expect(container.querySelectorAll(".at-lane-head")).toHaveLength(8);
       expect(container.querySelectorAll(".at-violins path").length).toBeGreaterThan(8);
@@ -336,8 +337,11 @@ describe("v0.3 layout", () => {
     expect(side.textContent).toContain("Markdown notes in the vault now");
     expect(side.querySelector(".at-legend.is-stacked")).not.toBeNull();
     expect(container.querySelector(".at-main > .at-legend")).toBeNull();
-    // the sidebar keeps its legend row
-    expect(harness({}, true).container.querySelector(".at-legend")).not.toBeNull();
+    // the sidebar keeps its legend in the filter sheet
+    const sb = harness({}, true);
+    expect(sb.container.querySelector(".at-legend")).toBeNull();
+    sb.container.querySelector<HTMLElement>(".at-sheet-btn")?.click();
+    expect(sb.container.querySelector(".at-sheet .at-legend")).not.toBeNull();
   });
 
   it("collapses the panel to a rail with notes, type counts and lane dots, and remembers it", () => {
@@ -356,7 +360,7 @@ describe("v0.3 layout", () => {
   });
 
   it("starts with the panel collapsed when that was saved, per view", () => {
-    const saved = { panel: { timeline: true, day: false }, laneHeader: { timeline: false, day: true } };
+    const saved = { panel: { timeline: true, day: false }, laneHeader: { timeline: false, day: true }, laneHeaderSide: { timeline: true, day: true } };
     const tl = harness({ loadedDays: 120 }, false, sampleRecords(TODAY), saved);
     expect(tl.container.querySelector(".at-side.is-rail")).not.toBeNull();
     expect(tl.container.querySelector(".at-lane-header.is-closed")).toBeNull();
@@ -365,9 +369,20 @@ describe("v0.3 layout", () => {
     expect(day.container.querySelector(".at-lane-header.is-closed")).not.toBeNull();
   });
 
+  it("starts with the lane header collapsed in the sidebar, remembered apart from the wide view", () => {
+    for (const mode of ["timeline", "day"] as const) {
+      const h = harness({ mode, day: TODAY, loadedDays: 120 }, true);
+      expect(h.container.querySelector(".at-lane-header.is-closed")).not.toBeNull();
+      h.container.querySelector<HTMLElement>('[aria-label="Expand lane header"]')?.click();
+      expect(h.calls).toContain(`collapse:laneHeaderSide:${mode}:false`);
+      expect(h.container.querySelectorAll(".at-lane-head")).toHaveLength(8);
+    }
+    expect(harness({ loadedDays: 120 }).container.querySelector(".at-lane-header.is-closed")).toBeNull();
+  });
+
   for (const narrow of [false, true]) {
     it(`collapses the lane header to a row of dots (${narrow ? "sidebar" : "wide"})`, () => {
-      const h = harness({ loadedDays: 120 }, narrow);
+      const h = harness({ loadedDays: 120 }, narrow, sampleRecords(TODAY), { ...DEFAULT_COLLAPSED, laneHeaderSide: { timeline: false, day: false } });
       h.container.querySelector<HTMLElement>('[aria-label="Collapse lane header"]')?.click();
       const strip = h.container.querySelector(".at-lane-header.is-closed")!;
       expect(strip).not.toBeNull();
@@ -438,3 +453,65 @@ describe("heatmap fit (v0.3.1)", () => {
     expect((tip as HTMLElement).hidden).toBe(false);
   });
 });
+
+describe("v1 sidebar toolbar", () => {
+  it("fits the timeline controls on one row, with search and filters behind buttons", () => {
+    const h = harness({ loadedDays: 120 }, true);
+    const bar = h.container.querySelector(".at-toolbar.is-compact")!;
+    expect(bar.querySelectorAll(":scope > .at-tool-row")).toHaveLength(1);
+    expect(bar.querySelectorAll(".at-seg-item.is-icon")).toHaveLength(3);
+    expect(bar.querySelector('[aria-label="Day view"]')).not.toBeNull();
+    expect(h.container.querySelector(".at-search-input")).toBeNull();
+    expect(h.container.querySelector(".at-sheet")).toBeNull();
+    expect(bar.querySelector(".at-jump")).not.toBeNull();
+    expect(bar.querySelector('[aria-label="Back to today"]')).not.toBeNull();
+    expect(bar.querySelector('[aria-label="Plugin settings"]')).not.toBeNull();
+  });
+
+  it("opens the search row and closes it, clearing the query", () => {
+    const h = harness({ loadedDays: 120 }, true);
+    h.container.querySelector<HTMLElement>('[aria-label="Search file names"]')?.click();
+    expect(h.container.querySelector(".at-tool-search .at-search-input")).not.toBeNull();
+    expect(h.state.searchOpen).toBe(true);
+    const q = harness({ loadedDays: 120, searchOpen: true, filters: { q: "crispr", tags: [], folders: [], types: [], hideEst: false } }, true);
+    q.container.querySelector<HTMLElement>('button[aria-label="Search file names"]')?.click();
+    expect(q.state.filters.q).toBe("");
+    expect(q.container.querySelector(".at-search-input")).toBeNull();
+  });
+
+  it("keeps the search row open while a query is set", () => {
+    const h = harness({ loadedDays: 120, filters: { q: "crispr", tags: [], folders: [], types: [], hideEst: false } }, true);
+    expect(h.container.querySelector(".at-search-input")).not.toBeNull();
+  });
+
+  it("puts filter menus, lane source and legend in a sheet with a count badge", () => {
+    const h = harness({ loadedDays: 120, filters: { q: "", tags: ["#reading", "#exp"], folders: [], types: ["edited"], hideEst: false } }, true);
+    const btn = h.container.querySelector<HTMLElement>(".at-sheet-btn")!;
+    expect(btn.querySelector(".at-badge")?.textContent).toBe("3");
+    expect(btn.getAttribute("aria-label")).toBe("Filters, lanes and legend, 3 active");
+    btn.click();
+    const sheet = h.container.querySelector(".at-sheet")!;
+    expect(sheet.textContent).toContain("Tags");
+    expect(sheet.textContent).toContain("Events");
+    expect(sheet.querySelector('[aria-label="Lane source"]')).not.toBeNull();
+    expect(sheet.textContent).toContain("Legend");
+    h.container.querySelector<HTMLElement>(".at-sheet-btn")?.click();
+    expect(h.container.querySelector(".at-sheet")).toBeNull();
+  });
+
+  it("gives Day view two rows: view, actions, then the date", () => {
+    const h = harness({ mode: "day", day: TODAY }, true);
+    const bar = h.container.querySelector(".at-toolbar.is-compact")!;
+    expect(bar.querySelectorAll(":scope > .at-tool-row")).toHaveLength(2);
+    expect(bar.querySelector(".at-date-pick")).not.toBeNull();
+    expect(h.container.querySelector(".at-legend")).toBeNull();
+    bar.querySelector<HTMLElement>('[aria-label="Lanes and legend"]')?.click();
+    expect(h.container.querySelector(".at-sheet .at-legend")?.textContent).toContain("Edit session length");
+  });
+
+  it("gives the heatmap two rows", () => {
+    const h = harness({ mode: "heatmap" }, true);
+    expect(h.container.querySelectorAll(".at-toolbar.is-compact > .at-tool-row")).toHaveLength(2);
+  });
+});
+

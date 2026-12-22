@@ -34,6 +34,10 @@ export interface UIState {
   collapsed: Record<string, boolean>;
   /** Heatmap cell with keyboard focus. */
   heatFocus?: string;
+  /** Sidebar only: the search row is shown. */
+  searchOpen?: boolean;
+  /** Sidebar only: the filters, lanes and legend sheet is shown. */
+  filtersOpen?: boolean;
 }
 
 export interface LaneInfo {
