@@ -1,4 +1,4 @@
-import { h, icon } from "./dom";
+import { drawScale, h, icon } from "./dom";
 import { I } from "./icons";
 
 let current: Popover | null = null;
@@ -59,12 +59,13 @@ export class Popover {
     const hr = this.host.getBoundingClientRect();
     const ar = this.anchor.getBoundingClientRect();
     const w = this.el.offsetWidth || 232;
-    let left = ar.left - hr.left + this.host.scrollLeft;
+    const k = drawScale(this.host);
+    let left = (ar.left - hr.left) / k + this.host.scrollLeft;
     const maxLeft = Math.max(4, this.host.clientWidth - w - 4);
     if (left > maxLeft) left = maxLeft;
     if (left < 4) left = 4;
     this.el.style.left = `${left}px`;
-    this.el.style.top = `${ar.bottom - hr.top + this.host.scrollTop + 4}px`;
+    this.el.style.top = `${(ar.bottom - hr.top) / k + this.host.scrollTop + 4}px`;
   }
 
   close(returnFocus = false): void {

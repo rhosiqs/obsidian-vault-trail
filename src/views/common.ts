@@ -1,11 +1,12 @@
 import { fmtNum } from "../dates";
-import { cardLanes, tagLabel, type Card } from "../model";
+import { cardLanes, tagInLane, tagLabel, type Card } from "../model";
 import { h, icon, s } from "../ui/dom";
 import { I } from "../ui/icons";
 import { diffEl } from "../ui/diff";
 import { markSvg } from "../ui/marks";
 import { menuButton, openChecklist } from "../ui/menu";
 import type { Filters, Mode, ViewContext } from "./context";
+import { ZOOM_MAX, ZOOM_MIN } from "../types";
 import { TYPE_LABELS } from "./context";
 
 export interface SegItem {
@@ -116,6 +117,24 @@ export function sidebarToolbar(
   );
 }
 
+/** − 100% + : zooms the view; the percentage resets to 100%. */
+export function zoomControl(ctx: ViewContext): HTMLElement {
+  const z = ctx.zoom;
+  const pct = `${Math.round(z * 100)}%`;
+  return h(
+    "div",
+    { cls: "at-zoom", attr: { role: "group", "aria-label": "Zoom" } },
+    h("button", { cls: "at-zoom-btn", attr: { type: "button", "aria-label": "Zoom out", title: "Zoom out (Ctrl + wheel)", disabled: z <= ZOOM_MIN }, on: { click: () => ctx.setZoom(z - 0.1) } }, icon(I.minus, 12)),
+    h("button", { cls: "at-zoom-pct at-mono", attr: { type: "button", "aria-label": `Zoom ${pct}, reset to 100%`, title: "Reset to 100%" }, text: pct, on: { click: () => ctx.setZoom(1) } }),
+    h("button", { cls: "at-zoom-btn", attr: { type: "button", "aria-label": "Zoom in", title: "Zoom in (Ctrl + wheel)", disabled: z >= ZOOM_MAX }, on: { click: () => ctx.setZoom(z + 0.1) } }, icon(I.plus, 12)),
+  );
+}
+
+/** Zoom control with its label, as one row of the sidebar sheet. */
+export function zoomRow(ctx: ViewContext): HTMLElement {
+  return h("div", { cls: "at-tool-row" }, h("span", { cls: "at-faint", text: "Zoom" }), zoomControl(ctx));
+}
+
 /** Lane source switch with its label, as one row. */
 export function lanesRow(ctx: ViewContext): HTMLElement {
   return h("div", { cls: "at-tool-row" }, h("span", { cls: "at-faint", text: "Lanes" }), sourceSwitch(ctx));
@@ -160,7 +179,7 @@ function batchFolders(c: Card): string[] {
   return [...out];
 }
 
-export function cardMatches(c: Card, f: Filters): boolean {
+export function cardMatches(c: Card, f: Filters, nested = false): boolean {
   const q = f.q.trim().toLowerCase();
   const isBatch = c.kind === "batch";
   if (q) {
@@ -170,7 +189,7 @@ export function cardMatches(c: Card, f: Filters): boolean {
   if (f.tags.length) {
     const tags = isBatch ? batchTags(c) : c.tags;
     const noTag = f.tags.includes("") && (isBatch ? c.units.some((u) => u.type === "batch" && u.recs.some((r) => !r.tags.length)) : !c.tags.length);
-    if (!noTag && !tags.some((t) => f.tags.includes(t))) return false;
+    if (!noTag && !tags.some((t) => f.tags.some((k) => k !== "" && tagInLane(t, k, nested)))) return false;
   }
   if (f.folders.length) {
     const folders = isBatch ? batchFolders(c) : [c.folder];

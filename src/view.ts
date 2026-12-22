@@ -10,6 +10,7 @@ import { renderHeatmap } from "./views/heatmap";
 import { hasPanel, PANEL_W, RAIL_W } from "./views/panel";
 import { openJump, renderTimeline, scrollToDay } from "./views/timeline";
 import type ActivityTimelinePlugin from "./main";
+import { lanesThatFit } from "./lanes";
 
 export const VIEW_TYPE = "vault-trail";
 export const ICON = "vault-trail";
@@ -24,6 +25,8 @@ export function initialState(): UIState {
 export function renderInto(container: HTMLElement, ctx: ViewContext, look: string): { root: HTMLElement; scroll: HTMLElement } {
   const root = document.createElement("div");
   root.className = `at-root at-${look}${ctx.narrow ? " is-narrow" : ""} at-mode-${ctx.state.mode}`;
+  // zoom scales the whole view; ctx.width is already the width after zoom
+  if (ctx.zoom !== 1) root.style.setProperty("zoom", String(ctx.zoom));
   root.setAttribute("data-mode", ctx.state.mode);
   root.tabIndex = -1;
   container.replaceChildren(root);
@@ -67,6 +70,7 @@ export class ActivityView extends ItemView {
   private scrollMemo = new Map<string, number>();
   private renderKey = "";
   private pendingFocus: string | null = null;
+  private zoomFrame: number | null = null;
 
   constructor(leaf: WorkspaceLeaf, plugin: ActivityTimelinePlugin) {
     super(leaf);
@@ -90,13 +94,26 @@ export class ActivityView extends ItemView {
     this.width = this.contentEl.clientWidth;
     this.ro = new ResizeObserver(() => {
       const w = this.contentEl.clientWidth;
-      const crossed = (w < NARROW_WIDTH) !== (this.width < NARROW_WIDTH);
+      const z = this.plugin.settings.zoom;
+      const crossed = (w / z < NARROW_WIDTH) !== (this.width / z < NARROW_WIDTH);
       // the heatmap sizes its cells to the pane, so it redraws on small changes too
       const changed = Math.abs(w - this.width) > (this.state.mode === "heatmap" ? 4 : 40);
       this.width = w;
       if (crossed || (changed && this.state.mode !== "detail")) this.render();
     });
     this.ro.observe(this.contentEl);
+    // Ctrl (or Cmd) + wheel, and trackpad pinch, zoom this view only
+    this.registerDomEvent(
+      this.contentEl,
+      "wheel",
+      (ev: WheelEvent) => {
+        if (!ev.ctrlKey && !ev.metaKey) return;
+        ev.preventDefault();
+        const z = this.plugin.settings.zoom;
+        this.plugin.setZoom(z * Math.exp(-Math.max(-60, Math.min(60, ev.deltaY)) * 0.003));
+      },
+      { passive: false },
+    );
     this.render();
   }
 
@@ -158,17 +175,35 @@ export class ActivityView extends ItemView {
     this.set({ day: today(), scrollTo: this.state.mode === "timeline" ? today() : undefined });
   }
 
+  /** Redraws after a zoom change, at most once a frame. */
+  zoomChanged(): void {
+    if (this.zoomFrame !== null) return;
+    this.zoomFrame = window.requestAnimationFrame(() => {
+      this.zoomFrame = null;
+      this.render();
+    });
+  }
+
   context(): ViewContext {
     const p = this.plugin;
-    const narrow = this.width > 0 && this.width < NARROW_WIDTH;
+    const zoom = p.settings.zoom;
+    const width = (this.width || 1000) / zoom;
+    const narrow = this.width > 0 && width < NARROW_WIDTH;
+    const mode = this.state.mode;
+    let laneW = width;
+    if (hasPanel(narrow, mode, width)) laneW -= p.settings.collapsed.panel[mode as PanelView] ? RAIL_W : PANEL_W;
     return {
       host: this.rootEl ?? this.contentEl,
       index: p.getIndex(),
-      lanes: p.resolveLanes(),
+      lanes: p.resolveLanes(p.settings.laneSource, lanesThatFit(narrow, laneW)),
       source: p.settings.laneSource,
+      match: p.laneMatch(),
+      vaultBytes: p.vaultBytes(),
+      zoom,
+      setZoom: (z) => p.setZoom(z),
       today: today(),
       narrow,
-      width: this.width || 1000,
+      width,
       state: this.state,
       trackingStart: p.log.data.trackingStart,
       hasEstimates: p.log.records.some((r) => r.est),

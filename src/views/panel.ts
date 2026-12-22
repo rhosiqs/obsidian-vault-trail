@@ -1,5 +1,5 @@
 import { fmtNum, plural } from "../dates";
-import { cardLanes, dayStats, type Card } from "../model";
+import { cardLanes, dayStats, type Card, type LaneMatch } from "../model";
 import { h, s } from "../ui/dom";
 import type { ViewContext } from "./context";
 import { sourceSwitch } from "./common";
@@ -36,7 +36,7 @@ export interface PanelCounts {
   lanes: number[];
 }
 
-export function panelCounts(cards: Card[], laneKeys: string[], source: "tags" | "folders"): PanelCounts {
+export function panelCounts(cards: Card[], laneKeys: string[], source: LaneMatch): PanelCounts {
   const types: Record<EventGroup, number> = { created: 0, edited: 0, deleted: 0, moved: 0, batch: 0 };
   const lanes = laneKeys.map(() => 0);
   for (const c of cards) {
@@ -44,6 +44,13 @@ export function panelCounts(cards: Card[], laneKeys: string[], source: "tags" | 
     for (const l of cardLanes(c, laneKeys, source)) lanes[l]++;
   }
   return { total: cards.length, types, lanes };
+}
+
+/** Vault size in GB (1 GB = 1,000,000,000 bytes), like Finder and most file managers. */
+export function formatGB(bytes: number): string {
+  const gb = bytes / 1e9;
+  if (gb > 0 && gb < 0.01) return "<0.01 GB";
+  return `${gb.toFixed(gb < 10 ? 2 : gb < 100 ? 1 : 0)} GB`;
 }
 
 /** Width of the collapsed panel rail. */
@@ -64,12 +71,15 @@ function chevron(dir: "left" | "right"): SVGSVGElement {
  * switch, and the legend. Collapsed, it is a narrow rail with the same numbers and no labels.
  */
 export function renderPanel(ctx: ViewContext, panel: HTMLElement, cards: Card[], legendEl?: HTMLElement): void {
-  const n = panelCounts(cards, ctx.lanes.map((l) => l.key), ctx.source);
+  const n = panelCounts(cards, ctx.lanes.map((l) => l.key), ctx.match);
   const closed = panel.classList.contains("is-rail");
   if (closed) {
     panel.replaceChildren(
       h("button", { cls: "at-side-toggle", attr: { type: "button", "aria-label": "Expand summary", title: "Expand summary" }, on: { click: () => ctx.setCollapsed("panel", false) } }, chevron("left")),
       h("div", { cls: "at-rail-notes", attr: { title: `Total notes: ${fmtNum(ctx.totalNotes)}` } }, h("span", { cls: "at-rail-label", text: "NOTES" }), h("span", { cls: "at-mono", text: shortCount(ctx.totalNotes) })),
+      ...(ctx.vaultBytes === undefined
+        ? []
+        : [h("div", { cls: "at-rail-notes", attr: { title: `Vault size: ${formatGB(ctx.vaultBytes)}` } }, h("span", { cls: "at-rail-label", text: "GB" }), h("span", { cls: "at-mono", text: formatGB(ctx.vaultBytes).replace(" GB", "") }))]),
       h("div", { cls: "at-rail-rule" }),
       ...EVENT_GROUPS.map((g) =>
         h("div", { cls: "at-rail-type", attr: { title: `${g.label}: ${fmtNum(n.types[g.key])}`, "data-type": g.key } }, h("span", { cls: `at-ev-swatch is-${g.key}` }), h("span", { cls: "at-mono at-side-count", text: shortCount(n.types[g.key]) })),
@@ -91,7 +101,14 @@ export function renderPanel(ctx: ViewContext, panel: HTMLElement, cards: Card[],
         h("span", { cls: "at-side-title", text: "Total notes" }),
         h("button", { cls: "at-side-toggle", attr: { type: "button", "aria-label": "Collapse summary", title: "Collapse summary" }, on: { click: () => ctx.setCollapsed("panel", true) } }, chevron("right")),
       ),
-      h("div", { cls: "at-mono at-side-total", text: fmtNum(ctx.totalNotes) }),
+      h(
+        "div",
+        { cls: "at-side-totals" },
+        h("div", { cls: "at-mono at-side-total", text: fmtNum(ctx.totalNotes) }),
+        ctx.vaultBytes === undefined
+          ? null
+          : h("div", { cls: "at-side-size", attr: { title: `${fmtNum(ctx.vaultBytes)} bytes in all files of the vault` } }, h("span", { cls: "at-mono at-side-size-num", text: formatGB(ctx.vaultBytes) }), h("span", { cls: "at-side-size-label", text: "vault size" })),
+      ),
       h("div", { cls: "at-side-note", text: "Markdown notes in the vault now" }),
     ),
     h(

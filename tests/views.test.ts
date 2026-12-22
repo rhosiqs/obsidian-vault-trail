@@ -5,6 +5,10 @@ import { initialState, renderInto } from "../src/view";
 import type { UIState, ViewContext } from "../src/views/context";
 import { DEFAULT_COLLAPSED, type Collapsed } from "../src/types";
 import { sampleRecords } from "./fixtures";
+import type { Card } from "../src/model";
+import { formatGB } from "../src/views/panel";
+import { cardMatches } from "../src/views/common";
+import { lanesThatFit } from "../src/lanes";
 
 beforeAll(() => {
   // jsdom has no layout; give elements a size so popovers can be placed
@@ -19,6 +23,7 @@ function harness(patch: Partial<UIState> = {}, narrow = false, records = sampleR
   document.body.appendChild(container);
   const calls: string[] = [];
   let state: UIState = { ...initialState(), ...patch };
+  let zoom = 1;
   const index = new DayIndex(records.records);
   const render = (): void => {
     const ctx: ViewContext = {
@@ -26,6 +31,14 @@ function harness(patch: Partial<UIState> = {}, narrow = false, records = sampleR
       index,
       lanes: LANES,
       source: "tags",
+      match: "tags",
+      vaultBytes: 2_480_000_000,
+      zoom,
+      setZoom: (z) => {
+        zoom = z;
+        calls.push(`zoom:${z}`);
+        render();
+      },
       today: TODAY,
       narrow,
       width: narrow ? 360 : 1280,
@@ -515,3 +528,50 @@ describe("v1 sidebar toolbar", () => {
   });
 });
 
+
+describe("v1.1", () => {
+  it("shows the vault size in GB beside Total notes, and in the rail", () => {
+    const h = harness({ loadedDays: 120 });
+    expect(h.container.querySelector(".at-side-size")?.textContent).toContain("2.48 GB");
+    h.container.querySelector<HTMLElement>('[aria-label="Collapse summary"]')?.click();
+    expect(h.container.querySelector(".at-side.is-rail")?.textContent).toContain("2.48");
+  });
+
+  it("formats vault sizes", () => {
+    expect(formatGB(2_480_000_000)).toBe("2.48 GB");
+    expect(formatGB(34_560_000_000)).toBe("34.6 GB");
+    expect(formatGB(123_400_000_000)).toBe("123 GB");
+    expect(formatGB(4_000_000)).toBe("<0.01 GB");
+  });
+
+  it("zooms with the − 100% + control", () => {
+    const h = harness({ loadedDays: 120 });
+    h.container.querySelector<HTMLElement>('[aria-label="Zoom in"]')?.click();
+    expect(h.calls[h.calls.length - 1]).toBe("zoom:1.1");
+    expect(h.container.querySelector(".at-zoom-pct")?.textContent).toBe("110%");
+    h.container.querySelector<HTMLElement>(".at-zoom-pct")?.click();
+    expect(h.calls[h.calls.length - 1]).toBe("zoom:1");
+  });
+
+  it("keeps the zoom control in the sidebar sheets", () => {
+    for (const mode of ["timeline", "day", "heatmap"] as const) {
+      const h = harness({ mode, day: TODAY, filtersOpen: true }, true);
+      expect(h.container.querySelector(".at-sheet .at-zoom")).not.toBeNull();
+    }
+  });
+
+  it("filters a parent tag with or without its nested tags", () => {
+    const card = { kind: "edited", title: "x", tags: ["#exp/run"], folder: "", units: [] } as unknown as Card;
+    const f = { q: "", tags: ["#exp"], folders: [], types: [], hideEst: false };
+    expect(cardMatches(card, f)).toBe(false);
+    expect(cardMatches(card, f, true)).toBe(true);
+  });
+
+  it("fits fewer auto lanes in narrow panes", () => {
+    expect(lanesThatFit(true, 360)).toBe(8);
+    expect(lanesThatFit(true, 300)).toBe(4);
+    expect(lanesThatFit(false, 1280)).toBe(12);
+    expect(lanesThatFit(false, 600)).toBe(6);
+    expect(lanesThatFit(false, 400)).toBe(3);
+  });
+});

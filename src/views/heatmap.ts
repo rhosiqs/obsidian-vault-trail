@@ -1,9 +1,10 @@
 import { addDays, dayKey, daysBetween, fmtNum, MONTHS_SHORT, mediumDate, parseDay, plural } from "../dates";
 import { dayStats, heatLevel, METRICS, metricValue, quartiles, type MetricId } from "../model";
-import { h } from "../ui/dom";
+import { drawScale, h } from "../ui/dom";
 import { menuButton, openChoice } from "../ui/menu";
 import type { Span, ViewContext } from "./context";
-import { segmented, settingsButton, viewSwitch } from "./common";
+import { segmented, settingsButton, sidebarToolbar, viewSwitch, zoomControl, zoomRow } from "./common";
+import { I } from "../ui/icons";
 
 const SPANS: { key: Span; label: string; days?: number }[] = [
   { key: "w", label: "7 days", days: 7 },
@@ -83,13 +84,14 @@ export function renderHeatmap(ctx: ViewContext, root: HTMLElement): HTMLElement 
   const spanSeg = segmented("Time span", SPANS.map((s) => ({ key: s.key, label: s.label })), span, (k) => ctx.set({ span: k as Span }));
   root.appendChild(
     ctx.narrow
-      ? h(
-          "div",
-          { cls: "at-toolbar is-narrow is-compact" },
-          h("div", { cls: "at-tool-row" }, viewSwitch(ctx), h("span", { cls: "at-grow" }), metricBtn, settingsButton(ctx)),
-          h("div", { cls: "at-tool-row is-wrap" }, spanSeg),
-        )
-      : h("div", { cls: "at-toolbar" }, viewSwitch(ctx), spanSeg, h("span", { cls: "at-faint", text: "Metric" }), metricBtn, h("div", { cls: "at-tool-end" }, settingsButton(ctx))),
+      ? sidebarToolbar(ctx, {
+          sheetLabel: "Metric and zoom",
+          sheetIcon: I.sliders,
+          end: [],
+          rows: [h("div", { cls: "at-tool-row is-wrap" }, spanSeg)],
+          sheet: [h("div", { cls: "at-tool-row" }, h("span", { cls: "at-faint", text: "Metric" }), metricBtn), zoomRow(ctx)],
+        })
+      : h("div", { cls: "at-toolbar" }, viewSwitch(ctx), spanSeg, h("span", { cls: "at-faint", text: "Metric" }), metricBtn, h("div", { cls: "at-tool-end" }, zoomControl(ctx), settingsButton(ctx))),
   );
 
   // values and quartiles over all recorded days, so colours mean the same in every span
@@ -189,8 +191,12 @@ export function renderHeatmap(ctx: ViewContext, root: HTMLElement): HTMLElement 
       h("div", { cls: "at-faint", text: "Click to open the day" }),
     );
     tip.hidden = false;
-    const box = layer.getBoundingClientRect();
-    const c = cell.getBoundingClientRect();
+    // screen rectangles are zoomed; positions inside the layer are not
+    const k = drawScale(layer);
+    const b0 = layer.getBoundingClientRect();
+    const c0 = cell.getBoundingClientRect();
+    const box = { width: b0.width / k, height: b0.height / k, top: 0, left: 0 };
+    const c = { left: (c0.left - b0.left) / k, top: (c0.top - b0.top) / k, width: c0.width / k, bottom: (c0.bottom - b0.top) / k };
     const tw = tip.offsetWidth || 200;
     const tipH = tip.offsetHeight || 90;
     const pad = 8;

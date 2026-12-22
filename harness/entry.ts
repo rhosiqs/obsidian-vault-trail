@@ -20,11 +20,13 @@ const container = document.getElementById("app") as HTMLElement;
 container.style.width = `${width}px`;
 container.style.height = `${Number(params.get("h") ?? 900)}px`;
 let collapsed: Collapsed = JSON.parse(params.get("collapsed") ?? "null") ?? DEFAULT_COLLAPSED;
+let zoom = Number(params.get("zoom") ?? 1);
 let state: UIState = { ...initialState(), ...(JSON.parse(params.get("state") ?? "{}") as Partial<UIState>) };
 const index = new DayIndex(data.records);
 function render(): void {
   const ctx: ViewContext = {
-    host: container, index, lanes: LANES, source: (params.get("src") as "tags") ?? "tags", today: TODAY, narrow, width, state,
+    host: container, index, lanes: LANES, source: (params.get("src") as "tags") ?? "tags", match: (params.get("src") as "tags") ?? "tags", today: TODAY, narrow, width: width / zoom, state,
+    vaultBytes: 2_480_000_000, zoom, setZoom: (z) => { zoom = Math.round(Math.max(0.5, Math.min(2, z)) * 100) / 100; render(); },
     trackingStart: data.trackingStart, hasEstimates: data.records.some((r) => r.est), showFirstRun: !!params.get("first"),
     mergeMinutes: 10, privacy: false, totalNotes: 1284, collapsed,
     setCollapsed: (part, closed) => { const v = state.mode === "day" ? "day" : "timeline"; collapsed = { ...collapsed, [part]: { ...collapsed[part], [v]: closed } }; render(); },

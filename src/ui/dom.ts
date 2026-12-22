@@ -62,3 +62,13 @@ export function clear(node: Element): void {
 export function icon(d: string, size = 14, cls = "at-icon"): SVGSVGElement {
   return s("svg", { cls, attr: { width: size, height: size, viewBox: "0 0 16 16", "aria-hidden": "true" } }, s("path", { attr: { d } }));
 }
+
+/**
+ * How much bigger an element is drawn than its own CSS pixels (the view's zoom). Screen
+ * rectangles divided by this give positions inside the element.
+ */
+export function drawScale(el: HTMLElement): number {
+  const w = el.offsetWidth;
+  const k = w > 0 ? el.getBoundingClientRect().width / w : 1;
+  return Number.isFinite(k) && k > 0 ? k : 1;
+}

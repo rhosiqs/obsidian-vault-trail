@@ -7,7 +7,7 @@ import { batchMarkSvg, legend, markSvg } from "../ui/marks";
 import { openDatePicker } from "../ui/datepicker";
 import type { ViewContext } from "./context";
 import { notesOn, renderPanel } from "./panel";
-import { cardKeys, cardMatches, fileCard, laneHeaderRow, laneHeaders, lanesRow, settingsButton, sheetLegend, sidebarToolbar, sourceSwitch, textButton, viewSwitch } from "./common";
+import { cardKeys, cardMatches, fileCard, laneHeaderRow, laneHeaders, lanesRow, settingsButton, sheetLegend, sidebarToolbar, zoomControl, zoomRow, sourceSwitch, textButton, viewSwitch } from "./common";
 
 interface Block {
   h0: number;
@@ -30,7 +30,7 @@ export function dayItems(ctx: ViewContext, day: string): Item[] {
   const out: Item[] = [];
   for (const u of ctx.index.units(day)) {
     const card = unitCard(day, u, ctx.index.thresholds);
-    if (!cardMatches(card, ctx.state.filters)) continue;
+    if (!cardMatches(card, ctx.state.filters, ctx.match === "nested")) continue;
     const t0 = minuteOfDay(u.t);
     let t1: number | null = null;
     if (u.type === "single" && u.rec.end && u.rec.end - u.rec.t >= 60_000) t1 = Math.min(24 * 60 - 1, minuteOfDay(u.rec.end));
@@ -98,7 +98,7 @@ export function renderDayView(ctx: ViewContext, root: HTMLElement): HTMLElement 
         sheetIcon: I.sliders,
         end: [todayBtn, detailBtn],
         rows: [h("div", { cls: "at-tool-row at-tool-daynav" }, prev, dateBtn, next)],
-        sheet: [lanesRow(ctx), sheetLegend(lg)],
+        sheet: [lanesRow(ctx), zoomRow(ctx), sheetLegend(lg)],
       })
     : h(
         "div",
@@ -107,7 +107,7 @@ export function renderDayView(ctx: ViewContext, root: HTMLElement): HTMLElement 
         h("div", { cls: "at-daynav" }, prev, dateBtn, next),
         todayBtn,
         detailBtn,
-        h("div", { cls: "at-tool-end" }, ...(ctx.panel ? [] : [h("span", { cls: "at-faint", text: "Lanes" }), sourceSwitch(ctx)]), settingsButton(ctx)),
+        h("div", { cls: "at-tool-end" }, ...(ctx.panel ? [] : [h("span", { cls: "at-faint", text: "Lanes" }), sourceSwitch(ctx)]), zoomControl(ctx), settingsButton(ctx)),
       );
   root.appendChild(toolbar);
 
@@ -138,7 +138,7 @@ export function renderDayView(ctx: ViewContext, root: HTMLElement): HTMLElement 
 
   // lane headers: events per 3-hour block
   const bars = ctx.lanes.map(() => new Array<number>(8).fill(0));
-  for (const it of items) for (const l of cardLanes(it.card, laneKeys, ctx.source)) bars[l][Math.min(7, Math.floor(it.t0 / 180))] += 1;
+  for (const it of items) for (const l of cardLanes(it.card, laneKeys, ctx.match)) bars[l][Math.min(7, Math.floor(it.t0 / 180))] += 1;
   root.appendChild(
     laneHeaderRow(ctx, {
       dateW: C.dateW,
@@ -195,7 +195,7 @@ export function renderDayView(ctx: ViewContext, root: HTMLElement): HTMLElement 
   let prevBottom = -9999;
   for (const it of items) {
     const c = it.card;
-    const lanes = cardLanes(c, laneKeys, ctx.source);
+    const lanes = cardLanes(c, laneKeys, ctx.match);
     const y0 = yOf(it.t0);
     const y1 = it.t1 !== null ? yOf(it.t1) : y0;
     const ym = (y0 + y1) / 2;
