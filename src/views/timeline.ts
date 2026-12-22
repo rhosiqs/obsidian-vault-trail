@@ -8,7 +8,7 @@ import { closePopovers } from "../ui/menu";
 import { openDatePicker } from "../ui/datepicker";
 import type { ViewContext } from "./context";
 import { notesOn, renderPanel } from "./panel";
-import { cardKeys, cardMatches, fileCard, filterChips, filterControls, filtersActive, laneHeaderRow, laneHeaders, settingsButton, sourceSwitch, textButton, viewSwitch } from "./common";
+import { cardKeys, cardMatches, fileCard, filterChips, filterControls, filterCount, filtersActive, laneHeaderRow, laneHeaders, lanesRow, settingsButton, sheetLegend, sidebarToolbar, sourceSwitch, textButton, viewSwitch } from "./common";
 
 export interface TimelineLayout {
   dateW: number;
@@ -297,7 +297,7 @@ function noResults(ctx: ViewContext): HTMLElement {
   );
 }
 
-export function renderToolbar(ctx: ViewContext, root: HTMLElement): HTMLElement {
+export function renderToolbar(ctx: ViewContext, root: HTMLElement, lg?: HTMLElement): HTMLElement {
   const { search, menus } = filterControls(ctx);
   // beside the summary panel the main pane is narrower, so these two fold to icons sooner
   const compact = ctx.narrow || (!!ctx.panel && ctx.width < 1080);
@@ -308,14 +308,14 @@ export function renderToolbar(ctx: ViewContext, root: HTMLElement): HTMLElement 
   jump.classList.add("at-jump");
   jump.setAttribute("aria-haspopup", "dialog");
   if (ctx.narrow) {
-    return h(
-      "div",
-      { cls: "at-toolbar is-narrow" },
-      h("div", { cls: "at-tool-row" }, viewSwitch(ctx), h("span", { cls: "at-grow" }), backToday, jump, settingsButton(ctx)),
+    return sidebarToolbar(ctx, {
       search,
-      h("div", { cls: "at-tool-row is-wrap" }, ...menus),
-      h("div", { cls: "at-tool-row" }, h("span", { cls: "at-faint", text: "Lanes" }), sourceSwitch(ctx)),
-    );
+      sheetLabel: "Filters, lanes and legend",
+      sheetIcon: I.filter,
+      count: filterCount(ctx.state.filters),
+      end: [backToday, jump],
+      sheet: [h("div", { cls: "at-tool-row is-wrap" }, ...menus), lanesRow(ctx), lg ? sheetLegend(lg) : null],
+    });
   }
   return h(
     "div",
@@ -349,12 +349,12 @@ export function jumpTo(ctx: ViewContext, d: string): void {
 export function renderTimeline(ctx: ViewContext, root: HTMLElement): HTMLElement {
   const L = timelineLayout(ctx.narrow, ctx.width, ctx.lanes.length);
   const laneArea = ctx.lanes.length * L.laneW;
-  root.appendChild(renderToolbar(ctx, root));
+  // beside the summary panel the legend moves into the panel; in the sidebar, into the filter sheet
+  const lg = legend(ctx.narrow, "Lane width = activity, stronger in the last 70 days", !!ctx.panel);
+  root.appendChild(renderToolbar(ctx, root, ctx.narrow ? lg : undefined));
   const chips = filterChips(ctx);
   if (chips) root.appendChild(chips);
-  // beside the summary panel the legend moves into the panel
-  const lg = legend(ctx.narrow, "Lane width = activity, stronger in the last 70 days", !!ctx.panel);
-  if (!ctx.panel) root.appendChild(lg);
+  if (!ctx.panel && !ctx.narrow) root.appendChild(lg);
 
   root.appendChild(
     laneHeaderRow(ctx, {

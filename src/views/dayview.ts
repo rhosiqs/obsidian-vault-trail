@@ -7,7 +7,7 @@ import { batchMarkSvg, legend, markSvg } from "../ui/marks";
 import { openDatePicker } from "../ui/datepicker";
 import type { ViewContext } from "./context";
 import { notesOn, renderPanel } from "./panel";
-import { cardKeys, cardMatches, fileCard, laneHeaderRow, laneHeaders, settingsButton, sourceSwitch, textButton, viewSwitch } from "./common";
+import { cardKeys, cardMatches, fileCard, laneHeaderRow, laneHeaders, lanesRow, settingsButton, sheetLegend, sidebarToolbar, sourceSwitch, textButton, viewSwitch } from "./common";
 
 interface Block {
   h0: number;
@@ -91,14 +91,15 @@ export function renderDayView(ctx: ViewContext, root: HTMLElement): HTMLElement 
   const todayBtn = textButton("Today", I.today, () => ctx.set({ day: ctx.today }), narrow);
   const detailBtn = textButton("Day detail", I.timeline, () => ctx.set({ mode: "detail", back: "day" }), narrow);
 
+  const lg = legend(narrow, "Lane width = activity in that hour", !!ctx.panel);
   const toolbar = narrow
-    ? h(
-        "div",
-        { cls: "at-toolbar is-narrow" },
-        h("div", { cls: "at-tool-row" }, viewSwitch(ctx), h("span", { cls: "at-grow" }), settingsButton(ctx)),
-        h("div", { cls: "at-tool-row" }, prev, dateBtn, next, h("span", { cls: "at-grow" }), todayBtn, detailBtn),
-        h("div", { cls: "at-tool-row" }, h("span", { cls: "at-faint", text: "Lanes" }), sourceSwitch(ctx)),
-      )
+    ? sidebarToolbar(ctx, {
+        sheetLabel: "Lanes and legend",
+        sheetIcon: I.sliders,
+        end: [todayBtn, detailBtn],
+        rows: [h("div", { cls: "at-tool-row at-tool-daynav" }, prev, dateBtn, next)],
+        sheet: [lanesRow(ctx), sheetLegend(lg)],
+      })
     : h(
         "div",
         { cls: "at-toolbar" },
@@ -121,8 +122,7 @@ export function renderDayView(ctx: ViewContext, root: HTMLElement): HTMLElement 
     `${streak.n}-day streak`,
   ];
   root.appendChild(h("div", { cls: "at-summary" }, h("strong", { text: sum[0] }), " · " + sum.slice(1).join(" · ")));
-  const lg = legend(narrow, "Lane width = activity in that hour", !!ctx.panel);
-  if (!narrow) {
+  {
     lg.appendChild(
       h(
         "span",
@@ -134,7 +134,7 @@ export function renderDayView(ctx: ViewContext, root: HTMLElement): HTMLElement 
   }
   // beside the summary panel the legend moves into the panel
   if (ctx.panel) renderPanel(ctx, ctx.panel, items.map((i) => i.card), lg);
-  else root.appendChild(lg);
+  else if (!narrow) root.appendChild(lg);
 
   // lane headers: events per 3-hour block
   const bars = ctx.lanes.map(() => new Array<number>(8).fill(0));

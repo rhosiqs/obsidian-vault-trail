@@ -7,7 +7,7 @@ import { DayIndex, NO_TAG, tagLabel, topKeys } from "./model";
 import { SettingsTab } from "./settings-tab";
 import { computeStats, EMPTY_STATS, hashPath, normalizeTag, wordDiff } from "./stats";
 import { TextCache } from "./textcache";
-import { DEFAULT_SETTINGS, MAX_LANES, NO_COLLAPSE, type Collapsed, type PanelView, type ActivityRecord, type LaneDef, type LaneSource, type Settings } from "./types";
+import { DEFAULT_SETTINGS, MAX_LANES, DEFAULT_COLLAPSED, type Collapsed, type PanelView, type ActivityRecord, type LaneDef, type LaneSource, type Settings } from "./types";
 import { ActivityView, ICON, VIEW_TYPE } from "./view";
 import { laneColor } from "./lanes";
 import type { LaneInfo, Mode } from "./views/context";
@@ -444,6 +444,11 @@ function collect(folder: TFolder, out: TFile[]): void {
 
 function readCollapsed(raw: unknown): Collapsed {
   const r = (raw ?? {}) as Partial<Record<keyof Collapsed, Partial<Record<PanelView, unknown>>>>;
-  const pick = (k: keyof Collapsed): Record<PanelView, boolean> => ({ timeline: r[k]?.timeline === true, day: r[k]?.day === true });
-  return raw && typeof raw === "object" ? { panel: pick("panel"), laneHeader: pick("laneHeader") } : { ...NO_COLLAPSE };
+  if (!raw || typeof raw !== "object") return JSON.parse(JSON.stringify(DEFAULT_COLLAPSED)) as Collapsed;
+  // anything not saved yet keeps its default, so the sidebar lane header starts collapsed
+  const pick = (k: keyof Collapsed): Record<PanelView, boolean> => ({
+    timeline: typeof r[k]?.timeline === "boolean" ? (r[k]?.timeline as boolean) : DEFAULT_COLLAPSED[k].timeline,
+    day: typeof r[k]?.day === "boolean" ? (r[k]?.day as boolean) : DEFAULT_COLLAPSED[k].day,
+  });
+  return { panel: pick("panel"), laneHeader: pick("laneHeader"), laneHeaderSide: pick("laneHeaderSide") };
 }

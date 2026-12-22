@@ -78,7 +78,13 @@ Each day with activity shows a circle sized by how many notes changed that day.
 
 ### Sidebar
 
-Everything also works in a narrow right sidebar (about 320–400 px). There the panel is left out and the lane switch and legend stay above the lanes.
+Everything also works in a narrow right sidebar (about 320–400 px). There the summary panel is left out and the controls fit on one row, so the lanes and cards keep most of the height:
+
+- The view buttons are icons: Timeline, Day view and Heatmap.
+- **Search** opens the search field; closing it clears the search.
+- **Filters** opens a sheet with the Tags, Folders and Events menus, the Tags / Folders lane switch and the legend. A small number on the button counts the active filters.
+- The lane header starts collapsed to a row of coloured dots. Use the arrow at its right end to open the bar charts; the sidebar remembers this apart from the wide view.
+- Day view keeps the date and its arrows on a second row; its lane switch and legend are under **Lanes and legend**.
 
 <img src="docs/screenshots/sidebar.png" alt="Timeline in the sidebar" width="360">
 
@@ -132,7 +138,7 @@ You can give any of them a hotkey in Settings → Hotkeys. The view itself has n
 
 ### Lanes by tag or folder
 
-Lanes stand for tags or for top-level folders. Switch between them in the summary panel (or the sidebar toolbar, or Settings).
+Lanes stand for tags or for top-level folders. Switch between them in the summary panel (or the sidebar's Filters sheet, or Settings).
 
 - In tag mode, notes without any tag can have their own **No tag** lane.
 - In folder mode, notes outside any folder go to a **Vault root** lane.
