@@ -26,7 +26,7 @@ const index = new DayIndex(data.records);
 function render(): void {
   const ctx: ViewContext = {
     host: container, index, lanes: LANES, source: (params.get("src") as "tags") ?? "tags", match: (params.get("src") as "tags") ?? "tags", today: TODAY, narrow, width: width / zoom, state,
-    vaultBytes: 2_480_000_000, zoom, setZoom: (z) => { zoom = Math.round(Math.max(0.5, Math.min(2, z)) * 100) / 100; render(); },
+    vault: { total: 2_480_000_000, parts: [{ key: "images", label: "Images", bytes: 1_510_000_000, files: 912 }, { key: "pdf", label: "PDF", bytes: 520_000_000, files: 64 }, { key: "notes", label: "Notes", bytes: 310_000_000, files: 1284 }, { key: "canvas", label: "Canvas and bases", bytes: 40_000_000, files: 12 }, { key: "other", label: "Other", bytes: 100_000_000, files: 37 }] }, zoom, setZoom: (z) => { zoom = Math.round(Math.max(0.5, Math.min(2, z)) * 100) / 100; render(); },
     trackingStart: data.trackingStart, hasEstimates: data.records.some((r) => r.est), showFirstRun: !!params.get("first"),
     mergeMinutes: 10, privacy: false, totalNotes: 1284, collapsed,
     setCollapsed: (part, closed) => { const v = state.mode === "day" ? "day" : "timeline"; collapsed = { ...collapsed, [part]: { ...collapsed[part], [v]: closed } }; render(); },

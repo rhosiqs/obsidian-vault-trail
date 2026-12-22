@@ -4,6 +4,31 @@ All notable changes to Vault Trail. Each release on GitHub carries its section o
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] - 2026-12-22
+
+### Added
+
+- **Vault size** section in the summary panel: the total in GB with a bar and a row per kind of file (Notes, Images, PDF, Audio, Video, Canvas and bases, Other), each with its size and share.
+- **Mixed** lane mode: the lanes you pin always show, and Auto picks the rest up to Most lanes.
+- **Custom** heatmap range with a From and a To day.
+
+### Changed
+
+- The date in the timeline is centred and stays at the top while you scroll through a long day.
+- The bar charts above the lanes are half as tall.
+- Neutral grey is kept for the No tag lane; tag lanes never get it, and a thirteenth colour takes its place.
+- A Day view hour with many cards grows to fit them, so the lanes run as far as the cards.
+- A note renamed within the merge interval after it was created shows as one new note under its final name.
+- A card for a note that was later renamed or moved opens it where it is now; a card for a note no longer in the vault is struck through.
+- Cards no longer show a tooltip that covers the card below.
+
+### Fixed
+
+- The lane colour field showed "Use 3 or 6 hex digits" for a valid colour when the field was empty and the example looked filled in. The field now starts with the lane's colour and also takes colours typed without #, with spaces or with "Hex" in front.
+- Menus in Settings close when you click anywhere outside them.
+- The privacy mode options line up with the rest of the setting.
+- The circles in the date picker sit centred behind the day numbers.
+
 ## [1.1.2] - 2026-12-22
 
 ### Removed
@@ -115,6 +140,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - First release as Activity Timeline: records create, edit, delete, rename and move events from Obsidian's live file events and shows them as a Timeline with lanes, a Day view, a Heatmap and Day detail, in the main pane and the sidebar, dark and light.
 - Batches for many files changed at once, estimated history from file dates, privacy mode, JSON and CSV export, preset or hex lane colours, and command palette commands.
 
+[1.2.0]: https://github.com/rhosiqs/obsidian-vault-trail/releases/tag/v1.2.0
 [1.1.2]: https://github.com/rhosiqs/obsidian-vault-trail/releases/tag/v1.1.2
 [1.1.1]: https://github.com/rhosiqs/obsidian-vault-trail/releases/tag/v1.1.1
 [1.1.0]: https://github.com/rhosiqs/obsidian-vault-trail/releases/tag/v1.1.0

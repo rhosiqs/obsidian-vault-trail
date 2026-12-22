@@ -111,6 +111,26 @@ describe("exact and net counts in the log", () => {
     expect(l.openSession("n.md", T + 61_000, true)).toBeNull();
   });
 
+  it("folds a rename soon after creating into one new note under the final name", () => {
+    const l = log();
+    l.recordCreate("Untitled.md", T, computeStats(""), T);
+    l.recordModify("Untitled.md", T + 30_000, computeStats("hello"), T + 30_000, { words: { added: 1, removed: 0 } });
+    expect(l.recordRename("Untitled.md", "Daily/2026-12-22.md", T + 60_000)).toBeNull();
+    const recs = l.records.filter((r) => !r.est);
+    expect(recs.map((r) => [r.kind, r.path, r.folder])).toEqual([
+      ["created", "Daily/2026-12-22.md", "Daily"],
+      ["edited", "Daily/2026-12-22.md", "Daily"],
+    ]);
+  });
+
+  it("records a rename that comes long after creating", () => {
+    const l = log();
+    l.recordCreate("Untitled.md", T, computeStats(""), T);
+    const r = l.recordRename("Untitled.md", "Real name.md", T + 30 * 60_000);
+    expect(r?.kind).toBe("renamed");
+    expect(l.records.find((x) => x.kind === "created")?.path).toBe("Untitled.md");
+  });
+
   it("draws green and red counts for an exact diff", () => {
     const el = diffEl({ add: 640, del: 14, exact: true });
     expect(el.querySelector(".at-diff-add")?.textContent).toBe("+640");

@@ -15,6 +15,8 @@ export interface SegItem {
   icon?: string;
   /** Show only the icon; the label becomes the button's name and tooltip. */
   iconOnly?: boolean;
+  /** Pressing it again while selected calls onPick again. */
+  repick?: boolean;
 }
 
 /** Segmented control: the selected item is a text-coloured ground with an ink label. */
@@ -26,13 +28,13 @@ export function segmented(label: string, items: SegItem[], selected: string, onP
       "button",
       {
         cls: ["at-seg-item", on && "is-on", it.iconOnly && "is-icon"],
-        attr: { type: "button", "aria-pressed": role === "group" ? String(on) : null, "aria-current": role === "nav" && on ? "page" : null, "aria-label": it.iconOnly ? it.label : null, title: it.iconOnly ? it.label : null },
+        attr: { type: "button", "data-key": it.key, "aria-pressed": role === "group" ? String(on) : null, "aria-current": role === "nav" && on ? "page" : null, "aria-label": it.iconOnly ? it.label : null, title: it.iconOnly ? it.label : null },
       },
       it.icon ? icon(it.icon) : null,
       it.iconOnly ? null : it.label,
     );
     b.addEventListener("click", () => {
-      if (!on) onPick(it.key);
+      if (!on || it.repick) onPick(it.key);
     });
     wrap.appendChild(b);
   }
@@ -399,6 +401,8 @@ export function laneHeaderRow(ctx: ViewContext, o: { dateW: number; laneW: numbe
   );
 }
 
+let labelSeq = 0;
+
 /** The file card used in the timeline and day view. */
 export function fileCard(ctx: ViewContext, c: Card, maxTags: number, timeLabel?: string): HTMLButtonElement {
   const isBatch = c.kind === "batch";
@@ -427,15 +431,23 @@ export function fileCard(ctx: ViewContext, c: Card, maxTags: number, timeLabel?:
   }
   const diffText = c.diff ? (c.diff.exact ? `${c.diff.add} words added, ${c.diff.del} removed` : `net change ${c.diff.add - c.diff.del} words`) : "";
   const summary = [diffText, c.summary].filter(Boolean).join(" · ");
+  // a file renamed or moved later opens at its new path; one no longer in the vault is struck through
+  const now = !isBatch && !del && c.path ? (ctx.currentPath?.(c.path, c.t) ?? c.path) : null;
+  const gone = now !== null && !ctx.pathExists(now);
+  const moved = now !== null && !gone && now !== c.path;
   const label =
     `${isBatch ? "Batch" : TYPE_LABELS[c.kind]}${c.est ? " (estimated)" : ""}: ${c.title}. ${summary}` +
-    (lanes.length > 1 ? ` In ${lanes.length} lanes.` : "");
+    (lanes.length > 1 ? ` In ${lanes.length} lanes.` : "") +
+    (gone ? " No longer in the vault." : moved ? ` Now at ${now}.` : "");
+  // the name goes in a hidden label, not aria-label: Obsidian turns aria-label into a tooltip that covers the next card
+  const labelId = `at-card-label-${++labelSeq}`;
   const btn = h(
     "button",
     {
-      cls: ["at-card", isBatch && "is-batch", c.est && "is-est", del && "is-deleted", !c.path && !isBatch && "is-private"],
-      attr: { type: "button", "aria-label": label, "aria-disabled": clickable ? null : "true", "data-card": c.id, title: clickable ? null : del ? "This file was deleted" : null },
+      cls: ["at-card", isBatch && "is-batch", c.est && "is-est", del && "is-deleted", gone && "is-gone", !c.path && !isBatch && "is-private"],
+      attr: { type: "button", "aria-labelledby": labelId, "aria-disabled": clickable && !gone ? null : "true", "data-card": c.id },
     },
+    h("span", { cls: "at-sr-only", attr: { id: labelId }, text: label }),
     h(
       "span",
       { cls: "at-card-top" },
@@ -444,18 +456,19 @@ export function fileCard(ctx: ViewContext, c: Card, maxTags: number, timeLabel?:
       isBatch ? h("span", { cls: "at-pill", text: `${fmtNum(c.count ?? 0)} files` }) : null,
       c.est ? h("span", { cls: "at-pill is-dashed", text: "Estimated" }) : null,
       del ? h("span", { cls: "at-pill", text: "File deleted" }) : null,
+      gone ? h("span", { cls: "at-pill", text: "Not in vault" }) : null,
       h("span", { cls: "at-card-tags" }, ...tags, more > 0 ? h("span", { cls: "at-more", text: `+${more}` }) : null),
     ),
     h("span", { cls: "at-card-sum at-ell" }, ...sumParts),
   );
   btn.addEventListener("click", (ev) => {
     if (isBatch) ctx.openBatch(c);
-    else if (clickable && c.path) ctx.openPath(c.path, ev.metaKey || ev.ctrlKey);
+    else if (clickable && !gone && c.path) ctx.openPath(now ?? c.path, ev.metaKey || ev.ctrlKey);
   });
   btn.addEventListener("keydown", (ev) => {
-    if (ev.key === "Enter" && ev.shiftKey && clickable && c.path && !isBatch) {
+    if (ev.key === "Enter" && ev.shiftKey && clickable && !gone && c.path && !isBatch) {
       ev.preventDefault();
-      ctx.openPath(c.path, true);
+      ctx.openPath(now ?? c.path, true);
     }
   });
   return btn;

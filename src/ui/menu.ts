@@ -26,7 +26,9 @@ export class Popover {
   private host: HTMLElement;
   private anchor: HTMLElement;
   private opts: PopoverOptions;
-  private onDoc = (ev: MouseEvent): void => {
+  private doc: Document = document;
+  /** Pointer and mouse down anywhere outside the popover and its button close it. */
+  private onDoc = (ev: Event): void => {
     const t = ev.target as Node;
     if (!this.el.contains(t) && !this.anchor.contains(t)) this.close(false);
   };
@@ -48,7 +50,13 @@ export class Popover {
         this.close(true);
       }
     });
-    window.setTimeout(() => document.addEventListener("mousedown", this.onDoc, true), 0);
+    // pointerdown as well: Obsidian's settings window can cancel the mousedown that would follow it
+    this.doc = host.ownerDocument ?? document;
+    window.setTimeout(() => {
+      if (current !== this) return;
+      this.doc.addEventListener("pointerdown", this.onDoc, true);
+      this.doc.addEventListener("mousedown", this.onDoc, true);
+    }, 0);
     // eslint-disable-next-line @typescript-eslint/no-this-alias -- one open popover at a time
     current = this;
     const f = opts.focus?.() ?? (this.el.querySelector<HTMLElement>("input, [role^=menuitem], button") as HTMLElement | null);
@@ -71,7 +79,8 @@ export class Popover {
   close(returnFocus = false): void {
     if (current !== this) return;
     current = null;
-    document.removeEventListener("mousedown", this.onDoc, true);
+    this.doc.removeEventListener("pointerdown", this.onDoc, true);
+    this.doc.removeEventListener("mousedown", this.onDoc, true);
     this.el.remove();
     this.anchor.setAttribute("aria-expanded", "false");
     if (returnFocus) this.anchor.focus();

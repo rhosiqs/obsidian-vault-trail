@@ -41,15 +41,30 @@ export function dayItems(ctx: ViewContext, day: string): Item[] {
   return out;
 }
 
-export function hourBlocks(items: { t0: number; t1: number | null }[], hourH: number, foldH: number): Block[] {
+/**
+ * The hour axis: each active hour, quiet stretches folded into one row. An hour that holds more
+ * cards than fit in `hourH` grows to fit them (`cardSpace` per card), so the lanes stay as long as
+ * the cards beside them; time on the axis is relative.
+ */
+export function hourBlocks(items: { t0: number; t1: number | null }[], hourH: number, foldH: number, cardSpace = 0): Block[] {
   const active = new Array<boolean>(24).fill(false);
-  for (const e of items) for (let hr = Math.floor(e.t0 / 60); hr <= Math.floor((e.t1 ?? e.t0) / 60); hr++) active[Math.min(23, hr)] = true;
+  const starts = new Array<number>(24).fill(0);
+  const first = new Array<number>(24).fill(60);
+  for (const e of items) {
+    const sh = Math.min(23, Math.floor(e.t0 / 60));
+    starts[sh]++;
+    first[sh] = Math.min(first[sh], e.t0 - sh * 60);
+    for (let hr = Math.floor(e.t0 / 60); hr <= Math.floor((e.t1 ?? e.t0) / 60); hr++) active[Math.min(23, hr)] = true;
+  }
   const blocks: Block[] = [];
   let y = 0;
   for (let hr = 0; hr < 24; ) {
     if (active[hr]) {
-      blocks.push({ h0: hr, h1: hr + 1, y, h: hourH, act: true });
-      y += hourH;
+      // the first card sits at its minute within the hour, and the rest stack below it
+      const frac = Math.min(0.85, first[hr] / 60);
+      const hh = Math.max(hourH, Math.ceil((starts[hr] * cardSpace + 8) / (1 - frac)));
+      blocks.push({ h0: hr, h1: hr + 1, y, h: hh, act: true });
+      y += hh;
       hr++;
     } else {
       let e = hr;
@@ -65,8 +80,8 @@ export function hourBlocks(items: { t0: number; t1: number | null }[], hourH: nu
 export function renderDayView(ctx: ViewContext, root: HTMLElement): HTMLElement {
   const narrow = ctx.narrow;
   const C = narrow
-    ? { dateW: 44, laneW: 16, hourH: 60, foldH: 26, cardH: 38, cardGap: 8, sizes: [7, 9, 12, 13], maxTags: 2, barH: 22, sigma: 14, vmax: 13, minW: 1.2 }
-    : { dateW: 84, laneW: Math.max(28, Math.min(76, Math.floor((ctx.width - 84 - 300) / Math.max(1, ctx.lanes.length)))), hourH: 72, foldH: 30, cardH: 44, cardGap: 16, sizes: [9, 13, 17, 19], maxTags: 3, barH: 28, sigma: 16, vmax: 44, minW: 1.5 };
+    ? { dateW: 44, laneW: 16, hourH: 60, foldH: 26, cardH: 38, cardGap: 8, sizes: [7, 9, 12, 13], maxTags: 2, barH: 11, sigma: 14, vmax: 13, minW: 1.2 }
+    : { dateW: 84, laneW: Math.max(28, Math.min(76, Math.floor((ctx.width - 84 - 300) / Math.max(1, ctx.lanes.length)))), hourH: 72, foldH: 30, cardH: 44, cardGap: 16, sizes: [9, 13, 17, 19], maxTags: 3, barH: 14, sigma: 16, vmax: 44, minW: 1.5 };
   const day = ctx.state.day;
   const laneKeys = ctx.lanes.map((l) => l.key);
   const laneArea = ctx.lanes.length * C.laneW;
@@ -165,7 +180,7 @@ export function renderDayView(ctx: ViewContext, root: HTMLElement): HTMLElement 
     return scroll;
   }
 
-  const blocks = hourBlocks(items, C.hourH, C.foldH);
+  const blocks = hourBlocks(items, C.hourH, C.foldH, C.cardH + 6);
   const axisH = blocks.reduce((a, b) => a + b.h, 0);
   const yOf = (m: number): number => {
     const hh = Math.floor(m / 60);

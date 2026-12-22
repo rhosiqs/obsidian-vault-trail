@@ -204,10 +204,41 @@ export class ActivityLog {
     if (sess) this.sessions.set(hashPath(newPath), sess);
     const tags = prev?.tags ?? [];
     if (this.isExcluded(newPath, tags) && this.isExcluded(oldPath, tags)) return null;
+    if (this.foldIntoCreate(oldPath, newPath, t)) return null;
     const kind: Kind = parentFolder(oldPath) === parentFolder(newPath) ? "renamed" : "moved";
     const rec = this.base(kind, newPath, t, tags, opts);
     rec.oldPath = this.storedPath(oldPath);
     return this.push(rec);
+  }
+
+  /**
+   * A note renamed soon after it was created (a new "Untitled" note given its name, a daily note
+   * made and then named) reads as one new note under its final name. When the note was created
+   * within the merge interval and nothing but edits happened to it since, its records move to
+   * the new path and no rename is recorded. Returns whether it did that.
+   */
+  private foldIntoCreate(oldPath: string, newPath: string, t: number): boolean {
+    if (this.getSettings().privacy) return false;
+    const mergeMs = Math.max(1, this.getSettings().mergeMinutes) * 60000;
+    const recs = this.data.records;
+    const mine: ActivityRecord[] = [];
+    for (let i = recs.length - 1; i >= 0 && t - recs[i].t <= mergeMs * 2; i--) {
+      const r = recs[i];
+      if (r.est) continue;
+      if (r.path === newPath && r.kind !== "renamed" && r.kind !== "moved") return false;
+      if (r.path !== oldPath) continue;
+      if (r.kind !== "created" && r.kind !== "edited") return false;
+      mine.push(r);
+      if (r.kind === "created") break;
+    }
+    const created = mine[mine.length - 1];
+    if (!created || created.kind !== "created" || t - created.t > mergeMs) return false;
+    for (const r of mine) {
+      r.path = newPath;
+      r.folder = topFolder(newPath);
+    }
+    this.onChange();
+    return true;
   }
 
   /** Replaces all estimated records with a fresh set. */

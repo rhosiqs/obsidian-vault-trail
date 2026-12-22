@@ -1,7 +1,7 @@
-import { addDays, dayKey, daysBetween, fmtNum, MONTHS_SHORT, mediumDate, parseDay, plural } from "../dates";
+import { addDays, dateRange, dayKey, daysBetween, fmtNum, isDayKey, MONTHS_SHORT, mediumDate, parseDay, plural } from "../dates";
 import { dayStats, heatLevel, METRICS, metricValue, quartiles, type MetricId } from "../model";
 import { drawScale, h } from "../ui/dom";
-import { menuButton, openChoice } from "../ui/menu";
+import { menuButton, menuTitle, openChoice, Popover } from "../ui/menu";
 import type { Span, ViewContext } from "./context";
 import { segmented, settingsButton, sidebarToolbar, viewSwitch, zoomControl, zoomRow } from "./common";
 import { I } from "../ui/icons";
@@ -12,10 +12,18 @@ const SPANS: { key: Span; label: string; days?: number }[] = [
   { key: "q", label: "90 days", days: 90 },
   { key: "y", label: "Year" },
   { key: "ytd", label: "YTD" },
+  { key: "custom", label: "Custom" },
 ];
 
 /** Cell size per span: [main pane, sidebar]. In the main pane cells grow so the grid fills the width. */
-const CELL: Record<Span, [number, number]> = { w: [52, 30], m: [44, 22], q: [38, 18], y: [17, 15], ytd: [17, 15] };
+const CELL: Record<Exclude<Span, "custom">, [number, number]> = { w: [52, 30], m: [44, 22], q: [38, 18], y: [17, 15], ytd: [17, 15] };
+
+/** A custom range takes the cell size of the preset span closest to its length. */
+function cellSpan(span: Span, R: HeatRange): Exclude<Span, "custom"> {
+  if (span !== "custom") return span;
+  const days = daysBetween(R.first, R.last) + 1;
+  return days <= 7 ? "w" : days <= 31 ? "m" : days <= 100 ? "q" : "y";
+}
 /** Smallest main-pane cell when the pane is too narrow for the full size. */
 const MIN_CELL = 8;
 /** Room kept for a vertical scrollbar. */
@@ -37,10 +45,16 @@ export interface HeatRange {
   weeks: number;
 }
 
-/** Days covered by a span, with weeks starting on Sunday. */
-export function heatRange(span: Span, today: string): HeatRange {
+/** Days covered by a span, with weeks starting on Sunday. A custom range runs from `from` to `to`. */
+export function heatRange(span: Span, today: string, from?: string, to?: string): HeatRange {
   let first: string;
-  if (span === "y") {
+  let last = today;
+  if (span === "custom" && from && to && isDayKey(from) && isDayKey(to)) {
+    first = from <= to ? from : to;
+    last = from <= to ? to : from;
+  } else if (span === "custom") {
+    first = addDays(today, -29);
+  } else if (span === "y") {
     const sundayThisWeek = addDays(today, -parseDay(today).getDay());
     first = addDays(sundayThisWeek, -52 * 7);
   } else if (span === "ytd") {
@@ -49,8 +63,45 @@ export function heatRange(span: Span, today: string): HeatRange {
     first = addDays(today, -((SPANS.find((s) => s.key === span)?.days ?? 7) - 1));
   }
   const gridStart = addDays(first, -parseDay(first).getDay());
-  const weeks = Math.floor(daysBetween(gridStart, today) / 7) + 1;
-  return { first, last: today, gridStart, weeks };
+  const weeks = Math.floor(daysBetween(gridStart, last) / 7) + 1;
+  return { first, last, gridStart, weeks };
+}
+
+/** From and To fields for the heatmap's custom range. */
+export function openRange(ctx: ViewContext, host: HTMLElement, anchor: HTMLElement, R: HeatRange): Popover {
+  const from = h("input", { cls: "at-range-input at-mono", attr: { type: "date", "aria-label": "From", max: ctx.today, value: R.first } });
+  const to = h("input", { cls: "at-range-input at-mono", attr: { type: "date", "aria-label": "To", max: ctx.today, value: R.last } });
+  from.value = R.first;
+  to.value = R.last;
+  const err = h("div", { cls: "at-hex-err" });
+  let pop: Popover | null = null;
+  const apply = (): void => {
+    const a = from.value.trim();
+    const b = to.value.trim();
+    if (!isDayKey(a) || !isDayKey(b)) {
+      err.textContent = "Pick both days.";
+      return;
+    }
+    const [f, t] = a <= b ? [a, b] : [b, a];
+    if (daysBetween(f, t) > 5 * 366) {
+      err.textContent = "Pick a range of up to five years.";
+      return;
+    }
+    pop?.close(true);
+    ctx.set({ span: "custom", rangeFrom: f, rangeTo: t });
+  };
+  for (const i of [from, to]) i.addEventListener("keydown", (ev) => ev.key === "Enter" && (ev.preventDefault(), apply()));
+  const content = h(
+    "div",
+    { cls: "at-range" },
+    menuTitle("Custom range"),
+    h("label", { cls: "at-range-row" }, h("span", { cls: "at-faint", text: "From" }), from),
+    h("label", { cls: "at-range-row" }, h("span", { cls: "at-faint", text: "To" }), to),
+    err,
+    h("div", { cls: "at-pop-foot" }, h("button", { cls: "at-btn is-primary", attr: { type: "button" }, text: "Show range", on: { click: apply } })),
+  );
+  pop = new Popover(host, anchor, content, { label: "Custom range", role: "dialog", width: 240, focus: () => from });
+  return pop;
 }
 
 function tipLines(ctx: ViewContext, day: string): string[] {
@@ -69,9 +120,9 @@ export function renderHeatmap(ctx: ViewContext, root: HTMLElement): HTMLElement 
   const metric = ctx.state.metric;
   const mdef = METRICS.find((m) => m.id === metric) ?? METRICS[0];
   const vertical = ctx.narrow;
-  const [cw, cn] = CELL[span];
   const gap = vertical ? 3 : 4;
-  const R = heatRange(span, ctx.today);
+  const R = heatRange(span, ctx.today, ctx.state.rangeFrom, ctx.state.rangeTo);
+  const [cw, cn] = CELL[cellSpan(span, R)];
   // width actually free inside the pane (no padding, no scrollbar); the view's own width as fallback
   const probe = root.clientWidth;
   const avail = probe > 0 ? probe - SCROLLBAR : ctx.width;
@@ -81,7 +132,20 @@ export function renderHeatmap(ctx: ViewContext, root: HTMLElement): HTMLElement 
     openChoice(root, b, "Metric", METRICS.map((m) => ({ key: m.id, label: m.label })), metric, (k) => ctx.set({ metric: k as MetricId })),
   );
   metricBtn.setAttribute("aria-label", `Metric: ${mdef.label}`);
-  const spanSeg = segmented("Time span", SPANS.map((s) => ({ key: s.key, label: s.label })), span, (k) => ctx.set({ span: k as Span }));
+  const spanSeg = segmented("Time span", SPANS.map((s) => ({ key: s.key, label: s.label, repick: s.key === "custom" })), span, (k) => {
+    if (k === "custom") {
+      const anchor = spanSeg.querySelector<HTMLElement>('[data-key="custom"]') ?? spanSeg;
+      openRange(ctx, root, anchor, R);
+    } else ctx.set({ span: k as Span });
+  });
+  if (span === "custom") {
+    const c = spanSeg.querySelector<HTMLElement>('[data-key="custom"]');
+    if (c) {
+      c.textContent = dateRange(R.first, R.last);
+      c.setAttribute("aria-label", `Custom range ${mediumDate(R.first)} to ${mediumDate(R.last)}. Change it.`);
+      c.setAttribute("aria-haspopup", "dialog");
+    }
+  }
   root.appendChild(
     ctx.narrow
       ? sidebarToolbar(ctx, {
@@ -106,7 +170,8 @@ export function renderHeatmap(ctx: ViewContext, root: HTMLElement): HTMLElement 
     const st = dayStats(ctx.index.units(d));
     if (!st.estimatedOnly) total += metricValue(st, metric);
   }
-  const spanLabel = span === "y" ? "last 53 weeks" : span === "ytd" ? "since Jan 1" : `last ${SPANS.find((s) => s.key === span)?.days} days`;
+  const spanLabel =
+    span === "custom" ? `${mediumDate(R.first)} to ${mediumDate(R.last)} · ${plural(daysBetween(R.first, R.last) + 1, "day")}` : span === "y" ? "last 53 weeks" : span === "ytd" ? "since Jan 1" : `last ${SPANS.find((s) => s.key === span)?.days} days`;
   const estNote = ctx.hasEstimates && R.first < dayKey(ctx.trackingStart)
     ? (mdef.knownForEstimates ? "Days before tracking started are estimated from file dates." : "Days before tracking started are estimated and have no value for this metric.")
     : "";

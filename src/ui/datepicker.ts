@@ -54,7 +54,7 @@ export function openDatePicker(host: HTMLElement, anchor: HTMLElement, o: DatePi
           cls: ["at-cal-day", key === sel && "is-sel", key === o.today && "is-today", key > o.today && "is-future", n > 0 && "is-active"],
           attr: { type: "button", "data-day": key, tabindex: key === sel ? "0" : "-1", "aria-label": `${key}, ${label}`, title: label },
         },
-        size ? h("span", { cls: "at-cal-circle", attr: { "aria-hidden": "true" }, style: { width: size, height: size, margin: `${-size / 2}px 0 0 ${-size / 2}px` } }) : null,
+        size ? h("span", { cls: "at-cal-circle", attr: { "aria-hidden": "true" }, style: { width: size, height: size } }) : null,
         h("span", { cls: "at-cal-num", text: String(d) }),
       );
       b.addEventListener("click", () => pick(key));

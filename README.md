@@ -28,7 +28,7 @@ Vault Trail is an Obsidian desktop plugin that keeps a record of what happens in
 
 ### Timeline
 
-Days run from newest to oldest, with the date on the left. Each **lane** is one tag or one top-level folder, up to 12. A lane is drawn as a violin whose width follows how busy that lane was, stronger in the last 70 days. Every change is a mark on each lane the note belongs to:
+Days run from newest to oldest, with the date centred on the left. On a long day the date stays at the top while you scroll through its changes. Each **lane** is one tag or one top-level folder, up to 12. A lane is drawn as a violin whose width follows how busy that lane was, stronger in the last 70 days. Every change is a mark on each lane the note belongs to:
 
 | Mark | Meaning |
 | --- | --- |
@@ -38,7 +38,7 @@ Days run from newest to oldest, with the date on the left. Each **lane** is one 
 | arrowhead | renamed or moved |
 | dashed | estimated from file dates |
 
-Mark size follows the amount of change, scaled to your own vault. The card on the right gives the note's name, its [word counts](#word-counts) (green `+338` added, red `−18` removed), the rest of the change such as `2 tasks done · +2 links`, and its tags as small dots. Days with many changes can be folded with the triangle by the date, and older days load as you scroll.
+Mark size follows the amount of change, scaled to your own vault. The card on the right gives the note's name, its [word counts](#word-counts) (green `+338` added, red `−18` removed), the rest of the change such as `2 tasks done · +2 links`, and its tags as small dots. Days with many changes can be folded with the triangle by the date, and older days load as you scroll. A card for a note that was later renamed or moved opens the note where it is now; a card for a note that is no longer in the vault is struck through. A note renamed within the merge interval after it was created (a new "Untitled" note given its name) shows as one new note under its final name.
 
 ![Timeline in the main pane, light](docs/screenshots/timeline-light.png)
 
@@ -46,7 +46,8 @@ Mark size follows the amount of change, scaled to your own vault. The card on th
 
 In the main pane, Timeline and Day view have a panel on the right:
 
-- **Total notes:** the Markdown notes in the vault right now, with the **vault size** in GB beside it (all files Obsidian sees in the vault, not its settings folder; 1 GB = 1,000,000,000 bytes).
+- **Total notes:** the Markdown notes in the vault right now.
+- **Vault size:** the size of all files Obsidian sees in the vault (not its settings folder) in GB, with a bar and a row for each kind of file: Notes, Images, PDF, Audio, Video, Canvas and bases, and Other, each with its size and share. 1 GB = 1,000,000,000 bytes.
 - **By event:** counts of Created, Edited, Deleted, Renamed / moved and Batch, each with its own colour. In the timeline these follow the current search and filters; in Day view they cover that day.
 - **Lanes:** the Tags / Folders switch and each lane's count.
 - **Legend.**
@@ -57,13 +58,13 @@ The **›** button folds the panel into a narrow strip that keeps the numbers, a
 
 ### Day view
 
-One day on an hour axis with the same lanes. Quiet hours fold into one row, and an edit session is drawn as a capsule as long as the session.
+One day on an hour axis with the same lanes. Quiet hours fold into one row, and an edit session is drawn as a capsule as long as the session. An hour with more cards than fit grows taller, so the lanes run as far as the cards; time on the axis is relative.
 
 ![Day view](docs/screenshots/day-view.png)
 
 ### Heatmap
 
-One square per day, with 7 days, 30 days, 90 days, Year and YTD spans (weeks start on Sunday) and six metrics: Total activity, Files touched, Words added, Edit sessions, Create / delete / rename and Tasks completed. Hover for a summary of the day; click to open it.
+One square per day, with 7 days, 30 days, 90 days, Year, YTD and **Custom** spans (Custom asks for a From and a To day, up to five years apart) (weeks start on Sunday) and six metrics: Total activity, Files touched, Words added, Edit sessions, Create / delete / rename and Tasks completed. Hover for a summary of the day; click to open it.
 
 ![Heatmap, year](docs/screenshots/heatmap-year.png)
 
@@ -150,9 +151,11 @@ Lanes stand for tags or for top-level folders. Switch between them in the summar
 - In tag mode, notes without any tag can have their own **No tag** lane.
 - In folder mode, notes outside any folder go to a **Vault root** lane.
 - A note with several lane tags gets a mark on every matching lane.
-- **Choose lanes** in Settings is **Auto** or **Manual**:
-  - **Auto** (the default): Vault Trail picks the tags or folders with the most changes in the last 90 days, then fills up with the ones on the most notes. It shows up to **Most lanes** (8 to start, up to 12) and fewer when the pane is narrow, so the lanes always fit.
+- **Choose lanes** in Settings is **Auto**, **Mixed** or **Manual**:
+  - **Auto** (the default): Vault Trail picks every lane: the tags or folders with the most changes in the last 90 days, then the ones on the most notes. It shows up to **Most lanes** (8 to start, up to 12) and fewer when the pane is narrow, so the lanes always fit.
+  - **Mixed:** the lanes you pin always show, in your order and colours, and Auto picks the rest up to **Most lanes**. In a narrow pane Auto's lanes go first.
   - **Manual:** you keep a list of up to 12, in your order and colours. Switching to Manual starts from what Auto shows.
+- Lane colours: pick a preset or type any hex colour, such as `#56B4E9`. Neutral grey is kept for the **No tag** lane, so tag lanes never get it.
 - **Include nested tags** (off by default): with it off, `#test`, `#test/test1` and `#test/test2` are three separate tags. With it on, a lane for `#test` also counts `#test/test1` and `#test/test2`, and filtering by `#test` keeps them too. In Auto mode a tag and its nested tags don't both get a lane.
 
 ### Estimated history
@@ -172,7 +175,7 @@ Settings → Data → **Export JSON** or **Export CSV** saves every recorded and
 ![Settings](docs/screenshots/settings.png)
 
 - **Look:** *composed* (the plugin's own colours and type, the default) or *Follow Obsidian theme* (your theme's colours and fonts). Light and dark always follow Obsidian.
-- **Lanes:** lane source (tags or top-level folders); **Choose lanes** Auto or Manual; **Most lanes** for Auto; **Include nested tags**; and in Manual mode the lane list: up to 12, drag to reorder, pick a preset or any hex colour.
+- **Lanes:** lane source (tags or top-level folders); **Choose lanes** Auto, Mixed or Manual; **Most lanes** for Auto and Mixed; **Include nested tags**; and in Mixed or Manual mode the lane list: up to 12, drag to reorder, pick a preset or any hex colour.
 - **Exclusions:** folders and tags whose notes are not recorded.
 - **Recording:** the edit-session merge interval (default 10 minutes) and privacy mode.
 - **Data:** build estimated history, export JSON / CSV, clear history.

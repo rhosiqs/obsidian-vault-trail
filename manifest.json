@@ -1,7 +1,7 @@
 {
   "id": "vault-trail",
   "name": "Vault Trail",
-  "version": "1.1.2",
+  "version": "1.2.0",
   "minAppVersion": "1.5.0",
   "description": "Records what happens in your vault and shows it as a timeline, a day view and a heatmap.",
   "author": "rhosiqs",

@@ -9,7 +9,8 @@ import { TextCache } from "./textcache";
 import { DEFAULT_SETTINGS, MAX_LANES, DEFAULT_COLLAPSED, ZOOM_MAX, ZOOM_MIN, type Collapsed, type PanelView, type ActivityRecord, type LaneDef, type LaneMode, type LaneSource, type Settings } from "./types";
 import { ActivityView, ICON, VIEW_TYPE } from "./view";
 import { laneColor } from "./lanes";
-import type { LaneInfo, Mode } from "./views/context";
+import type { LaneInfo, Mode, VaultSize } from "./views/context";
+import { vaultSize } from "./vaultsize";
 
 const LOG_FILE = "activity-log.json";
 const SAVE_DELAY = 2000;
@@ -25,8 +26,8 @@ export default class ActivityTimelinePlugin extends Plugin {
   private saveTimer: number | null = null;
   private refreshTimer: number | null = null;
   private autoLanes: Partial<Record<string, { n: number; at: number; keys: string[] }>> = {};
-  /** Bytes in all vault files; recounted after the next change. */
-  private bytes: number | null = null;
+  /** Size of all vault files by kind; recounted after the next change. */
+  private bytes: VaultSize | null = null;
   private zoomTimer: number | null = null;
   private ready = false;
   private renameWindow: { until: number; rec: ActivityRecord } | null = null;
@@ -78,7 +79,7 @@ export default class ActivityTimelinePlugin extends Plugin {
     const raw = ((await this.loadData()) ?? {}) as Partial<Settings>;
     this.settings = { ...DEFAULT_SETTINGS, ...raw, collapsed: readCollapsed(raw.collapsed) };
     // before 1.1 an empty lane list meant "pick automatically"
-    const mode = (list: unknown, saved: unknown): LaneMode => (saved === "auto" || saved === "manual" ? saved : Array.isArray(list) && list.length ? "manual" : "auto");
+    const mode = (list: unknown, saved: unknown): LaneMode => (saved === "auto" || saved === "mixed" || saved === "manual" ? saved : Array.isArray(list) && list.length ? "manual" : "auto");
     const rm = (raw.laneMode ?? {}) as Partial<Record<LaneSource, unknown>>;
     this.settings.laneMode = { tags: mode(raw.tagLanes, rm.tags), folders: mode(raw.folderLanes, rm.folders) };
     this.settings.autoMax = Math.max(3, Math.min(MAX_LANES, Math.round(Number(this.settings.autoMax)) || 8));
@@ -321,9 +322,9 @@ export default class ActivityTimelinePlugin extends Plugin {
    * then, to fill up, the ones on the most notes. With nested tags on, a nested tag also counts
    * for its parents, and a tag is skipped when its parent or child is already a lane.
    */
-  private autoKeys(source: LaneSource, max: number): string[] {
+  private autoKeys(source: LaneSource, max: number, skip: string[] = []): string[] {
     const nested = source === "tags" && this.settings.nestedTags;
-    const key = `${source}|${max}|${nested}`;
+    const key = `${source}|${max}|${nested}|${skip.join("\u0000")}`;
     const recs = this.log.records;
     const cached = this.autoLanes[key];
     if (cached && cached.n === recs.length && Date.now() - cached.at < 10 * 60_000) return cached.keys;
@@ -372,10 +373,14 @@ export default class ActivityTimelinePlugin extends Plugin {
     }
     const order = [...topKeys(recent, Infinity), ...topKeys(notes, Infinity)];
     const keys: string[] = [];
+    const picked: string[] = [...skip];
     const related = (a: string, b: string): boolean => a === b || (nested && a !== NO_TAG && b !== NO_TAG && (a.startsWith(b + "/") || b.startsWith(a + "/")));
     for (const k of order) {
       if (keys.length >= max) break;
-      if (!keys.some((x) => related(x, k))) keys.push(k);
+      if (!picked.some((x) => related(x, k))) {
+        keys.push(k);
+        picked.push(k);
+      }
     }
     this.autoLanes[key] = { n: recs.length, at: Date.now(), keys };
     return keys;
@@ -386,11 +391,15 @@ export default class ActivityTimelinePlugin extends Plugin {
    * pane shows fewer; without it, Auto shows its maximum.
    */
   laneDefs(source: LaneSource, fit?: number): LaneDef[] {
-    if (this.settings.laneMode[source] === "manual") {
-      const chosen = source === "tags" ? this.settings.tagLanes : this.settings.folderLanes;
-      return chosen.slice(0, MAX_LANES);
-    }
+    const mode = this.settings.laneMode[source];
+    const chosen = (source === "tags" ? this.settings.tagLanes : this.settings.folderLanes).slice(0, MAX_LANES);
+    if (mode === "manual") return chosen;
     const max = Math.max(1, Math.min(this.settings.autoMax, fit ?? this.settings.autoMax));
+    if (mode === "mixed") {
+      // pinned lanes always show; Auto fills what room is left, and gives up its slots first
+      const room = Math.max(0, max - chosen.length);
+      return [...chosen, ...this.autoKeys(source, room, chosen.map((d) => d.key)).map((key) => ({ key }))];
+    }
     return this.autoKeys(source, max).map((key) => ({ key }));
   }
 
@@ -398,17 +407,28 @@ export default class ActivityTimelinePlugin extends Plugin {
     return this.laneDefs(source, fit).map((d, i) => ({
       key: d.key,
       label: source === "folders" ? (d.key === "" ? "Vault root" : d.key) : tagLabel(d.key),
-      color: laneColor(d.color, i),
+      color: laneColor(d.color, i, source === "tags" && d.key === NO_TAG),
     }));
   }
 
-  /** Total size of the files in the vault (what Obsidian indexes, not its config folder). */
-  vaultBytes(): number {
-    if (this.bytes === null) {
-      let n = 0;
-      for (const f of this.app.vault.getFiles()) n += f.stat?.size ?? 0;
-      this.bytes = n;
+  private renameCache: { n: number; list: { t: number; from: string; to: string }[] } | null = null;
+
+  /** Where a file recorded at `path` at time `t` is now, following the renames and moves after it. */
+  currentPath(path: string, t: number): string {
+    const recs = this.log.records;
+    if (!this.renameCache || this.renameCache.n !== recs.length) {
+      const list: { t: number; from: string; to: string }[] = [];
+      for (const r of recs) if ((r.kind === "renamed" || r.kind === "moved") && r.oldPath && r.path) list.push({ t: r.t, from: r.oldPath, to: r.path });
+      this.renameCache = { n: recs.length, list };
     }
+    let cur = path;
+    for (const r of this.renameCache.list) if (r.t > t && r.from === cur) cur = r.to;
+    return cur;
+  }
+
+  /** Size of the files in the vault by kind (what Obsidian indexes, not its config folder). */
+  vaultSize(): VaultSize {
+    if (this.bytes === null) this.bytes = vaultSize(this.app.vault.getFiles().map((f) => ({ ext: f.extension, size: f.stat?.size ?? 0 })));
     return this.bytes;
   }
 
