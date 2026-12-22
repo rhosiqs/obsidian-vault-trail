@@ -28,7 +28,7 @@ Vault Trail is an Obsidian desktop plugin that keeps a record of what happens in
 
 ### Timeline
 
-Days run from newest to oldest, with the date on the left. Each **lane** is one tag or one top-level folder, up to 8. A lane is drawn as a violin whose width follows how busy that lane was, stronger in the last 70 days. Every change is a mark on each lane the note belongs to:
+Days run from newest to oldest, with the date on the left. Each **lane** is one tag or one top-level folder, up to 12. A lane is drawn as a violin whose width follows how busy that lane was, stronger in the last 70 days. Every change is a mark on each lane the note belongs to:
 
 | Mark | Meaning |
 | --- | --- |
@@ -46,7 +46,7 @@ Mark size follows the amount of change, scaled to your own vault. The card on th
 
 In the main pane, Timeline and Day view have a panel on the right:
 
-- **Total notes:** the Markdown notes in the vault right now.
+- **Total notes:** the Markdown notes in the vault right now, with the **vault size** in GB beside it (all files Obsidian sees in the vault, not its settings folder; 1 GB = 1,000,000,000 bytes).
 - **By event:** counts of Created, Edited, Deleted, Renamed / moved and Batch, each with its own colour. In the timeline these follow the current search and filters; in Day view they cover that day.
 - **Lanes:** the Tags / Folders switch and each lane's count.
 - **Legend.**
@@ -87,9 +87,9 @@ Everything also works in a narrow right sidebar (about 320–400 px). There the 
 
 - The view buttons are icons: Timeline, Day view and Heatmap.
 - **Search** opens the search field; closing it clears the search.
-- **Filters** opens a sheet with the Tags, Folders and Events menus, the Tags / Folders lane switch and the legend. A small number on the button counts the active filters.
+- **Filters** opens a sheet with the Tags, Folders and Events menus, the Tags / Folders lane switch, zoom and the legend. A small number on the button counts the active filters.
 - The lane header starts collapsed to a row of coloured dots. Use the arrow at its right end to open the bar charts; the sidebar remembers this apart from the wide view.
-- Day view keeps the date and its arrows on a second row; its lane switch and legend are under **Lanes and legend**.
+- Day view keeps the date and its arrows on a second row; its lane switch, zoom and legend are under **Lanes and legend**. In the heatmap, the metric and zoom are under **Metric and zoom**.
 
 <img src="docs/screenshots/sidebar.png" alt="Timeline in the sidebar" width="360">
 
@@ -125,6 +125,7 @@ BRAT can then keep it up to date.
   - Back to today
   - Jump to date
   - Search file names
+  - Zoom in, Zoom out, Reset zoom
 
 You can give any of them a hotkey in Settings → Hotkeys. The view itself has no single-letter shortcuts.
 
@@ -133,6 +134,7 @@ You can give any of them a hotkey in Settings → Hotkeys. The view itself has n
 - **Timeline / Day / Heatmap** switch views at the top left.
 - Click a card to open the note (Ctrl/Cmd-click or Shift+Enter opens it in a new tab). Click a date to open its Day detail.
 - **Back to today** and **Jump to date** move through the timeline; in Day view, ‹ › change the day.
+- **Zoom:** the **− 100% +** control at the top right zooms the Vault Trail view only, not the rest of Obsidian (50% to 200%). Ctrl + mouse wheel (Cmd + wheel on a Mac) or a trackpad pinch over the view does the same, and clicking the percentage goes back to 100%. The zoom is remembered.
 - Keyboard: ↑/↓ move between cards, Enter opens, Esc leaves the list; ←/→ change day in Day view and Day detail; arrows, Home/End and Enter in the heatmap.
 
 ### Search and filters
@@ -148,7 +150,10 @@ Lanes stand for tags or for top-level folders. Switch between them in the summar
 - In tag mode, notes without any tag can have their own **No tag** lane.
 - In folder mode, notes outside any folder go to a **Vault root** lane.
 - A note with several lane tags gets a mark on every matching lane.
-- Until you pick lanes yourself, Vault Trail shows your 8 most-used tags or folders.
+- **Choose lanes** in Settings is **Auto** or **Manual**:
+  - **Auto** (the default): Vault Trail picks the tags or folders with the most changes in the last 90 days, then fills up with the ones on the most notes. It shows up to **Most lanes** (8 to start, up to 12) and fewer when the pane is narrow, so the lanes always fit.
+  - **Manual:** you keep a list of up to 12, in your order and colours. Switching to Manual starts from what Auto shows.
+- **Include nested tags** (off by default): with it off, `#test`, `#test/test1` and `#test/test2` are three separate tags. With it on, a lane for `#test` also counts `#test/test1` and `#test/test2`, and filtering by `#test` keeps them too. In Auto mode a tag and its nested tags don't both get a lane.
 
 ### Estimated history
 
@@ -167,7 +172,7 @@ Settings → Data → **Export JSON** or **Export CSV** saves every recorded and
 ![Settings](docs/screenshots/settings.png)
 
 - **Look:** *composed* (the plugin's own colours and type, the default) or *Follow Obsidian theme* (your theme's colours and fonts). Light and dark always follow Obsidian.
-- **Lanes:** lane source (tags or top-level folders) and the lane list: up to 8, drag to reorder, pick a preset or any hex colour.
+- **Lanes:** lane source (tags or top-level folders); **Choose lanes** Auto or Manual; **Most lanes** for Auto; **Include nested tags**; and in Manual mode the lane list: up to 12, drag to reorder, pick a preset or any hex colour.
 - **Exclusions:** folders and tags whose notes are not recorded.
 - **Recording:** the edit-session merge interval (default 10 minutes) and privacy mode.
 - **Data:** build estimated history, export JSON / CSV, clear history.

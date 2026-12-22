@@ -146,7 +146,11 @@ describe("dayStats and metrics", () => {
 
 describe("lanes", () => {
   it("matches tags (with nested tags) and folders", () => {
-    expect(laneIndices(["#exp/run", "#data"], "Lab", ["#reading", "#exp", "#data"], "tags")).toEqual([1, 2]);
+    // nested tags are separate unless the nested option is on
+    expect(laneIndices(["#exp/run", "#data"], "Lab", ["#reading", "#exp", "#data"], "tags")).toEqual([2]);
+    expect(laneIndices(["#exp/run", "#data"], "Lab", ["#reading", "#exp", "#data"], "nested")).toEqual([1, 2]);
+    expect(laneIndices(["#experiment"], "Lab", ["#exp"], "nested")).toEqual([]);
+    expect(laneIndices(["#exp/run"], "Lab", ["#exp/run"], "tags")).toEqual([0]);
     expect(laneIndices([], "", ["Lab", ""], "folders")).toEqual([1]);
     expect(topKeys(new Map([["a", 1], ["b", 3], ["c", 3]]), 2)).toEqual(["b", "c"]);
   });

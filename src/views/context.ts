@@ -1,4 +1,4 @@
-import type { Card, DayIndex, MetricId } from "../model";
+import type { Card, DayIndex, LaneMatch, MetricId } from "../model";
 import type { Collapsed, LaneSource } from "../types";
 
 export type Mode = "timeline" | "day" | "heatmap" | "detail";
@@ -55,6 +55,13 @@ export interface ViewContext {
   index: DayIndex;
   lanes: LaneInfo[];
   source: LaneSource;
+  /** How cards are matched to lanes (folders, exact tags, or tags with nested tags). */
+  match: LaneMatch;
+  /** Bytes in all files of the vault, when known. */
+  vaultBytes?: number;
+  /** Zoom of the view, 1 = 100%. */
+  zoom: number;
+  setZoom(z: number): void;
   today: string;
   narrow: boolean;
   width: number;

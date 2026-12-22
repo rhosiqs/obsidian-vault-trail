@@ -534,14 +534,29 @@ export function heatLevel(v: number, th: [number, number, number]): number {
 }
 
 /** Lane indices a record or card belongs to. */
-export function laneIndices(tags: string[], folder: string, laneKeys: string[], source: LaneSource): number[] {
+/**
+ * How a file is matched to lanes: by top-level folder, by exact tag, or by tag including nested
+ * tags (a lane for #a also takes #a/b).
+ */
+export type LaneMatch = LaneSource | "nested";
+
+export function laneMatch(source: LaneSource, nested: boolean): LaneMatch {
+  return source === "tags" && nested ? "nested" : source;
+}
+
+/** Whether tag `t` belongs to a lane for `key`. */
+export function tagInLane(t: string, key: string, nested: boolean): boolean {
+  return t === key || (nested && t.startsWith(key + "/"));
+}
+
+export function laneIndices(tags: string[], folder: string, laneKeys: string[], source: LaneMatch): number[] {
   if (source === "folders") {
     const i = laneKeys.indexOf(folder);
     return i >= 0 ? [i] : [];
   }
   const out: number[] = [];
   laneKeys.forEach((k, i) => {
-    if (k === NO_TAG ? tags.length === 0 : tags.some((t) => t === k || t.startsWith(k + "/"))) out.push(i);
+    if (k === NO_TAG ? tags.length === 0 : tags.some((t) => tagInLane(t, k, source === "nested"))) out.push(i);
   });
   return out;
 }
@@ -555,7 +570,7 @@ export function topKeys(counts: Map<string, number>, max: number): string[] {
 }
 
 /** Weekly file counts per lane, oldest first, for the mini bar charts. */
-export function weeklyBars(index: DayIndex, laneKeys: string[], source: LaneSource, endDay: string, weeks: number): number[][] {
+export function weeklyBars(index: DayIndex, laneKeys: string[], source: LaneMatch, endDay: string, weeks: number): number[][] {
   const out = laneKeys.map(() => new Array<number>(weeks).fill(0));
   const start = addDays(endDay, -(weeks * 7 - 1));
   for (const d of index.days) {
@@ -572,7 +587,7 @@ export function weeklyBars(index: DayIndex, laneKeys: string[], source: LaneSour
 }
 
 /** Lanes of a batch card: the lanes its files belong to. */
-export function batchLanes(c: Card, laneKeys: string[], source: LaneSource): number[] {
+export function batchLanes(c: Card, laneKeys: string[], source: LaneMatch): number[] {
   const set = new Set<number>();
   for (const u of c.units) {
     if (u.type !== "batch") continue;
@@ -581,6 +596,6 @@ export function batchLanes(c: Card, laneKeys: string[], source: LaneSource): num
   return [...set].sort((a, b) => a - b);
 }
 
-export function cardLanes(c: Card, laneKeys: string[], source: LaneSource): number[] {
+export function cardLanes(c: Card, laneKeys: string[], source: LaneMatch): number[] {
   return c.kind === "batch" ? batchLanes(c, laneKeys, source) : laneIndices(c.tags, c.folder, laneKeys, source);
 }

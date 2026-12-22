@@ -1,6 +1,6 @@
 {
   "name": "vault-trail",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Records what happens in an Obsidian vault and shows it as a timeline and a heatmap.",
   "private": true,
   "type": "module",

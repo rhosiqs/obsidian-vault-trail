@@ -57,6 +57,8 @@ export interface ActivityRecord {
 }
 
 export type LaneSource = "tags" | "folders";
+/** How lanes are chosen: by the plugin from recent activity, or from the list in Settings. */
+export type LaneMode = "auto" | "manual";
 export type Look = "composed" | "obsidian";
 export type PrivacyScope = "new" | "all";
 
@@ -70,7 +72,15 @@ export interface LaneDef {
 export interface Settings {
   look: Look;
   laneSource: LaneSource;
-  /** Chosen lanes per source. An empty list means "pick the 8 most used automatically". */
+  /** How lanes are chosen, per source. */
+  laneMode: Record<LaneSource, LaneMode>;
+  /** Most lanes Auto mode shows; it shows fewer when the pane is narrow. */
+  autoMax: number;
+  /** A lane for #a also counts nested tags such as #a/b. */
+  nestedTags: boolean;
+  /** Zoom of the Vault Trail view, 1 = 100%. */
+  zoom: number;
+  /** Chosen lanes per source, used in manual mode. */
   tagLanes: LaneDef[];
   folderLanes: LaneDef[];
   excludedFolders: string[];
@@ -100,6 +110,10 @@ export const DEFAULT_COLLAPSED: Collapsed = {
 export const DEFAULT_SETTINGS: Settings = {
   look: "composed",
   laneSource: "tags",
+  laneMode: { tags: "auto", folders: "auto" },
+  autoMax: 8,
+  nestedTags: false,
+  zoom: 1,
   tagLanes: [],
   folderLanes: [],
   excludedFolders: [],
@@ -127,4 +141,6 @@ export interface LogData {
   snapshots: Record<string, SnapshotEntry>;
 }
 
-export const MAX_LANES = 8;
+export const MAX_LANES = 12;
+export const ZOOM_MIN = 0.5;
+export const ZOOM_MAX = 2;

@@ -3,11 +3,11 @@ import { dayKey } from "./dates";
 import { importOldData } from "./migrate";
 import { toCSV, toJSON } from "./export";
 import { ActivityLog, buildEstimated, emptyLog, sanitizeLog, type FileDates } from "./log";
-import { DayIndex, NO_TAG, tagLabel, topKeys } from "./model";
+import { DayIndex, laneMatch, NO_TAG, tagLabel, topKeys, type LaneMatch } from "./model";
 import { SettingsTab } from "./settings-tab";
 import { computeStats, EMPTY_STATS, hashPath, normalizeTag, wordDiff } from "./stats";
 import { TextCache } from "./textcache";
-import { DEFAULT_SETTINGS, MAX_LANES, DEFAULT_COLLAPSED, type Collapsed, type PanelView, type ActivityRecord, type LaneDef, type LaneSource, type Settings } from "./types";
+import { DEFAULT_SETTINGS, MAX_LANES, DEFAULT_COLLAPSED, ZOOM_MAX, ZOOM_MIN, type Collapsed, type PanelView, type ActivityRecord, type LaneDef, type LaneMode, type LaneSource, type Settings } from "./types";
 import { ActivityView, ICON, VIEW_TYPE } from "./view";
 import { laneColor } from "./lanes";
 import type { LaneInfo, Mode } from "./views/context";
@@ -25,7 +25,10 @@ export default class ActivityTimelinePlugin extends Plugin {
   private index: DayIndex | null = null;
   private saveTimer: number | null = null;
   private refreshTimer: number | null = null;
-  private autoLanes: Partial<Record<LaneSource, string[]>> = {};
+  private autoLanes: Partial<Record<string, { n: number; at: number; keys: string[] }>> = {};
+  /** Bytes in all vault files; recounted after the next change. */
+  private bytes: number | null = null;
+  private zoomTimer: number | null = null;
   private ready = false;
   private renameWindow: { until: number; rec: ActivityRecord } | null = null;
   private recentRenames = new Map<string, number>();
@@ -47,6 +50,9 @@ export default class ActivityTimelinePlugin extends Plugin {
     this.addCommand({ id: "open-heatmap", name: "Open heatmap", callback: () => void this.activate("heatmap") });
     this.addCommand({ id: "back-to-today", name: "Back to today", callback: async () => (await this.activate())?.backToToday() });
     this.addCommand({ id: "jump-to-date", name: "Jump to date", callback: async () => (await this.activate("timeline"))?.openJumpToDate() });
+    this.addCommand({ id: "zoom-in", name: "Zoom in", callback: () => this.setZoom(this.settings.zoom + 0.1) });
+    this.addCommand({ id: "zoom-out", name: "Zoom out", callback: () => this.setZoom(this.settings.zoom - 0.1) });
+    this.addCommand({ id: "reset-zoom", name: "Reset zoom", callback: () => this.setZoom(1) });
     this.addCommand({ id: "search-file-names", name: "Search file names", callback: async () => (await this.activate("timeline"))?.focusSearch() });
 
     this.app.workspace.onLayoutReady(() => void this.start());
@@ -81,6 +87,13 @@ export default class ActivityTimelinePlugin extends Plugin {
     await this.importFromOldFolder();
     const raw = ((await this.loadData()) ?? {}) as Partial<Settings>;
     this.settings = { ...DEFAULT_SETTINGS, ...raw, collapsed: readCollapsed(raw.collapsed) };
+    // before 1.1 an empty lane list meant "pick automatically"
+    const mode = (list: unknown, saved: unknown): LaneMode => (saved === "auto" || saved === "manual" ? saved : Array.isArray(list) && list.length ? "manual" : "auto");
+    const rm = (raw.laneMode ?? {}) as Partial<Record<LaneSource, unknown>>;
+    this.settings.laneMode = { tags: mode(raw.tagLanes, rm.tags), folders: mode(raw.folderLanes, rm.folders) };
+    this.settings.autoMax = Math.max(3, Math.min(MAX_LANES, Math.round(Number(this.settings.autoMax)) || 8));
+    this.settings.nestedTags = this.settings.nestedTags === true;
+    this.settings.zoom = clampZoom(Number(this.settings.zoom) || 1);
     this.settings.mergeMinutes = Math.max(1, Math.min(60, Number(this.settings.mergeMinutes) || 10));
   }
 
@@ -167,6 +180,7 @@ export default class ActivityTimelinePlugin extends Plugin {
     this.registerEvent(this.app.vault.on("delete", (f) => this.onDelete(f)));
     this.registerEvent(this.app.vault.on("rename", (f, old) => this.onRename(f, old)));
     this.registerEvent(this.app.metadataCache.on("resolved", () => (this.autoLanes = {})));
+    for (const ev of ["create", "modify", "delete", "rename"] as const) this.registerEvent(this.app.vault.on(ev as "create", () => (this.bytes = null)));
     this.registerInterval(window.setInterval(() => void this.saveLog(), 5 * 60_000));
     if (this.firstRun) {
       void this.saveLog();
@@ -297,49 +311,120 @@ export default class ActivityTimelinePlugin extends Plugin {
 
   // ---------- lanes ----------
 
-  private autoKeys(source: LaneSource): string[] {
-    const cached = this.autoLanes[source];
-    if (cached) return cached;
-    const counts = new Map<string, number>();
+  /** How cards are matched to lanes under the current settings. */
+  laneMatch(source: LaneSource = this.settings.laneSource): LaneMatch {
+    return laneMatch(source, this.settings.nestedTags);
+  }
+
+  /**
+   * Lanes Auto mode picks: the tags or folders with the most recorded changes in the last 90 days,
+   * then, to fill up, the ones on the most notes. With nested tags on, a nested tag also counts
+   * for its parents, and a tag is skipped when its parent or child is already a lane.
+   */
+  private autoKeys(source: LaneSource, max: number): string[] {
+    const nested = source === "tags" && this.settings.nestedTags;
+    const key = `${source}|${max}|${nested}`;
+    const recs = this.log.records;
+    const cached = this.autoLanes[key];
+    if (cached && cached.n === recs.length && Date.now() - cached.at < 10 * 60_000) return cached.keys;
     const exFolders = this.settings.excludedFolders.map((x) => x.replace(/^\/+|\/+$/g, "")).filter(Boolean);
     const excluded = (p: string): boolean => exFolders.some((e) => p === e || p.startsWith(e + "/"));
+    const exTags = new Set(this.settings.excludedTags.map(normalizeTag));
+    const expand = (tags: string[]): string[] => {
+      const out = new Set<string>();
+      for (const t of tags) {
+        if (exTags.has(t)) continue;
+        out.add(t);
+        if (nested) for (let i = t.indexOf("/"); i > 0; i = t.indexOf("/", i + 1)) out.add(t.slice(0, i));
+      }
+      return [...out];
+    };
+    const recent = new Map<string, number>();
+    const since = Date.now() - 90 * 86_400_000;
+    for (const r of recs) {
+      if (r.t < since || r.est) continue;
+      if (source === "folders") recent.set(r.folder, (recent.get(r.folder) ?? 0) + 1);
+      else {
+        const tags = expand(r.tags);
+        if (!r.tags.length) recent.set(NO_TAG, (recent.get(NO_TAG) ?? 0) + 1);
+        for (const t of tags) recent.set(t, (recent.get(t) ?? 0) + 1);
+      }
+    }
+    const notes = new Map<string, number>();
     if (source === "tags") {
-      const exTags = new Set(this.settings.excludedTags.map(normalizeTag));
       for (const file of this.app.vault.getMarkdownFiles()) {
         if (excluded(file.path)) continue;
         const cache = this.app.metadataCache.getFileCache(file);
         if (!cache) continue;
-        const tags = new Set((getAllTags(cache) ?? []).map(normalizeTag).filter(Boolean));
-        if (!tags.size) counts.set(NO_TAG, (counts.get(NO_TAG) ?? 0) + 1);
-        for (const t of tags) if (!exTags.has(t)) counts.set(t, (counts.get(t) ?? 0) + 1);
+        const raw = [...new Set((getAllTags(cache) ?? []).map(normalizeTag).filter(Boolean))];
+        if (!raw.length) notes.set(NO_TAG, (notes.get(NO_TAG) ?? 0) + 1);
+        for (const t of expand(raw)) notes.set(t, (notes.get(t) ?? 0) + 1);
       }
       // fall back to tags seen in the log if the metadata cache is still empty
-      if (!counts.size) for (const [t, n] of this.getIndex().allTags) counts.set(t, n);
+      if (!notes.size) for (const [t, n] of this.getIndex().allTags) notes.set(t, n);
     } else {
       for (const file of this.app.vault.getFiles()) {
         if (excluded(file.path)) continue;
         const i = file.path.indexOf("/");
         const k = i < 0 ? "" : file.path.slice(0, i);
-        counts.set(k, (counts.get(k) ?? 0) + 1);
+        notes.set(k, (notes.get(k) ?? 0) + 1);
       }
     }
-    const keys = topKeys(counts, MAX_LANES);
-    this.autoLanes[source] = keys;
+    const order = [...topKeys(recent, Infinity), ...topKeys(notes, Infinity)];
+    const keys: string[] = [];
+    const related = (a: string, b: string): boolean => a === b || (nested && a !== NO_TAG && b !== NO_TAG && (a.startsWith(b + "/") || b.startsWith(a + "/")));
+    for (const k of order) {
+      if (keys.length >= max) break;
+      if (!keys.some((x) => related(x, k))) keys.push(k);
+    }
+    this.autoLanes[key] = { n: recs.length, at: Date.now(), keys };
     return keys;
   }
 
-  laneDefs(source: LaneSource): LaneDef[] {
-    const chosen = source === "tags" ? this.settings.tagLanes : this.settings.folderLanes;
-    if (chosen.length) return chosen.slice(0, MAX_LANES);
-    return this.autoKeys(source).map((key) => ({ key }));
+  /**
+   * Lanes for a source. In Auto mode `fit` is how many lanes the pane has room for, so a narrow
+   * pane shows fewer; without it, Auto shows its maximum.
+   */
+  laneDefs(source: LaneSource, fit?: number): LaneDef[] {
+    if (this.settings.laneMode[source] === "manual") {
+      const chosen = source === "tags" ? this.settings.tagLanes : this.settings.folderLanes;
+      return chosen.slice(0, MAX_LANES);
+    }
+    const max = Math.max(1, Math.min(this.settings.autoMax, fit ?? this.settings.autoMax));
+    return this.autoKeys(source, max).map((key) => ({ key }));
   }
 
-  resolveLanes(source: LaneSource = this.settings.laneSource): LaneInfo[] {
-    return this.laneDefs(source).map((d, i) => ({
+  resolveLanes(source: LaneSource = this.settings.laneSource, fit?: number): LaneInfo[] {
+    return this.laneDefs(source, fit).map((d, i) => ({
       key: d.key,
       label: source === "folders" ? (d.key === "" ? "Vault root" : d.key) : tagLabel(d.key),
       color: laneColor(d.color, i),
     }));
+  }
+
+  /** Total size of the files in the vault (what Obsidian indexes, not its config folder). */
+  vaultBytes(): number {
+    if (this.bytes === null) {
+      let n = 0;
+      for (const f of this.app.vault.getFiles()) n += f.stat?.size ?? 0;
+      this.bytes = n;
+    }
+    return this.bytes;
+  }
+
+  /** Sets the view zoom, redraws at once and saves shortly after. */
+  setZoom(z: number): void {
+    const next = clampZoom(z);
+    if (next === this.settings.zoom) return;
+    this.settings.zoom = next;
+    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
+      if (leaf.view instanceof ActivityView) leaf.view.zoomChanged();
+    }
+    if (this.zoomTimer !== null) window.clearTimeout(this.zoomTimer);
+    this.zoomTimer = window.setTimeout(() => {
+      this.zoomTimer = null;
+      void this.saveData(this.settings);
+    }, 500);
   }
 
   /** Remembers a collapsed panel or lane header for one view. Only redraws, lanes stay as they are. */
@@ -441,6 +526,10 @@ function collect(folder: TFolder, out: TFile[]): void {
   }
 }
 
+
+export function clampZoom(z: number): number {
+  return Math.round(Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z)) * 100) / 100;
+}
 
 function readCollapsed(raw: unknown): Collapsed {
   const r = (raw ?? {}) as Partial<Record<keyof Collapsed, Partial<Record<PanelView, unknown>>>>;

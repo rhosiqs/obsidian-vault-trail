@@ -8,7 +8,7 @@ import { closePopovers } from "../ui/menu";
 import { openDatePicker } from "../ui/datepicker";
 import type { ViewContext } from "./context";
 import { notesOn, renderPanel } from "./panel";
-import { cardKeys, cardMatches, fileCard, filterChips, filterControls, filterCount, filtersActive, laneHeaderRow, laneHeaders, lanesRow, settingsButton, sheetLegend, sidebarToolbar, sourceSwitch, textButton, viewSwitch } from "./common";
+import { cardKeys, cardMatches, fileCard, filterChips, filterControls, filterCount, filtersActive, laneHeaderRow, laneHeaders, lanesRow, settingsButton, sheetLegend, sidebarToolbar, zoomControl, zoomRow, sourceSwitch, textButton, viewSwitch } from "./common";
 
 export interface TimelineLayout {
   dateW: number;
@@ -133,7 +133,7 @@ export function buildRows(ctx: ViewContext, L: TimelineLayout): Built {
       push({ type: "mark", h: L.markH, label: `Tracking started ${shortDate(trackDay)} · entries below are estimated from file dates`, dashed: false });
       markedTrack = true;
     }
-    const cards = ctx.index.cards(d).filter((c) => cardMatches(c, f));
+    const cards = ctx.index.cards(d).filter((c) => cardMatches(c, f, ctx.match === "nested"));
     shown.push(...cards);
     if (!cards.length) {
       if (!filtering) gap = gap ? { from: d, to: gap.to } : { from: d, to: d };
@@ -145,7 +145,7 @@ export function buildRows(ctx: ViewContext, L: TimelineLayout): Built {
     const w: Record<number, number> = {};
     // newest first within the day reads like the rest of the timeline
     const ordered = [...cards].sort((a, b) => b.t - a.t);
-    for (const c of ordered) for (const l of cardLanes(c, laneKeys, ctx.source)) w[l] = (w[l] ?? 0) + (c.kind === "batch" ? 3 : c.size + 1) * (c.est ? 0.6 : 1);
+    for (const c of ordered) for (const l of cardLanes(c, laneKeys, ctx.match)) w[l] = (w[l] ?? 0) + (c.kind === "batch" ? 3 : c.size + 1) * (c.est ? 0.6 : 1);
     matches += ordered.length;
     if (isFolded(ctx, d, ordered.length)) push({ type: "folded", h: L.evH, day: d, cards: ordered });
     else ordered.forEach((c, i) => push({ type: "event", h: L.evH, day: d, card: c, first: i === 0, foldable: ordered.length >= FOLDABLE_MIN }));
@@ -183,7 +183,7 @@ function eventRow(ctx: ViewContext, r: Extract<Row, { type: "event" }>, L: Timel
   const c = r.card;
   const laneArea = ctx.lanes.length * L.laneW;
   const laneKeys = ctx.lanes.map((l) => l.key);
-  const lanes = cardLanes(c, laneKeys, ctx.source);
+  const lanes = cardLanes(c, laneKeys, ctx.match);
   const size = L.sizes[c.size] ?? L.sizes[0];
   const cell = h("div", { cls: "at-lanes-cell", style: { width: laneArea } });
   if (lanes.length) {
@@ -212,7 +212,7 @@ function foldedRow(ctx: ViewContext, r: Extract<Row, { type: "folded" }>, L: Tim
   const laneKeys = ctx.lanes.map((l) => l.key);
   const laneArea = ctx.lanes.length * L.laneW;
   const lanes = new Set<number>();
-  for (const c of r.cards) for (const l of cardLanes(c, laneKeys, ctx.source)) lanes.add(l);
+  for (const c of r.cards) for (const l of cardLanes(c, laneKeys, ctx.match)) lanes.add(l);
   const allEst = r.cards.every((c) => c.est);
   const size = L.sizes[2];
   const cell = h("div", { cls: "at-lanes-cell", style: { width: laneArea } });
@@ -314,7 +314,7 @@ export function renderToolbar(ctx: ViewContext, root: HTMLElement, lg?: HTMLElem
       sheetIcon: I.filter,
       count: filterCount(ctx.state.filters),
       end: [backToday, jump],
-      sheet: [h("div", { cls: "at-tool-row is-wrap" }, ...menus), lanesRow(ctx), lg ? sheetLegend(lg) : null],
+      sheet: [h("div", { cls: "at-tool-row is-wrap" }, ...menus), lanesRow(ctx), zoomRow(ctx), lg ? sheetLegend(lg) : null],
     });
   }
   return h(
@@ -325,7 +325,7 @@ export function renderToolbar(ctx: ViewContext, root: HTMLElement, lg?: HTMLElem
     jump,
     search,
     ...menus,
-    h("div", { cls: "at-tool-end" }, ctx.panel ? null : sourceSwitch(ctx), settingsButton(ctx)),
+    h("div", { cls: "at-tool-end" }, ctx.panel ? null : sourceSwitch(ctx), zoomControl(ctx), settingsButton(ctx)),
   );
 }
 
@@ -362,7 +362,7 @@ export function renderTimeline(ctx: ViewContext, root: HTMLElement): HTMLElement
       laneW: L.laneW,
       dateLabel: "Date",
       note: `Files · ${L.nBars}-week bars above each lane`,
-      heads: () => laneHeaders(ctx, weeklyBars(ctx.index, ctx.lanes.map((l) => l.key), ctx.source, ctx.today, L.nBars), L.laneW, L.barH, `files per week over the last ${L.nBars} weeks`),
+      heads: () => laneHeaders(ctx, weeklyBars(ctx.index, ctx.lanes.map((l) => l.key), ctx.match, ctx.today, L.nBars), L.laneW, L.barH, `files per week over the last ${L.nBars} weeks`),
     }),
   );
 
