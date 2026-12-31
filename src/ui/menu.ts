@@ -7,13 +7,20 @@ export function closePopovers(): void {
   current?.close();
 }
 
-export function popoverOpen(): boolean {
-  return current !== null;
+/** The open popover, when it is drawn inside `container`. */
+export function popoverIn(container: HTMLElement): Popover | null {
+  return current && container.contains(current.el) ? current : null;
 }
 
 export interface PopoverOptions {
   label: string;
-  role?: "menu" | "dialog";
+  /**
+   * Name of the button that opens this popover (its data-pop). With it the popover survives a
+   * redraw of the view, so several filters can be ticked in one go, and a change in the vault
+   * does not close it.
+   */
+  key?: string;
+  role?: "group" | "dialog" | "menu";
   width?: number;
   onClose?: () => void;
   /** Element to focus when the popover opens. */
@@ -38,10 +45,11 @@ export class Popover {
     this.host = host;
     this.anchor = anchor;
     this.opts = opts;
-    this.el = h("div", { cls: "at-pop", attr: { role: opts.role ?? "menu", "aria-label": opts.label, tabindex: "-1" } }, content);
+    this.el = h("div", { cls: "at-pop", attr: { role: opts.role ?? "group", "aria-label": opts.label, tabindex: "-1" } }, content);
     if (opts.width) this.el.style.width = `${opts.width}px`;
     host.appendChild(this.el);
     this.place();
+    this.follow();
     anchor.setAttribute("aria-expanded", "true");
     this.el.addEventListener("keydown", (ev) => {
       if (ev.key === "Escape") {
@@ -59,21 +67,54 @@ export class Popover {
     }, 0);
     // eslint-disable-next-line @typescript-eslint/no-this-alias -- one open popover at a time
     current = this;
-    const f = opts.focus?.() ?? (this.el.querySelector<HTMLElement>("input, [role^=menuitem], button") as HTMLElement | null);
+    const f = opts.focus?.() ?? this.el.querySelector<HTMLElement>("input, button");
     (f ?? this.el).focus();
   }
 
   place(): void {
     const hr = this.host.getBoundingClientRect();
     const ar = this.anchor.getBoundingClientRect();
-    const w = this.el.offsetWidth || 232;
+    const w = this.el.offsetWidth || 240;
     const k = drawScale(this.host);
-    let left = (ar.left - hr.left) / k + this.host.scrollLeft;
-    const maxLeft = Math.max(4, this.host.clientWidth - w - 4);
-    if (left > maxLeft) left = maxLeft;
-    if (left < 4) left = 4;
+    const maxLeft = Math.max(8, this.host.clientWidth - w - 8);
+    const left = Math.max(8, Math.min(maxLeft, (ar.left - hr.left) / k + this.host.scrollLeft));
+    const top = (ar.bottom - hr.top) / k + 8;
     this.el.style.left = `${left}px`;
-    this.el.style.top = `${(ar.bottom - hr.top) / k + this.host.scrollTop + 4}px`;
+    this.el.style.top = `${top + this.host.scrollTop}px`;
+    // long lists scroll inside the popover instead of running out of the view
+    const room = this.host.clientHeight - top - 12;
+    if (this.host.clientHeight) this.el.style.maxHeight = `${Math.max(180, room)}px`;
+  }
+
+  /** Keeps the popover at its button when that button scrolls. */
+  private follow(): void {
+    this.anchor.closest(".at-scroll")?.addEventListener("scroll", () => current === this && this.place(), { passive: true });
+  }
+
+  /**
+   * Called before the view is redrawn. The function it returns puts the popover at its button in
+   * the new drawing, with its focus and scroll positions, or closes it when the button is gone.
+   */
+  keep(): (root: HTMLElement) => void {
+    const active = document.activeElement as HTMLElement | null;
+    const focused = active && this.el.contains(active) ? active : null;
+    const scrolled = [this.el, ...this.el.querySelectorAll<HTMLElement>("*")].filter((e) => e.scrollTop > 0).map((e) => [e, e.scrollTop] as const);
+    return (root) => {
+      if (current !== this) return;
+      const anchor = this.opts.key ? root.querySelector<HTMLElement>(`[data-pop="${this.opts.key}"]`) : null;
+      if (!anchor) {
+        this.close();
+        return;
+      }
+      this.host = root;
+      this.anchor = anchor;
+      root.appendChild(this.el);
+      anchor.setAttribute("aria-expanded", "true");
+      this.place();
+      this.follow();
+      for (const [e, top] of scrolled) e.scrollTop = top;
+      focused?.focus({ preventScroll: true });
+    };
   }
 
   close(returnFocus = false): void {
@@ -92,10 +133,12 @@ export class Popover {
 export function arrowNav(container: HTMLElement, selector: string): void {
   container.addEventListener("keydown", (ev) => {
     if (ev.key !== "ArrowDown" && ev.key !== "ArrowUp" && ev.key !== "Home" && ev.key !== "End") return;
-    const items = [...container.querySelectorAll<HTMLElement>(selector)].filter((x) => x.offsetParent !== null || !x.hidden);
+    const active = document.activeElement as HTMLElement | null;
+    if (active?.tagName === "INPUT" && ev.key !== "ArrowDown") return;
+    const items = [...container.querySelectorAll<HTMLElement>(selector)];
     if (!items.length) return;
     ev.preventDefault();
-    const i = items.indexOf(document.activeElement as HTMLElement);
+    const i = active ? items.indexOf(active) : -1;
     let n: number;
     if (ev.key === "Home") n = 0;
     else if (ev.key === "End") n = items.length - 1;
@@ -105,114 +148,98 @@ export function arrowNav(container: HTMLElement, selector: string): void {
   });
 }
 
-export function menuTitle(text: string): HTMLElement {
-  return h("div", { cls: "at-pop-title", text });
-}
-
 export interface CheckItem {
   key: string;
   label: string;
   checked: boolean;
   count?: number;
-  /** Leading colour dot. */
-  color?: string;
-  /** Leading mark (SVG). */
-  mark?: () => SVGSVGElement;
 }
 
-export interface ChecklistOptions {
+export interface CheckGroup {
   title: string;
   items: () => CheckItem[];
   onToggle: (key: string) => void;
   onAll?: () => void;
-  onClear?: () => void;
-  findLabel?: string;
-  /** Extra items after a separator (e.g. "Hide estimated entries"). */
-  extra?: () => CheckItem[];
-  onExtra?: (key: string) => void;
+  onClear: () => void;
 }
 
-function box(on: boolean): HTMLElement {
-  return h("span", { cls: ["at-check", on && "is-on"], attr: { "aria-hidden": "true" } }, on ? icon(I.check, 10, "at-icon at-check-icon") : null);
-}
+/** With more items than this a list gets a search field, and is cut when several share one popover. */
+const LONG = 8;
 
-function itemButton(it: CheckItem, role: string, toggle: () => void): HTMLElement {
+function checkRow(it: CheckItem, onPick: () => void): HTMLElement {
   const b = h(
     "button",
-    { cls: "at-pop-item", attr: { type: "button", role, "aria-checked": String(it.checked), "data-key": it.key } },
-    box(it.checked),
-    it.color ? h("span", { cls: "at-dot", style: { background: it.color }, attr: { "aria-hidden": "true" } }) : null,
-    it.mark ? it.mark() : null,
+    { cls: "at-menu-item", attr: { type: "button", role: "checkbox", "aria-checked": String(it.checked), "data-key": it.key } },
     h("span", { cls: "at-ell", text: it.label }),
-    it.count !== undefined ? h("span", { cls: "at-pop-count at-mono", text: String(it.count) }) : null,
+    it.checked ? icon(I.check) : it.count === undefined ? null : h("span", { cls: "at-menu-count", text: it.count.toLocaleString("en-US") }),
   );
-  b.addEventListener("click", toggle);
-  b.addEventListener("keydown", (ev) => {
-    if (ev.key === " ") {
-      ev.preventDefault();
-      toggle();
-    }
-  });
+  b.addEventListener("click", onPick);
   return b;
 }
 
-/** Multi-select menu with checkboxes, optional search, Select all / Clear footer. */
-export function openChecklist(host: HTMLElement, anchor: HTMLElement, o: ChecklistOptions): Popover {
-  const list = h("div", { cls: "at-pop-list" });
+/**
+ * Tick lists in one popover, such as Tags, or all filters together in a narrow pane. `head` goes
+ * on top. Ticking keeps the popover open.
+ */
+export function openChecklist(host: HTMLElement, anchor: HTMLElement, o: { label: string; key: string; groups: CheckGroup[]; head?: () => HTMLElement[] }): Popover {
+  const single = o.groups.length === 1;
+  const head = h("div", { cls: "at-menu-head" });
+  const list = h("div", { cls: "at-menu-list" });
+  const whole = new Set<string>();
   let q = "";
-  const find = o.findLabel
-    ? h("input", { cls: "at-pop-find-input", attr: { "aria-label": o.findLabel, placeholder: o.findLabel, type: "text" } })
-    : null;
+  const long = o.groups.some((g) => g.items().length > LONG);
+  const find = long ? h("input", { cls: "at-menu-find", attr: { type: "text", "aria-label": "Find in this list", placeholder: "Find", spellcheck: "false" } }) : null;
+  const act = (label: string, name: string, run: () => void): HTMLElement =>
+    h("button", { cls: "at-text-btn", attr: { type: "button", "aria-label": name }, text: label, on: { click: () => { run(); render(); } } });
+
   const render = (): void => {
-    const focusedKey = (document.activeElement as HTMLElement | null)?.dataset?.key;
+    const active = document.activeElement as HTMLElement | null;
+    const inside = !!active && list.contains(active);
+    const focused = inside ? active.dataset.key : undefined;
+    const group = active?.closest<HTMLElement>("[data-group]")?.dataset.group;
+    const inHead = active ? [...head.querySelectorAll<HTMLElement>("button")].indexOf(active as HTMLButtonElement) : -1;
+    head.replaceChildren(...(o.head?.() ?? []));
     list.replaceChildren();
-    const items = o.items().filter((it) => !q || it.label.toLowerCase().includes(q));
-    if (!items.length) list.appendChild(h("div", { cls: "at-pop-empty", text: q ? "No matches" : "Nothing recorded yet" }));
-    for (const it of items) {
-      list.appendChild(itemButton(it, "menuitemcheckbox", () => {
-        o.onToggle(it.key);
-        render();
-      }));
+    for (const g of o.groups) {
+      const all = g.items();
+      const found = all.filter((it) => !q || it.label.toLowerCase().includes(q));
+      if (q && !found.length && !single) continue;
+      const cut = !single && !q && !whole.has(g.title) && found.length > LONG;
+      const shown = cut ? found.filter((it, i) => i < LONG - 2 || it.checked) : found;
+      list.appendChild(
+        h(
+          "div",
+          { cls: "at-menu-group", attr: { role: "group", "aria-label": g.title, "data-group": g.title } },
+          h(
+            "div",
+            { cls: "at-menu-title" },
+            h("span", { text: g.title }),
+            g.onAll && all.length > 1 ? act("All", `Select all ${g.title.toLowerCase()}`, g.onAll) : null,
+            all.some((it) => it.checked) ? act("Clear", `Clear ${g.title.toLowerCase()}`, g.onClear) : null,
+          ),
+          ...shown.map((it) => checkRow(it, () => { g.onToggle(it.key); render(); })),
+          found.length ? null : h("p", { cls: "at-help at-menu-empty", text: q ? "Nothing found" : "Nothing recorded yet" }),
+          cut ? h("button", { cls: "at-text-btn", attr: { type: "button" }, text: `Show all ${found.length}`, on: { click: () => { whole.add(g.title); render(); } } }) : null,
+        ),
+      );
     }
-    if (o.extra) {
-      list.appendChild(h("div", { cls: "at-pop-sep", attr: { role: "separator" } }));
-      for (const it of o.extra()) {
-        list.appendChild(itemButton(it, "menuitemcheckbox", () => {
-          o.onExtra?.(it.key);
-          render();
-        }));
-      }
-    }
-    if (focusedKey) list.querySelector<HTMLElement>(`[data-key="${CSS.escape(focusedKey)}"]`)?.focus();
+    if (!list.childElementCount) list.appendChild(h("p", { cls: "at-help at-menu-empty", text: "Nothing found" }));
+    // redrawing drops the focus: give it back to the same item, or to the popover so Esc still works
+    let next: HTMLElement | null = null;
+    if (inHead >= 0) next = head.querySelectorAll<HTMLElement>("button")[inHead] ?? null;
+    else if (focused !== undefined) next = list.querySelector<HTMLElement>(`[data-group="${CSS.escape(group ?? "")}"] [data-key="${CSS.escape(focused)}"]`);
+    if (inHead >= 0 || inside) (next ?? list.closest<HTMLElement>(".at-pop"))?.focus({ preventScroll: true });
   };
+  // the buttons in the head act first; then everything is drawn again with the new state
+  head.addEventListener("click", render);
   find?.addEventListener("input", () => {
     q = find.value.trim().toLowerCase();
     render();
   });
-  find?.addEventListener("keydown", (ev) => {
-    if (ev.key === "ArrowDown") {
-      ev.preventDefault();
-      list.querySelector<HTMLElement>(".at-pop-item")?.focus();
-    }
-  });
   render();
-  const footer = h(
-    "div",
-    { cls: "at-pop-foot" },
-    o.onAll ? h("button", { cls: "at-link", attr: { type: "button" }, text: "Select all", on: { click: () => { o.onAll?.(); render(); } } }) : null,
-    o.onClear ? h("button", { cls: "at-link is-muted", attr: { type: "button" }, text: "Clear", on: { click: () => { o.onClear?.(); render(); } } }) : null,
-    h("span", { cls: "at-pop-hint", text: "↑↓ Space Esc" }),
-  );
-  const content = h(
-    "div",
-    null,
-    menuTitle(o.title),
-    find ? h("label", { cls: "at-pop-find" }, icon(I.search, 12), find) : null,
-    list,
-    footer,
-  );
-  arrowNav(content, ".at-pop-item");
-  return new Popover(host, anchor, content, { label: o.title, role: "menu" });
+  const content = h("div", { cls: "at-menu" }, head, find, list);
+  arrowNav(content, ".at-menu-item");
+  return new Popover(host, anchor, content, { label: o.label, key: o.key, width: 248, focus: () => find ?? list.querySelector<HTMLElement>(".at-menu-item") });
 }
 
 export interface ChoiceItem {
@@ -220,17 +247,17 @@ export interface ChoiceItem {
   label: string;
 }
 
-/** Single-select menu: amber check mark on the chosen item, Enter chooses. */
+/** Single-select menu. */
 export function openChoice(host: HTMLElement, anchor: HTMLElement, title: string, items: ChoiceItem[], selected: string, onPick: (key: string) => void): Popover {
   let pop: Popover | null = null;
-  const list = h("div", { cls: "at-pop-list" });
+  const list = h("div", { cls: "at-menu-list" });
   for (const it of items) {
     const on = it.key === selected;
     const b = h(
       "button",
-      { cls: "at-pop-item", attr: { type: "button", role: "menuitemradio", "aria-checked": String(on), "data-key": it.key } },
-      h("span", { cls: "at-choice-check", attr: { "aria-hidden": "true" } }, on ? icon(I.check, 14, "at-icon at-accent") : null),
+      { cls: "at-menu-item", attr: { type: "button", role: "menuitemradio", "aria-checked": String(on), "data-key": it.key } },
       h("span", { cls: "at-ell", text: it.label }),
+      on ? icon(I.check) : null,
     );
     b.addEventListener("click", () => {
       pop?.close(true);
@@ -238,19 +265,25 @@ export function openChoice(host: HTMLElement, anchor: HTMLElement, title: string
     });
     list.appendChild(b);
   }
-  const content = h("div", null, menuTitle(title), list, h("div", { cls: "at-pop-foot" }, h("span", { cls: "at-pop-hint", text: "↑↓ move · Enter choose · Esc close" })));
-  arrowNav(content, ".at-pop-item");
+  const content = h("div", { cls: "at-menu" }, list);
+  arrowNav(content, ".at-menu-item");
   pop = new Popover(host, anchor, content, {
     label: title,
+    key: anchor.dataset.pop,
     role: "menu",
-    focus: () => list.querySelector<HTMLElement>('[aria-checked="true"]') ?? list.querySelector<HTMLElement>(".at-pop-item"),
+    width: 240,
+    focus: () => list.querySelector<HTMLElement>('[aria-checked="true"]') ?? list.querySelector<HTMLElement>(".at-menu-item"),
   });
   return pop;
 }
 
-/** A button that opens a menu: label, optional count, chevron. */
-export function menuButton(label: string, onOpen: (btn: HTMLElement) => void, extraCls = ""): HTMLButtonElement {
-  const b = h("button", { cls: ["at-btn", extraCls], attr: { type: "button", "aria-haspopup": "menu", "aria-expanded": "false" } }, h("span", { text: label }), icon(I.down, 12));
+/** A button that opens a popover and closes it again. `key` names it for popovers that survive a redraw. */
+export function menuButton(label: string, key: string, onOpen: (btn: HTMLElement) => void): HTMLButtonElement {
+  return opener(h("button", { cls: "at-btn", attr: { type: "button", "data-pop": key, "aria-expanded": "false" } }, label, icon(I.down, 16)), onOpen);
+}
+
+/** Makes a button open a popover, and close it when pressed again. */
+export function opener<T extends HTMLElement>(b: T, onOpen: (btn: HTMLElement) => void): T {
   b.addEventListener("click", () => {
     if (b.getAttribute("aria-expanded") === "true") closePopovers();
     else onOpen(b);

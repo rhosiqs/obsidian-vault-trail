@@ -1,63 +1,114 @@
 import { ItemView, type ViewStateResult, type WorkspaceLeaf } from "obsidian";
 import { today } from "./dates";
-import type { Card } from "./model";
-import type { LaneSource, PanelView } from "./types";
-import { closePopovers } from "./ui/menu";
-import { EMPTY_FILTERS, type Filters, type Mode, type UIState, type ViewContext } from "./views/context";
-import { renderDayDetail } from "./views/daydetail";
-import { renderDayView } from "./views/dayview";
+import { METRICS, type Card } from "./model";
+import type { PanelView } from "./types";
+import { closePopovers, popoverIn } from "./ui/menu";
+import { openJump, renderBar } from "./views/bar";
+import { dayOr } from "./views/common";
+import { BREAKS, EMPTY_FILTERS, roomFor, TINY, type Filters, type Mode, type UIState, type ViewContext } from "./views/context";
+import { FIRST_FILES, renderDayDetail } from "./views/daydetail";
+import { dayKeys, renderDayView } from "./views/dayview";
 import { renderHeatmap } from "./views/heatmap";
-import { hasPanel, PANEL_W, RAIL_W } from "./views/panel";
-import { openJump, renderTimeline, scrollToDay } from "./views/timeline";
+import { hasPanel, renderPanel } from "./views/panel";
+import { matchingDays, renderTimeline, scrollToDay } from "./views/timeline";
 import type ActivityTimelinePlugin from "./main";
-import { lanesThatFit } from "./lanes";
 
 export const VIEW_TYPE = "vault-trail";
 export const ICON = "vault-trail";
-export const NARROW_WIDTH = 520;
 
 export function initialState(): UIState {
-  const d = today();
-  return { mode: "timeline", day: d, span: "y", metric: "total", filters: { ...EMPTY_FILTERS }, back: "timeline", loadedDays: 90, openBatches: {}, collapsed: {} };
+  return { mode: "timeline", day: today(), span: "y", metric: "total", filters: { ...EMPTY_FILTERS }, back: "timeline", dayAs: "day", loadedDays: 40, openBatches: {}, openDays: {} };
 }
 
-/** Renders one mode into a fresh root. Shared by the Obsidian view and the tests. */
-export function renderInto(container: HTMLElement, ctx: ViewContext, look: string): { root: HTMLElement; scroll: HTMLElement } {
+/** The parts of a saved view state that make sense; the rest keeps its value. */
+export function savedState(st: unknown): Partial<UIState> {
+  const s = (st && typeof st === "object" ? st : {}) as Record<string, unknown>;
+  const one = <T extends string>(v: unknown, of: readonly T[]): T | undefined => of.find((x) => x === v);
+  const patch: Partial<UIState> = {
+    mode: one(s.mode, ["timeline", "day", "heatmap", "detail"] as const),
+    back: one(s.back, ["timeline", "day", "heatmap"] as const),
+    dayAs: one(s.dayAs, ["day", "detail"] as const),
+    span: one(s.span, ["w", "m", "q", "y", "ytd", "custom"] as const),
+    metric: one(s.metric, METRICS.map((m) => m.id)),
+    day: dayOr(s.day, "") || undefined,
+    rangeFrom: dayOr(s.rangeFrom, "") || undefined,
+    rangeTo: dayOr(s.rangeTo, "") || undefined,
+  };
+  for (const k of Object.keys(patch) as (keyof UIState)[]) if (patch[k] === undefined) delete patch[k];
+  return patch;
+}
+
+/** Draws one mode into a fresh root. Shared by the Obsidian view, the tests and the screenshots. */
+export function renderInto(container: HTMLElement, given: ViewContext, look: string): { root: HTMLElement; scroll: HTMLElement } {
+  const { mode } = given.state;
   const root = document.createElement("div");
-  root.className = `at-root at-${look}${ctx.narrow ? " is-narrow" : ""} at-mode-${ctx.state.mode}`;
+  const ctx: ViewContext = { ...given, host: root };
+  const panel = hasPanel(mode, ctx.width);
+  root.className = `at-root at-${look} is-${ctx.room}`;
+  root.classList.toggle("is-tiny", ctx.width < TINY);
+  if (panel) root.classList.add(ctx.panelClosed ? "has-rail" : "has-panel");
   // zoom scales the whole view; ctx.width is already the width after zoom
   if (ctx.zoom !== 1) root.style.setProperty("zoom", String(ctx.zoom));
-  root.setAttribute("data-mode", ctx.state.mode);
+  root.setAttribute("data-mode", mode);
   root.tabIndex = -1;
+
+  const band = document.createElement("div");
+  band.className = "at-band";
+  const scroll = document.createElement("div");
+  scroll.className = "at-scroll";
+  scroll.tabIndex = -1;
+  const page = document.createElement("div");
+  page.className = "at-page";
+  const main = document.createElement("main");
+  main.className = "at-main";
+  page.appendChild(main);
+  scroll.appendChild(page);
+  root.append(band, renderBar(ctx, root), scroll);
   container.replaceChildren(root);
-  let main = root;
-  let ctxWithHost: ViewContext = { ...ctx, host: root };
-  if (hasPanel(ctx.narrow, ctx.state.mode, ctx.width)) {
-    root.classList.add("has-panel");
-    main = document.createElement("div");
-    main.className = "at-main";
-    const rail = ctx.collapsed.panel[ctx.state.mode as PanelView];
-    const panel = document.createElement("aside");
-    panel.className = rail ? "at-side is-rail" : "at-side";
-    panel.setAttribute("aria-label", rail ? "Summary (collapsed)" : "Summary");
-    root.append(main, panel);
-    ctxWithHost = { ...ctxWithHost, width: ctx.width - (rail ? RAIL_W : PANEL_W), panel };
+  // the bar floats over the scroll area; this keeps its right edge on that of the page
+  root.style.setProperty("--at-scrollbar", `${scroll.offsetWidth - scroll.clientWidth}px`);
+
+  let cards: Card[] = [];
+  if (mode === "timeline") {
+    const days = matchingDays(ctx);
+    if (panel) cards = days.flatMap((d) => d.cards);
+    renderTimeline(ctx, main, scroll, days);
+  } else if (mode === "heatmap") {
+    renderHeatmap(ctx, root, main, scroll);
+  } else {
+    if (panel) cards = ctx.index.cards(ctx.state.day);
+    if (mode === "day") renderDayView(ctx, main);
+    else renderDayDetail(ctx, main);
+    dayKeys(ctx, root);
   }
-  let scroll: HTMLElement;
-  switch (ctx.state.mode) {
-    case "day":
-      scroll = renderDayView(ctxWithHost, main);
-      break;
-    case "heatmap":
-      scroll = renderHeatmap(ctxWithHost, main);
-      break;
-    case "detail":
-      scroll = renderDayDetail(ctxWithHost, main);
-      break;
-    default:
-      scroll = renderTimeline(ctxWithHost, main);
-  }
+  if (panel) page.appendChild(renderPanel(ctx, cards));
   return { root, scroll };
+}
+
+/** What the focus was on, so the same control can have it again after the view is redrawn. */
+interface FocusMark {
+  cls: string;
+  name: string;
+  at: number;
+  caret: number | null;
+}
+
+const nameOf = (el: Element): string => (el as HTMLElement).dataset.key ?? (el as HTMLElement).dataset.day ?? el.getAttribute("aria-label") ?? el.textContent ?? "";
+
+export function markFocus(root: HTMLElement): FocusMark | null {
+  const el = document.activeElement as HTMLElement | null;
+  if (!el || !root.contains(el) || !el.classList.length || el.closest(".at-pop")) return null;
+  const cls = el.classList[0];
+  return { cls, name: nameOf(el), at: [...root.getElementsByClassName(cls)].indexOf(el), caret: el instanceof HTMLInputElement ? el.selectionStart : null };
+}
+
+export function restoreFocus(root: HTMLElement, m: FocusMark): void {
+  const all = [...root.getElementsByClassName(m.cls)] as HTMLElement[];
+  const same = all.filter((e) => nameOf(e) === m.name);
+  const el = same.find((e) => all.indexOf(e) === m.at) ?? same[0] ?? all[m.at];
+  if (!el) return;
+  el.focus({ preventScroll: true });
+  if (el instanceof HTMLInputElement && m.caret !== null) el.setSelectionRange(Math.min(m.caret, el.value.length), Math.min(m.caret, el.value.length));
 }
 
 export class ActivityView extends ItemView {
@@ -69,7 +120,6 @@ export class ActivityView extends ItemView {
   private rootEl: HTMLElement | null = null;
   private scrollMemo = new Map<string, number>();
   private renderKey = "";
-  private pendingFocus: string | null = null;
   private zoomFrame: number | null = null;
 
   constructor(leaf: WorkspaceLeaf, plugin: ActivityTimelinePlugin) {
@@ -94,12 +144,13 @@ export class ActivityView extends ItemView {
     this.width = this.contentEl.clientWidth;
     this.ro = new ResizeObserver(() => {
       const w = this.contentEl.clientWidth;
+      if (!w || w === this.width) return;
       const z = this.plugin.settings.zoom;
-      const crossed = (w / z < NARROW_WIDTH) !== (this.width / z < NARROW_WIDTH);
-      // the heatmap sizes its cells to the pane, so it redraws on small changes too
-      const changed = Math.abs(w - this.width) > (this.state.mode === "heatmap" ? 4 : 40);
+      const layout = (px: number): number => BREAKS.filter((from) => px / z >= from).length;
+      // the heatmap sizes its cells to the pane; everything else follows by itself between two layouts
+      const redraw = layout(w) !== layout(this.width) || !this.width || this.state.mode === "heatmap";
       this.width = w;
-      if (crossed || (changed && this.state.mode !== "detail")) this.render();
+      if (redraw) this.render();
     });
     this.ro.observe(this.contentEl);
     // Ctrl (or Cmd) + wheel, and trackpad pinch, zoom this view only
@@ -123,58 +174,48 @@ export class ActivityView extends ItemView {
   }
 
   getState(): Record<string, unknown> {
-    return { mode: this.state.mode, day: this.state.day, span: this.state.span, metric: this.state.metric, back: this.state.back, rangeFrom: this.state.rangeFrom, rangeTo: this.state.rangeTo };
+    const { mode, day, span, metric, back, dayAs, rangeFrom, rangeTo } = this.state;
+    return { mode, day, span, metric, back, dayAs, rangeFrom, rangeTo };
   }
 
   async setState(st: unknown, result: ViewStateResult): Promise<void> {
-    const s = (st ?? {}) as Partial<UIState>;
-    const patch: Partial<UIState> = {};
-    if (s.mode === "timeline" || s.mode === "day" || s.mode === "heatmap" || s.mode === "detail") patch.mode = s.mode;
-    if (typeof s.day === "string") patch.day = s.day;
-    if (s.span) patch.span = s.span;
-    if (typeof s.rangeFrom === "string") patch.rangeFrom = s.rangeFrom;
-    if (typeof s.rangeTo === "string") patch.rangeTo = s.rangeTo;
-    if (s.metric) patch.metric = s.metric;
-    if (s.back) patch.back = s.back;
-    this.state = { ...this.state, ...patch };
+    this.state = { ...this.state, ...savedState(st) };
     await super.setState(st, result);
     this.render();
   }
 
   set(patch: Partial<UIState>): void {
-    const prevMode = this.state.mode;
-    const prevDay = this.state.day;
+    const turned = (!!patch.mode && patch.mode !== this.state.mode) || (!!patch.day && patch.day !== this.state.day);
     this.state = { ...this.state, ...patch };
-    if (patch.mode && patch.mode !== prevMode) closePopovers();
-    if ((patch.day && patch.day !== prevDay) || (patch.mode && patch.mode !== prevMode)) this.pendingFocus = "first";
     this.render();
-    if (patch.mode || patch.day || patch.span || patch.rangeFrom) this.app.workspace.requestSaveLayout();
+    if (patch.searchOpen) this.searchInput()?.focus();
+    // on a new page the keyboard starts at the view, so the arrow keys and Esc work at once
+    else if (turned && !this.contentEl.contains(document.activeElement)) this.rootEl?.focus({ preventScroll: true });
+    if (patch.mode || patch.day || patch.span || patch.rangeFrom || patch.metric || patch.dayAs) this.app.workspace.requestSaveLayout();
   }
 
-  setFilters(patch: Partial<Filters>): void {
-    this.state = { ...this.state, filters: { ...this.state.filters, ...patch } };
-    this.render();
-  }
-
-  /** Called when the log changes. */
+  /** Called when the log or a setting changes. */
   refresh(): void {
-    if (this.rootEl?.querySelector(".at-pop")) return; // don't pull a menu out from under the user
     this.render();
+  }
+
+  private searchInput(): HTMLInputElement | null {
+    return this.rootEl?.querySelector<HTMLInputElement>(".at-search-input") ?? null;
   }
 
   focusSearch(): void {
-    if (this.state.mode !== "timeline" || !this.state.searchOpen) this.set({ mode: "timeline", back: "timeline", searchOpen: true });
-    this.rootEl?.querySelector<HTMLInputElement>(".at-search-input")?.focus();
+    this.set({ mode: "timeline", back: "timeline", searchOpen: true });
   }
 
   openJumpToDate(): void {
     if (this.state.mode !== "timeline") this.set({ mode: "timeline", back: "timeline" });
-    const btn = this.rootEl?.querySelector<HTMLElement>(".at-jump");
+    const btn = this.rootEl?.querySelector<HTMLElement>('[data-pop="jump"]');
     if (btn && this.rootEl) openJump(this.context(), this.rootEl, btn);
   }
 
   backToToday(): void {
-    this.set({ day: today(), scrollTo: this.state.mode === "timeline" ? today() : undefined });
+    if (this.state.mode === "timeline") this.set({ scrollTo: today() });
+    else this.set({ day: today() });
   }
 
   /** Redraws after a zoom change, at most once a frame. */
@@ -188,80 +229,64 @@ export class ActivityView extends ItemView {
 
   context(): ViewContext {
     const p = this.plugin;
-    const zoom = p.settings.zoom;
+    const { zoom, topics, nestedTags, panelClosed } = p.settings;
     const width = (this.width || 1000) / zoom;
-    const narrow = this.width > 0 && width < NARROW_WIDTH;
-    const mode = this.state.mode;
-    let laneW = width;
-    if (hasPanel(narrow, mode, width)) laneW -= p.settings.collapsed.panel[mode as PanelView] ? RAIL_W : PANEL_W;
+    const { mode } = this.state;
+    const panel: PanelView = mode === "timeline" ? "timeline" : "day";
     return {
       host: this.rootEl ?? this.contentEl,
       index: p.getIndex(),
-      lanes: p.resolveLanes(p.settings.laneSource, lanesThatFit(narrow, laneW)),
-      source: p.settings.laneSource,
-      match: p.laneMatch(),
+      source: topics,
+      nested: nestedTags,
       vault: p.vaultSize(),
       zoom,
       setZoom: (z) => p.setZoom(z),
       today: today(),
-      narrow,
       width,
+      room: roomFor(width),
       state: this.state,
       trackingStart: p.log.data.trackingStart,
-      hasEstimates: p.log.records.some((r) => r.est),
       showFirstRun: !p.settings.estimatedOffered,
       mergeMinutes: p.settings.mergeMinutes,
-      privacy: p.settings.privacy,
       totalNotes: this.app.vault.getMarkdownFiles().length,
-      collapsed: p.settings.collapsed,
-      setCollapsed: (part, closed) => {
-        const m = this.state.mode;
-        if (m === "timeline" || m === "day") void p.setCollapsed(part, m, closed);
-      },
+      panelClosed: panelClosed[panel],
+      setPanelClosed: (closed) => void p.setPanelClosed(panel, closed),
       set: (patch) => this.set(patch),
-      setFilters: (patch) => this.setFilters(patch),
-      setSource: (src: LaneSource) => void p.setLaneSource(src),
+      setFilters: (patch: Partial<Filters>) => this.set({ filters: { ...this.state.filters, ...patch } }),
+      setSource: (src) => void p.setTopicSource(src),
       openPath: (path, newTab) => p.openPath(path, newTab),
       pathExists: (path) => !!this.app.vault.getAbstractFileByPath(path),
       currentPath: (path, t) => p.currentPath(path, t),
       openSettings: () => p.openSettings(),
       buildEstimated: () => void p.buildEstimatedHistory(),
       dismissFirstRun: () => void p.dismissFirstRun(),
-      openBatch: (card: Card) => this.set({ mode: "detail", day: card.day, back: this.state.mode === "detail" ? this.state.back : (this.state.mode as Exclude<Mode, "detail">), openBatches: { ...this.state.openBatches, [card.id]: 5 } }),
+      openBatch: (card: Card) => {
+        const u = card.units[0];
+        const id = u.type === "batch" ? u.id : card.id;
+        this.set({ mode: "detail", day: card.day, back: this.state.mode as Exclude<Mode, "detail">, openBatches: { ...this.state.openBatches, [id]: FIRST_FILES } });
+        this.rootEl?.querySelector(`[data-batch="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest" });
+      },
+      live: () => this.context(),
     };
   }
 
   render(): void {
     if (!this.contentEl.isConnected) return;
-    const key = `${this.state.mode}|${this.state.mode === "timeline" || this.state.mode === "heatmap" ? "" : this.state.day}`;
+    const { mode, day, scrollTo } = this.state;
+    const key = mode === "timeline" || mode === "heatmap" ? mode : `${mode}|${day}`;
     if (this.scrollEl && this.renderKey) this.scrollMemo.set(this.renderKey, this.scrollEl.scrollTop);
-    closePopovers();
-    const active = document.activeElement as HTMLInputElement | null;
-    const searchFocus = active?.classList.contains("at-search-input") && this.contentEl.contains(active) ? (active.selectionStart ?? active.value.length) : null;
-    const ctx = this.context();
-    const { root, scroll } = renderInto(this.contentEl, ctx, this.plugin.settings.look);
+    const focus = this.rootEl ? markFocus(this.rootEl) : null;
+    if (this.renderKey.split("|")[0] !== mode) closePopovers();
+    const reopen = popoverIn(this.contentEl)?.keep();
+    if (scrollTo) this.state = { ...this.state, scrollTo: undefined };
+
+    const { root, scroll } = renderInto(this.contentEl, this.context(), this.plugin.settings.look);
     this.rootEl = root;
     this.scrollEl = scroll;
-    const sameKey = key === this.renderKey;
     this.renderKey = key;
-    if (this.state.scrollTo && this.state.mode === "timeline") {
-      const target = this.state.scrollTo;
-      this.state = { ...this.state, scrollTo: undefined };
-      scrollToDay(scroll, target);
-    } else if (sameKey || this.scrollMemo.has(key)) {
-      scroll.scrollTop = this.scrollMemo.get(key) ?? 0;
-    }
-    if (searchFocus !== null) {
-      const inp = root.querySelector<HTMLInputElement>(".at-search-input");
-      if (inp) {
-        inp.focus();
-        const pos = Math.min(searchFocus, inp.value.length);
-        inp.setSelectionRange(pos, pos);
-      }
-    }
-    if (this.pendingFocus) {
-      this.pendingFocus = null;
-      if (this.state.mode === "detail" || this.state.mode === "day") root.focus?.();
-    }
+    scroll.scrollTop = this.scrollMemo.get(key) ?? 0;
+    reopen?.(root);
+    if (focus) restoreFocus(root, focus);
+    if (scrollTo && mode === "timeline") scrollToDay(scroll, scrollTo, this.plugin.settings.zoom);
   }
 }

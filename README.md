@@ -28,69 +28,59 @@ Vault Trail is an Obsidian desktop plugin that keeps a record of what happens in
 
 ### Timeline
 
-Days run from newest to oldest, with the date centred on the left. On a long day the date stays at the top while you scroll through its changes. Each **lane** is one tag or one top-level folder, up to 12. A lane is drawn as a violin whose width follows how busy that lane was, stronger in the last 70 days. Every change is a mark on each lane the note belongs to:
+One card per day, newest first. The heading says what the day was mostly about, taken from the tags (or folders) of the notes you wrote most in, and the line beside it sums the day up: `2 notes, 1 new, +820 −14 words, 2 tasks done`. Below are the files you changed, the largest change first:
 
-| Mark | Meaning |
-| --- | --- |
-| filled circle | created |
-| ring | edited |
-| square with a cross | deleted |
-| arrowhead | renamed or moved |
-| dashed | estimated from file dates |
+- the note's name, with **New** when it was created that day,
+- its tags or its folder,
+- a bar for the amount of change, on the same scale for every day,
+- [word counts](#word-counts) as in a code diff: green for added, red for removed.
 
-Mark size follows the amount of change, scaled to your own vault. The card on the right gives the note's name, its [word counts](#word-counts) (green `+338` added, red `−18` removed), the rest of the change such as `2 tasks done · +2 links`, and its tags as small dots. Days with many changes can be folded with the triangle by the date, and older days load as you scroll. A card for a note that was later renamed or moved opens the note where it is now; a card for a note that is no longer in the vault is struck through. A note renamed within the merge interval after it was created (a new "Untitled" note given its name) shows as one new note under its final name.
+Moves, renames and deletions come after what was written, with a few words in place of the counts (`Renamed from Buffers`). Ten or more changes of one kind in a row are one line, such as `42 notes moved`. A day with more than six files shows the four largest; **Show … smaller changes** opens the rest. Older days load as you scroll.
+
+A note that was later renamed or moved opens where it is now; one that is no longer in the vault is struck through. A note renamed within the merge interval after it was created (a new "Untitled" note given its name) shows as one new note under its final name.
 
 ![Timeline in the main pane, light](docs/screenshots/timeline-light.png)
 
 ### Summary panel
 
-In the main pane, Timeline and Day view have a panel on the right:
+In a pane at least 900 px wide, Timeline and Day view have a panel on the right:
 
 - **Total notes:** the Markdown notes in the vault right now.
-- **Vault size:** the size of all files Obsidian sees in the vault (not its settings folder) in GB, with a bar and a row for each kind of file: Notes, Images, PDF, Audio, Video, Canvas and bases, and Other, each with its size and share. 1 GB = 1,000,000,000 bytes.
-- **By event:** counts of Created, Edited, Deleted, Renamed / moved and Batch, each with its own colour. In the timeline these follow the current search and filters; in Day view they cover that day.
-- **Lanes:** the Tags / Folders switch and each lane's count.
-- **Legend.**
+- **Topics:** the **Tags / Folders** switch and how many files each tag or folder has. Press one to see only its files.
+- **Events:** counts of Created, Edited, Deleted, Renamed or moved, and Batch.
+- **Vault size:** the size of all files Obsidian sees in the vault (not its settings folder) in GB, with a bar and a row for each kind of file: Notes, Images, PDF, Audio, Video, Canvas and bases, and Other. 1 GB = 1,000,000,000 bytes.
 
-The **›** button folds the panel into a narrow strip that keeps the numbers, and the lane header above the lanes folds into a row of coloured dots. Both are remembered per view.
-
-![Panel and lane header folded](docs/screenshots/timeline-collapsed.png)
+Beside the timeline, topics and events follow the current search and filters; in Day view they cover that day. The **›** button folds the panel away, remembered per view.
 
 ### Day view
 
-One day on an hour axis with the same lanes. Quiet hours fold into one row, and an edit session is drawn as a capsule as long as the session. An hour with more cards than fit grows taller, so the lanes run as far as the cards; time on the axis is relative.
+One day, in either of two forms. Days open in the one you used last.
 
-![Day view](docs/screenshots/day-view.png)
+**Hours** puts each file on an hour axis with a bar for every stretch of work on it, so you can see when you did what. The axis covers the hours in which something happened.
+
+![Day view, hours](docs/screenshots/day-view.png)
+
+**Detail** has the day's figures (events, files, words, tasks, links, tags, edit sessions and the current streak) and every event in time order. Batches open a few files at a time.
+
+![Day view, detail](docs/screenshots/day-detail.png)
 
 ### Heatmap
 
-One square per day, with 7 days, 30 days, 90 days, Year, YTD and **Custom** spans (Custom asks for a From and a To day, up to five years apart) (weeks start on Sunday) and six metrics: Total activity, Files touched, Words added, Edit sessions, Create / delete / rename and Tasks completed. Hover for a summary of the day; click to open it.
+One square per day, with 7 days, 30 days, 90 days, Year, YTD and **Custom** spans (weeks start on Sunday; Custom asks for a From and a To day, up to five years apart) and six metrics: Total activity, Files touched, Words added, Edit sessions, Create / delete / rename and Tasks completed. Hover for a summary of the day; click to open it.
 
 ![Heatmap, year](docs/screenshots/heatmap-year.png)
 
 ![Heatmap, 90 days, light](docs/screenshots/heatmap-90-light.png)
 
-### Day detail
+### Jump to a day
 
-Every event of one day in time order, with word, task, link and tag changes. Batch operations (for example moving a folder of 42 notes) fold into one group you can open. Stat tiles and the current streak sit on top.
+The calendar marks each day with activity with a dot; a larger dot means more files changed.
 
-![Day detail](docs/screenshots/day-detail.png)
-
-### Jump to date
-
-Each day with activity shows a circle sized by how many notes changed that day.
-
-![Jump to date](docs/screenshots/jump-to-date.png)
+![Jump to a day](docs/screenshots/jump-to-date.png)
 
 ### Sidebar
 
-Everything also works in a narrow right sidebar (about 320–400 px). There the summary panel is left out and the controls fit on one row, so the lanes and cards keep most of the height:
-
-- The view buttons are icons: Timeline, Day view and Heatmap.
-- **Search** opens the search field; closing it clears the search.
-- **Filters** opens a sheet with the Tags, Folders and Events menus, the Tags / Folders lane switch, zoom and the legend. A small number on the button counts the active filters.
-- The lane header starts collapsed to a row of coloured dots. Use the arrow at its right end to open the bar charts; the sidebar remembers this apart from the wide view.
-- Day view keeps the date and its arrows on a second row; its lane switch, zoom and legend are under **Lanes and legend**. In the heatmap, the metric and zoom are under **Metric and zoom**.
+Everything also works in a narrow sidebar (from about 260 px). There the summary panel is left out and the controls fit on one row: the views, search and filters are icons, and **View options** (⋯) has the topics switch, zoom and settings.
 
 <img src="docs/screenshots/sidebar.png" alt="Timeline in the sidebar" width="360">
 
@@ -124,8 +114,8 @@ BRAT can then keep it up to date.
   - Open day view
   - Open heatmap
   - Back to today
-  - Jump to date
-  - Search file names
+  - Jump to a day
+  - Search note names
   - Zoom in, Zoom out, Reset zoom
 
 You can give any of them a hotkey in Settings → Hotkeys. The view itself has no single-letter shortcuts.
@@ -133,38 +123,30 @@ You can give any of them a hotkey in Settings → Hotkeys. The view itself has n
 ### Moving around
 
 - **Timeline / Day / Heatmap** switch views at the top left.
-- Click a card to open the note (Ctrl/Cmd-click or Shift+Enter opens it in a new tab). Click a date to open its Day detail.
-- **Back to today** and **Jump to date** move through the timeline; in Day view, ‹ › change the day.
+- Click a file to open the note (Ctrl/Cmd-click or Shift+Enter opens it in a new tab). Click a date to open that day.
+- **Back to today** and **Jump to a day** move through the timeline; in Day view, ‹ › change the day.
 - **Zoom:** the **− 100% +** control at the top right zooms the Vault Trail view only, not the rest of Obsidian (50% to 200%). Ctrl + mouse wheel (Cmd + wheel on a Mac) or a trackpad pinch over the view does the same, and clicking the percentage goes back to 100%. The zoom is remembered.
-- Keyboard: ↑/↓ move between cards, Enter opens, Esc leaves the list; ←/→ change day in Day view and Day detail; arrows, Home/End and Enter in the heatmap.
+- Keyboard: ↑/↓ move between files, Enter opens; ←/→ change the day in Day view and Esc goes back; arrows, Home/End and Enter in the heatmap.
 
 ### Search and filters
 
-- **Search file names** narrows the timeline to matching notes.
-- **Tags**, **Folders** and **Events** menus filter by tag, top-level folder, event type, or hide estimated entries. Active filters show as chips under the toolbar, with **Clear all**.
-- Clicking a lane's header filters by that lane.
+- **Search note names** narrows the timeline to matching notes, over the whole history.
+- The **Tags**, **Folders** and **Events** menus filter by tag, top-level folder or kind of change, and can hide estimated entries. In a narrower pane they are together behind one button. Filters in use show above the timeline, with **Clear all**.
+- Pressing a topic in the summary panel filters by it.
 
-### Lanes by tag or folder
+### Topics: tags or folders
 
-Lanes stand for tags or for top-level folders. Switch between them in the summary panel (or the sidebar's Filters sheet, or Settings).
+What a day was about, and what the summary panel counts, comes from the tags of your notes or from their top-level folders. Switch in the summary panel, behind the filter button or **View options** in a narrower pane, or in Settings. Notes without a tag count as **No tag**, notes outside any folder as **Vault root**.
 
-- In tag mode, notes without any tag can have their own **No tag** lane.
-- In folder mode, notes outside any folder go to a **Vault root** lane.
-- A note with several lane tags gets a mark on every matching lane.
-- **Choose lanes** in Settings is **Auto**, **Mixed** or **Manual**:
-  - **Auto** (the default): Vault Trail picks every lane: the tags or folders with the most changes in the last 90 days, then the ones on the most notes. It shows up to **Most lanes** (8 to start, up to 12) and fewer when the pane is narrow, so the lanes always fit.
-  - **Mixed:** the lanes you pin always show, in your order and colours, and Auto picks the rest up to **Most lanes**. In a narrow pane Auto's lanes go first.
-  - **Manual:** you keep a list of up to 12, in your order and colours. Switching to Manual starts from what Auto shows.
-- Lane colours: pick a preset or type any hex colour, such as `#56B4E9`. Neutral grey is kept for the **No tag** lane, so tag lanes never get it.
-- **Include nested tags** (off by default): with it off, `#test`, `#test/test1` and `#test/test2` are three separate tags. With it on, a lane for `#test` also counts `#test/test1` and `#test/test2`, and filtering by `#test` keeps them too. In Auto mode a tag and its nested tags don't both get a lane.
+**Include nested tags** in Settings is off by default: `#test`, `#test/test1` and `#test/test2` are then three separate tags. With it on, `#test` also stands for the other two, in topics and in filters.
 
 ### Estimated history
 
-Vault Trail can only record what happens while it is running. On first start it offers to build **estimated history** from each note's creation and last-modified dates, so earlier days aren't empty. Estimated entries are drawn dashed, have no word or task counts, and sit below a "Tracking started" line. You can build it again later from Settings.
+Vault Trail can only record what happens while it is running. On first start it offers to build **estimated history** from each note's creation and last-modified dates, so earlier days aren't empty. Estimated entries have no word or task counts. The timeline says from which day on they are estimated, and the heatmap draws those days dashed. You can build it again later from Settings.
 
 ### Privacy mode
 
-With privacy mode on, new events are recorded without file names or paths; cards show the lane and the kind of change only. A setting chooses whether turning it on also removes names from records you already have (this can't be undone).
+With privacy mode on, new events are recorded without file names or paths; a change then shows only its top-level folder, its tags, the kind of change and its counts. A setting chooses whether turning it on also removes names from records you already have (this can't be undone).
 
 ### Export
 
@@ -174,8 +156,8 @@ Settings → Data → **Export JSON** or **Export CSV** saves every recorded and
 
 ![Settings](docs/screenshots/settings.png)
 
-- **Look:** *composed* (the plugin's own colours and type, the default) or *Follow Obsidian theme* (your theme's colours and fonts). Light and dark always follow Obsidian.
-- **Lanes:** lane source (tags or top-level folders); **Choose lanes** Auto, Mixed or Manual; **Most lanes** for Auto and Mixed; **Include nested tags**; and in Mixed or Manual mode the lane list: up to 12, drag to reorder, pick a preset or any hex colour.
+- **Look:** *Vault Trail* (the plugin's own colours and shapes, the default) or *Obsidian theme* (your theme's colours and fonts). Light and dark always follow Obsidian. The Vault Trail look is made for the fonts Google Sans Flex and Chiron GoRound TC. They are not part of the plugin; without them on your device it uses the system font.
+- **Topics:** from tags or from top-level folders, and **Include nested tags**.
 - **Exclusions:** folders and tags whose notes are not recorded.
 - **Recording:** the edit-session merge interval (default 10 minutes) and privacy mode.
 - **Data:** build estimated history, export JSON / CSV, clear history.
@@ -193,11 +175,11 @@ Vault Trail keeps its own log from Obsidian's live file events. It does **not** 
 | Edit session | saves to one note closer together than the merge interval | one entry with a start and end time |
 | Batch | 10 or more changes of one kind with no gap over 30 seconds, or 3 or more changes to notes not open in the editor (Sync or another app) | one group you can open |
 
-Changes made while Obsidian was closed show up when it next opens, as one edit per note at the note's modified time. Links that Obsidian rewrites in other notes right after a rename are counted on the rename ("3 links updated") rather than as separate edits.
+Changes made while Obsidian was closed show up when it next opens, as one edit per note at the note's modified time. Links that Obsidian rewrites in other notes right after a rename are counted on the rename ("3 links updated in other notes") rather than as separate edits.
 
 ## Word counts
 
-Created, edited and deleted events start their summary with git-style word counts: green **+N** for words added and red **−N** for words removed, on timeline cards, in Day view and in Day detail. A changed word counts as one removed and one added. Words are counted like Obsidian's word count, except that each Chinese, Japanese or Korean character counts as one word, so notes in those languages get useful numbers. A new note shows `+N −0`, a deleted one `+0 −N` (the words it had). Renames, moves and batches show none.
+Created and edited files have word counts as in a code diff: green **+N** for words added and red **−N** for words removed. A changed word counts as one removed and one added. Words are counted like Obsidian's word count, except that each Chinese, Japanese or Korean character counts as one word, so notes in those languages get useful numbers. Renames and moves have none, and a deleted note says how many words it had.
 
 **These numbers are approximate, on purpose.** Telling words added from words removed needs the text from before the change. Vault Trail does not keep copies of your notes to get it:
 

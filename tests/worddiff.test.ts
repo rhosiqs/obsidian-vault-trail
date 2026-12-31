@@ -133,8 +133,8 @@ describe("exact and net counts in the log", () => {
 
   it("draws green and red counts for an exact diff", () => {
     const el = diffEl({ add: 640, del: 14, exact: true });
-    expect(el.querySelector(".at-diff-add")?.textContent).toBe("+640");
-    expect(el.querySelector(".at-diff-del")?.textContent).toBe("−14");
+    expect(el.querySelector(".at-add")?.textContent).toBe("+640");
+    expect(el.querySelector(".at-del")?.textContent).toBe("−14");
     expect(el.getAttribute("title")).toBe("640 words added, 14 removed");
   });
 });

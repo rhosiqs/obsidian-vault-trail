@@ -56,36 +56,22 @@ export interface ActivityRecord {
   wordsExact?: boolean;
 }
 
-export type LaneSource = "tags" | "folders";
-/**
- * How lanes are chosen: all by the plugin from recent activity, your pinned lanes with the rest
- * picked by the plugin, or only the list in Settings.
- */
-export type LaneMode = "auto" | "mixed" | "manual";
-export type Look = "composed" | "obsidian";
+/** What a day's topics are: its notes' tags, or their top-level folders. */
+export type TopicSource = "tags" | "folders";
+/** The plugin's own look (the loam design system), or the installed theme's colours and font. */
+export type Look = "loam" | "obsidian";
 export type PrivacyScope = "new" | "all";
 
-export interface LaneDef {
-  /** "#tag" in tag mode, folder name (or "" for Vault root) in folder mode. */
-  key: string;
-  /** Custom hex colour; falls back to the preset for the lane's position. */
-  color?: string;
-}
+/** Views with a summary panel. */
+export type PanelView = "timeline" | "day";
 
 export interface Settings {
   look: Look;
-  laneSource: LaneSource;
-  /** How lanes are chosen, per source. */
-  laneMode: Record<LaneSource, LaneMode>;
-  /** Most lanes Auto mode shows; it shows fewer when the pane is narrow. */
-  autoMax: number;
-  /** A lane for #a also counts nested tags such as #a/b. */
+  topics: TopicSource;
+  /** #a also stands for its nested tags such as #a/b, in filters and topics. */
   nestedTags: boolean;
   /** Zoom of the Vault Trail view, 1 = 100%. */
   zoom: number;
-  /** Chosen lanes per source, used in manual mode. */
-  tagLanes: LaneDef[];
-  folderLanes: LaneDef[];
   excludedFolders: string[];
   excludedTags: string[];
   mergeMinutes: number;
@@ -93,39 +79,22 @@ export interface Settings {
   privacyScope: PrivacyScope;
   /** First-run offer of estimated history has been answered. */
   estimatedOffered: boolean;
-  /** Collapsed panels, remembered per view. */
-  collapsed: Collapsed;
+  /** Whether the summary panel is folded away, remembered per view. */
+  panelClosed: Record<PanelView, boolean>;
 }
-
-export type PanelView = "timeline" | "day";
-export interface Collapsed {
-  panel: Record<PanelView, boolean>;
-  laneHeader: Record<PanelView, boolean>;
-  /** Lane header in the sidebar, where it starts collapsed. */
-  laneHeaderSide: Record<PanelView, boolean>;
-}
-export const DEFAULT_COLLAPSED: Collapsed = {
-  panel: { timeline: false, day: false },
-  laneHeader: { timeline: false, day: false },
-  laneHeaderSide: { timeline: true, day: true },
-};
 
 export const DEFAULT_SETTINGS: Settings = {
-  look: "composed",
-  laneSource: "tags",
-  laneMode: { tags: "auto", folders: "auto" },
-  autoMax: 8,
+  look: "loam",
+  topics: "tags",
   nestedTags: false,
   zoom: 1,
-  tagLanes: [],
-  folderLanes: [],
   excludedFolders: [],
   excludedTags: [],
   mergeMinutes: 10,
   privacy: false,
   privacyScope: "new",
   estimatedOffered: false,
-  collapsed: DEFAULT_COLLAPSED,
+  panelClosed: { timeline: false, day: false },
 };
 
 export interface SnapshotEntry extends FileStats {
@@ -144,6 +113,5 @@ export interface LogData {
   snapshots: Record<string, SnapshotEntry>;
 }
 
-export const MAX_LANES = 12;
 export const ZOOM_MIN = 0.5;
 export const ZOOM_MAX = 2;

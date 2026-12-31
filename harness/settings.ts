@@ -1,4 +1,3 @@
-import { DayIndex } from "../src/model";
 import { SettingsTab } from "../src/settings-tab";
 import { DEFAULT_SETTINGS, type Settings } from "../src/types";
 import { sampleRecords } from "../tests/fixtures";
@@ -7,16 +6,12 @@ const params = new URLSearchParams(location.search);
 const records = sampleRecords(new Date().toISOString().slice(0, 10)).records;
 const settings: Settings = {
   ...DEFAULT_SETTINGS,
-  look: (params.get("look") as "composed") ?? "composed",
   excludedFolders: ["Templates/", "Archive/Private/"],
   excludedTags: ["#draft"],
 };
-const lanes = ["#reading", "#exp", "#method", "#project/long-nested-name", "#thesis", "#data", "#idea", ""];
 const plugin = {
   settings,
   log: { records },
-  getIndex: () => new DayIndex(records),
-  laneDefs: () => lanes.map((key) => ({ key })),
   saveSettings: async () => {},
   setPrivacy: async () => {},
   buildEstimatedHistory: async () => {},

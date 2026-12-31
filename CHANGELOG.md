@@ -4,6 +4,28 @@ All notable changes to Vault Trail. Each release on GitHub carries its section o
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.3.0] - 2026-12-31
+
+### Changed
+
+- **The timeline is now a list of days instead of lanes.** Each day is one card: what the day was mostly about, one line with its notes, words and finished tasks, and every file you changed with its tags, a bar and its word counts. The largest change comes first. A day with more than six files shows the four largest until you ask for the rest.
+- **Day view** has the same files on an hour axis, one row per file, with a bar for each stretch of work. A switch at the top goes from **Hours** to **Detail** (the eight figures and every event), and days open the way you used last.
+- Words added are green and words removed red everywhere, in two columns that line up, like a code diff.
+- New default look, **Vault Trail**, in light and dark, with larger text: nothing in the view is smaller than 15 px. The look that follows your Obsidian theme is still there.
+- Search and filters now cover the whole history at once, not only the days loaded so far.
+- Menus and the calendar stay open when a note is saved in the background, and a word typed with an input method (Zhuyin, Pinyin, Kana) is no longer cut off in the search field.
+- In a sidebar, **View options** (⋯) holds the topics switch, zoom and settings.
+- The filter **Edited** also finds notes that were created and then edited on the same day.
+- Commands are now called **Jump to a day** and **Search note names**. Hotkeys you set for them stay.
+
+### Added
+
+- **Topics:** what a day was about comes from the tags of its notes or from their top-level folders. Switch between them in the summary panel; press a topic there to see only its files.
+
+### Removed
+
+- Lanes, with everything that belonged to them: violins, the lane header, the legend, lane colours, Auto, Mixed and Manual lanes, and Most lanes. Lane lists and colours you had set are dropped the first time settings are saved. Your recorded history is not touched.
+
 ## [1.2.0] - 2026-12-22
 
 ### Added

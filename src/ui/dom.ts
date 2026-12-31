@@ -54,13 +54,9 @@ export function s<K extends keyof SVGElementTagNameMap>(tag: K, a?: Attrs | null
   return node;
 }
 
-export function clear(node: Element): void {
-  while (node.firstChild) node.removeChild(node.firstChild);
-}
-
-/** Stroke icon on a 16-unit grid. */
-export function icon(d: string, size = 14, cls = "at-icon"): SVGSVGElement {
-  return s("svg", { cls, attr: { width: size, height: size, viewBox: "0 0 16 16", "aria-hidden": "true" } }, s("path", { attr: { d } }));
+/** Stroke icon on a 24-unit grid. */
+export function icon(d: string, size = 18, cls = "at-icon"): SVGSVGElement {
+  return s("svg", { cls, attr: { width: size, height: size, viewBox: "0 0 24 24", "aria-hidden": "true" } }, s("path", { attr: { d } }));
 }
 
 /**

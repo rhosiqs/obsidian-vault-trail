@@ -1,61 +1,70 @@
-import { addDays, dayKey, isDayKey, monthLabel, parseDay } from "../dates";
+import { addDays, dayKey, dayMonth, isDayKey, monthLabel, parseDay, plural } from "../dates";
 import { h, icon } from "./dom";
 import { I } from "./icons";
-import { menuTitle, Popover } from "./menu";
+import { Popover } from "./menu";
 
 export interface DatePickerOptions {
   title: string;
+  /** Name of the button that opens it. */
+  key: string;
   value: string;
   today: string;
-  /** Notes changed that day; a batch counts its files. 0 means no activity. */
+  /** Files changed that day; a batch counts its files. 0 means no activity. */
   notes: (day: string) => number;
   onPick: (day: string) => void;
 }
 
-/** Diameter of the activity circle behind a day number: square-root scale, 11 to 28 px. */
-export function circleSize(n: number, monthMax: number): number {
-  if (n <= 0) return 0;
-  return Math.max(11, Math.min(28, Math.round(9 + 19 * Math.sqrt(n / Math.max(1, monthMax)))));
+/** Diameter of the dot under a day with activity: small, medium or large, in px. */
+export function dotSize(n: number): number {
+  return n <= 0 ? 0 : n > 8 ? 8 : n > 3 ? 6 : 4;
 }
 
-/** Month calendar with activity circles, a typed date field and a Today link. */
+/** Month calendar with activity dots, a typed date field and a Today button. */
 export function openDatePicker(host: HTMLElement, anchor: HTMLElement, o: DatePickerOptions): Popover {
   let sel = o.value;
   let month = sel.slice(0, 7);
   let pop: Popover | null = null;
-  const input = h("input", { cls: "at-mono at-date-input", attr: { "aria-label": "Date, year-month-day", value: sel, type: "text", spellcheck: "false" } });
-  const title = h("div", { cls: "at-cal-month" });
-  const grid = h("div", { cls: "at-cal-grid", attr: { role: "grid", "aria-label": "Calendar" } });
+  const input = h("input", { cls: "at-field", attr: { "aria-label": "Day, written as year-month-day", value: sel, type: "text", spellcheck: "false" } });
+  const title = h("b", { attr: { "aria-live": "polite" } });
+  const grid = h("div", { cls: "at-cal-grid", attr: { role: "group", "aria-label": "Days" } });
 
   const pick = (d: string): void => {
+    if (d > o.today) d = o.today;
     pop?.close(true);
     o.onPick(d);
   };
 
+  const shiftMonth = (n: number): void => {
+    const d = parseDay(month + "-01");
+    month = dayKey(new Date(d.getFullYear(), d.getMonth() + n, 1)).slice(0, 7);
+    render();
+  };
+  const prev = h("button", { cls: "at-icon-btn", attr: { type: "button", "aria-label": "Previous month", title: "Previous month" }, on: { click: () => shiftMonth(-1) } }, icon(I.left));
+  const next = h("button", { cls: "at-icon-btn", attr: { type: "button", "aria-label": "Next month", title: "Next month" }, on: { click: () => shiftMonth(1) } }, icon(I.right));
+
   const render = (focusDay?: string): void => {
     title.textContent = monthLabel(month);
+    next.disabled = month >= o.today.slice(0, 7);
     grid.replaceChildren();
-    for (const w of ["S", "M", "T", "W", "T", "F", "S"]) grid.appendChild(h("div", { cls: "at-cal-wd", text: w, attr: { "aria-hidden": "true" } }));
+    for (const w of ["S", "M", "T", "W", "T", "F", "S"]) grid.appendChild(h("span", { cls: "at-cal-weekday", text: w, attr: { "aria-hidden": "true" } }));
     const first = parseDay(month + "-01");
-    const lead = first.getDay();
-    for (let i = 0; i < lead; i++) grid.appendChild(h("span", { cls: "at-cal-blank" }));
+    for (let i = 0; i < first.getDay(); i++) grid.appendChild(h("span"));
     const daysIn = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
-    const counts: number[] = [];
-    for (let d = 1; d <= daysIn; d++) counts.push(o.notes(`${month}-${String(d).padStart(2, "0")}`));
-    const max = Math.max(1, ...counts);
+    // one day of the month is in the tab order; the arrow keys reach the others
+    const stop = sel.slice(0, 7) === month ? sel : `${month}-01`;
     for (let d = 1; d <= daysIn; d++) {
       const key = `${month}-${String(d).padStart(2, "0")}`;
-      const n = counts[d - 1];
-      const size = circleSize(n, max);
-      const label = n ? `${n} ${n === 1 ? "note" : "notes"}` : "no activity";
+      const n = o.notes(key);
+      const dot = dotSize(n);
+      const label = n ? `${plural(n, "file")} changed` : "no activity";
       const b = h(
         "button",
         {
-          cls: ["at-cal-day", key === sel && "is-sel", key === o.today && "is-today", key > o.today && "is-future", n > 0 && "is-active"],
-          attr: { type: "button", "data-day": key, tabindex: key === sel ? "0" : "-1", "aria-label": `${key}, ${label}`, title: label },
+          cls: ["at-cal-day", key === o.today && "is-today", !n && "is-quiet"],
+          attr: { type: "button", "data-day": key, tabindex: key === stop ? "0" : "-1", disabled: key > o.today, "aria-pressed": String(key === sel), "aria-label": `${dayMonth(key)}, ${label}`, title: n ? label : null },
         },
-        size ? h("span", { cls: "at-cal-circle", attr: { "aria-hidden": "true" }, style: { width: size, height: size } }) : null,
-        h("span", { cls: "at-cal-num", text: String(d) }),
+        String(d),
+        dot ? h("i", { attr: { "aria-hidden": "true" }, style: { width: dot, height: dot } }) : null,
       );
       b.addEventListener("click", () => pick(key));
       grid.appendChild(b);
@@ -65,69 +74,42 @@ export function openDatePicker(host: HTMLElement, anchor: HTMLElement, o: DatePi
 
   grid.addEventListener("keydown", (ev) => {
     const cur = (document.activeElement as HTMLElement | null)?.dataset?.day;
-    if (!cur) return;
     const step: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
-    if (ev.key in step) {
-      ev.preventDefault();
-      const next = addDays(cur, step[ev.key]);
-      sel = next;
-      input.value = next;
-      if (next.slice(0, 7) !== month) month = next.slice(0, 7);
-      render(next);
-    }
+    if (!cur || !(ev.key in step)) return;
+    ev.preventDefault();
+    const to = addDays(cur, step[ev.key]);
+    if (to > o.today) return;
+    sel = to;
+    input.value = to;
+    month = to.slice(0, 7);
+    render(to);
   });
-
-  const shiftMonth = (n: number): void => {
-    const d = parseDay(month + "-01");
-    month = dayKey(new Date(d.getFullYear(), d.getMonth() + n, 1)).slice(0, 7);
-    render();
-  };
 
   input.addEventListener("keydown", (ev) => {
-    if (ev.key === "Enter") {
-      ev.preventDefault();
-      const v = input.value.trim();
-      if (isDayKey(v)) pick(v);
-      else input.classList.add("is-invalid");
-    }
+    if (ev.key !== "Enter") return;
+    ev.preventDefault();
+    const v = input.value.trim();
+    if (isDayKey(v)) pick(v);
+    else input.setAttribute("aria-invalid", "true");
   });
   input.addEventListener("input", () => {
-    input.classList.remove("is-invalid");
+    input.removeAttribute("aria-invalid");
     const v = input.value.trim();
-    if (isDayKey(v)) {
-      sel = v;
-      month = v.slice(0, 7);
-      render();
-    }
+    if (!isDayKey(v)) return;
+    sel = v;
+    month = v.slice(0, 7);
+    render();
   });
 
   render();
   const content = h(
     "div",
     { cls: "at-cal" },
-    menuTitle(o.title),
-    h("label", { cls: "at-pop-find is-accent" }, icon(I.calendar, 12), input),
-    h(
-      "div",
-      { cls: "at-cal-head" },
-      h("button", { cls: "at-icon-btn is-small", attr: { type: "button", "aria-label": "Previous month" }, on: { click: () => shiftMonth(-1) } }, icon(I.left)),
-      title,
-      h("button", { cls: "at-icon-btn is-small", attr: { type: "button", "aria-label": "Next month" }, on: { click: () => shiftMonth(1) } }, icon(I.right)),
-    ),
+    h("div", { cls: "at-cal-head" }, title, prev, next),
     grid,
-    h(
-      "div",
-      { cls: "at-pop-foot" },
-      h("button", { cls: "at-link", attr: { type: "button" }, text: "Today", on: { click: () => pick(o.today) } }),
-      h(
-        "span",
-        { cls: "at-cal-key" },
-        h("span", { cls: "at-cal-circle is-sample", style: { width: 6, height: 6 } }),
-        h("span", { cls: "at-cal-circle is-sample", style: { width: 11, height: 11 } }),
-        "notes that day",
-      ),
-    ),
+    h("p", { cls: "at-help", text: "A larger dot means more files changed." }),
+    h("div", { cls: "at-cal-foot" }, input, h("button", { cls: "at-btn", attr: { type: "button" }, text: "Today", on: { click: () => pick(o.today) } })),
   );
-  pop = new Popover(host, anchor, content, { label: o.title, role: "dialog", width: 256, focus: () => input });
+  pop = new Popover(host, anchor, content, { label: o.title, key: o.key, role: "dialog", width: 280, focus: () => grid.querySelector<HTMLElement>('[tabindex="0"]') });
   return pop;
 }

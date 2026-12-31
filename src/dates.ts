@@ -62,33 +62,35 @@ export function monthLabel(key: string): string {
   return `${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
 }
 
-/** "Tuesday, December 15, 2026" */
-export function longDate(key: string): string {
-  const d = parseDay(key);
-  return `${WEEKDAYS[d.getDay()]}, ${MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
+/** The year in front of a space, or nothing when it is the same year as `ref`. */
+function otherYear(d: Date, ref: string): string {
+  return ref && d.getFullYear() === parseDay(ref).getFullYear() ? "" : ` ${d.getFullYear()}`;
 }
 
-/** "Tue, Dec 15, 2026" */
-export function mediumDate(key: string): string {
+/** "Tuesday 15 December", with the year when it is not the year of `ref`. */
+export function longDate(key: string, ref = ""): string {
   const d = parseDay(key);
-  return `${WEEKDAYS_SHORT[d.getDay()]}, ${MONTHS_SHORT[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
+  return `${WEEKDAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}${otherYear(d, ref)}`;
 }
 
-/** "Dec 15" */
-export function shortDate(key: string): string {
+/** "15 December", with the year when it is not the year of `ref`. */
+export function dayMonth(key: string, ref = ""): string {
   const d = parseDay(key);
-  return `${MONTHS_SHORT[d.getMonth()]} ${d.getDate()}`;
+  return `${d.getDate()} ${MONTHS[d.getMonth()]}${otherYear(d, ref)}`;
 }
 
-/** "Dec 7–12", "Oct 30 – Nov 4", "Dec 19" */
-export function dateRange(from: string, to: string): string {
-  if (from === to) return shortDate(from);
-  const a = parseDay(from);
-  const b = parseDay(to);
-  if (a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear()) {
-    return `${MONTHS_SHORT[a.getMonth()]} ${a.getDate()}–${b.getDate()}`;
-  }
-  return `${shortDate(from)} – ${shortDate(to)}`;
+/** "15 Dec", with the year when it is not the year of `ref`. */
+export function shortDate(key: string, ref = ""): string {
+  const d = parseDay(key);
+  return `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}${otherYear(d, ref)}`;
+}
+
+/** "7 Dec to 12 Dec". Years are written when the days are not all in the year of `ref`. */
+export function dateRange(from: string, to: string, ref: string, write = shortDate): string {
+  if (from === to) return write(from, ref);
+  const sameYear = from.slice(0, 4) === to.slice(0, 4);
+  // one year for both ends is enough when they share it
+  return `${write(from, sameYear ? from : "")} to ${write(to, sameYear ? ref : "")}`;
 }
 
 /** "09:40" */

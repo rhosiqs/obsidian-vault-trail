@@ -1,41 +1,56 @@
-import { DEFAULT_COLLAPSED, type Collapsed } from "../src/types";
-import { today } from "../src/dates";
+import { addDays, parseDay, today } from "../src/dates";
 import { DayIndex } from "../src/model";
+import { clampZoom } from "../src/settings";
+import { emptyDelta } from "../src/stats";
+import { popoverIn } from "../src/ui/menu";
 import { initialState, renderInto } from "../src/view";
-import type { UIState, ViewContext } from "../src/views/context";
+import { roomFor, type UIState, type ViewContext } from "../src/views/context";
+import { FIRST_FILES } from "../src/views/daydetail";
+import { scrollToDay } from "../src/views/timeline";
 import { sampleRecords } from "../tests/fixtures";
 
-const LANES = ["#reading", "#exp", "#method", "#project/long-nested-name", "#thesis", "#data", "#idea", ""].map((k, i) => ({ key: k, label: k || "No tag", color: `var(--at-lane-${i + 1})` }));
+/* Draws the view with sample records, for screenshots. Parameters: w, h, look, state, src, zoom, closed, empty, first, nested, gone, many (days with 20 more records each, to time a large history). */
 const params = new URLSearchParams(location.search);
-const TODAY = today();
+const TODAY = params.get("today") ?? today();
 const data = params.get("empty") ? { records: [], trackingStart: Date.now() } : sampleRecords(TODAY);
-if (params.get("busy")) {
-  const base = new Date(); base.setHours(0, 0, 0, 0);
-  for (let i = 0; i < 30; i++) data.records.push({ id: "busyday" + i, t: base.getTime() - 4 * 86400000 + 8 * 3600000 + i * 900000, kind: i % 3 ? "edited" : "created", path: `Daily/2025-01-${String(i + 1).padStart(2, "0")}.md`, folder: "Daily", tags: i % 2 ? ["#idea"] : [], est: true });
-  data.records.sort((a, b) => a.t - b.t);
-}
-const narrow = params.get("w") === "360";
+for (let d = Number(params.get("many") ?? 0); d > 0; d--)
+  for (let i = 0; i < 20; i++) {
+    const t = parseDay(addDays(TODAY, -d)).getTime() + (9 * 60 + i * 23) * 60_000;
+    data.records.push({ id: `m${d}-${i}`, t, kind: i % 5 ? "edited" : "created", path: `Notes/${(d * 7 + i) % 900}.md`, folder: "Notes", tags: [`#t${i % 7}`, `#u${d % 40}`], delta: { ...emptyDelta(), wordsAdded: 10 + ((d * i) % 300), wordsRemoved: i % 9 }, wordsExact: true });
+  }
+if (params.get("many")) data.records.sort((a, b) => a.t - b.t);
 const width = Number(params.get("w") ?? 1280);
 const container = document.getElementById("app") as HTMLElement;
 container.style.width = `${width}px`;
 container.style.height = `${Number(params.get("h") ?? 900)}px`;
-let collapsed: Collapsed = JSON.parse(params.get("collapsed") ?? "null") ?? DEFAULT_COLLAPSED;
 let zoom = Number(params.get("zoom") ?? 1);
-let state: UIState = { ...initialState(), ...(JSON.parse(params.get("state") ?? "{}") as Partial<UIState>) };
-const index = new DayIndex(data.records);
-function render(): void {
-  const ctx: ViewContext = {
-    host: container, index, lanes: LANES, source: (params.get("src") as "tags") ?? "tags", match: (params.get("src") as "tags") ?? "tags", today: TODAY, narrow, width: width / zoom, state,
-    vault: { total: 2_480_000_000, parts: [{ key: "images", label: "Images", bytes: 1_510_000_000, files: 912 }, { key: "pdf", label: "PDF", bytes: 520_000_000, files: 64 }, { key: "notes", label: "Notes", bytes: 310_000_000, files: 1284 }, { key: "canvas", label: "Canvas and bases", bytes: 40_000_000, files: 12 }, { key: "other", label: "Other", bytes: 100_000_000, files: 37 }] }, zoom, setZoom: (z) => { zoom = Math.round(Math.max(0.5, Math.min(2, z)) * 100) / 100; render(); },
-    trackingStart: data.trackingStart, hasEstimates: data.records.some((r) => r.est), showFirstRun: !!params.get("first"),
-    mergeMinutes: 10, privacy: false, totalNotes: 1284, collapsed,
-    setCollapsed: (part, closed) => { const v = state.mode === "day" ? "day" : "timeline"; collapsed = { ...collapsed, [part]: { ...collapsed[part], [v]: closed } }; render(); },
-    set: (p) => { state = { ...state, ...p }; render(); },
+let source: "tags" | "folders" = params.get("src") === "folders" ? "folders" : "tags";
+let panelClosed = !!params.get("closed");
+let state: UIState = { ...initialState(), day: TODAY, ...(JSON.parse(params.get("state") ?? "{}") as Partial<UIState>) };
+let index = new DayIndex(data.records);
+
+function context(): ViewContext {
+  return {
+    host: container, index, source, nested: !!params.get("nested"), today: TODAY, width: width / zoom, room: roomFor(width / zoom), state,
+    vault: { total: 2_480_000_000, parts: [{ key: "images", label: "Images", bytes: 1_510_000_000, files: 912 }, { key: "pdf", label: "PDF", bytes: 520_000_000, files: 64 }, { key: "notes", label: "Notes", bytes: 310_000_000, files: 1284 }, { key: "canvas", label: "Canvas and bases", bytes: 40_000_000, files: 12 }, { key: "other", label: "Other", bytes: 100_000_000, files: 37 }] },
+    zoom, setZoom: (z) => { zoom = clampZoom(z); render(); },
+    trackingStart: data.trackingStart, showFirstRun: !!params.get("first"), mergeMinutes: 10, totalNotes: 1284, panelClosed,
+    setPanelClosed: (closed) => { panelClosed = closed; render(); },
+    set: (p) => { state = { ...state, ...p }; render(); if (p.searchOpen) container.querySelector<HTMLElement>(".at-search-input")?.focus(); },
     setFilters: (p) => { state = { ...state, filters: { ...state.filters, ...p } }; render(); },
-    setSource: () => {}, openPath: () => {}, pathExists: () => true, openSettings: () => {}, buildEstimated: () => {}, dismissFirstRun: () => {},
-    openBatch: (c) => { state = { ...state, mode: "detail", day: c.day, openBatches: { [c.id]: 5 } }; render(); },
+    setSource: (s) => { source = s; render(); },
+    openPath: (p, tab) => { document.title = `${tab ? "tab " : ""}${p}`; }, pathExists: (p) => p !== params.get("gone"), openSettings: () => { document.title = "settings"; }, buildEstimated: () => {}, dismissFirstRun: () => {},
+    openBatch: (c) => { const u = c.units[0]; state = { ...state, mode: "detail", day: c.day, openBatches: { [u.type === "batch" ? u.id : c.id]: FIRST_FILES } }; render(); },
+    live: context,
   };
-  renderInto(container, ctx, params.get("look") ?? "composed");
+}
+function render(): void {
+  const old = container.querySelector(".at-scroll")?.scrollTop ?? 0;
+  const reopen = popoverIn(container)?.keep();
+  const { root, scroll } = renderInto(container, context(), params.get("look") ?? "loam");
+  scroll.scrollTop = old;
+  reopen?.(root);
+  if (state.scrollTo) { const d = state.scrollTo; state = { ...state, scrollTo: undefined }; scrollToDay(scroll, d, zoom); }
 }
 render();
-(window as unknown as { ready: boolean }).ready = true;
+Object.assign(window, { ready: true, redraw: render, reindex: () => { index = new DayIndex(data.records); render(); } });

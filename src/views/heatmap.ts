@@ -1,40 +1,29 @@
-import { addDays, dateRange, dayKey, daysBetween, fmtNum, isDayKey, MONTHS_SHORT, mediumDate, parseDay, plural } from "../dates";
-import { dayStats, heatLevel, METRICS, metricValue, quartiles, type MetricId } from "../model";
+import { addDays, dateRange, dayKey, dayMonth, daysBetween, isDayKey, longDate, MONTHS_SHORT, parseDay, plural } from "../dates";
+import { dayStats, daySum, dayTopic, heatLevel, METRICS, metricValue, quartiles, type MetricId } from "../model";
+import { sumParts } from "../ui/diff";
 import { drawScale, h } from "../ui/dom";
-import { menuButton, menuTitle, openChoice, Popover } from "../ui/menu";
+import { menuButton, openChoice, opener, Popover } from "../ui/menu";
+import { segmented } from "./common";
 import type { Span, ViewContext } from "./context";
-import { segmented, settingsButton, sidebarToolbar, viewSwitch, zoomControl, zoomRow } from "./common";
-import { I } from "../ui/icons";
 
-const SPANS: { key: Span; label: string; days?: number }[] = [
-  { key: "w", label: "7 days", days: 7 },
-  { key: "m", label: "30 days", days: 30 },
-  { key: "q", label: "90 days", days: 90 },
-  { key: "y", label: "Year" },
-  { key: "ytd", label: "YTD" },
-  { key: "custom", label: "Custom" },
+type Preset = Exclude<Span, "custom">;
+
+/** Spans, with the largest cell in a wide pane and in a sidebar, where weeks run downwards. */
+const SPANS: { key: Preset; label: string; days?: number; cell: [number, number] }[] = [
+  { key: "w", label: "7 days", days: 7, cell: [52, 36] },
+  { key: "m", label: "30 days", days: 30, cell: [44, 32] },
+  { key: "q", label: "90 days", days: 90, cell: [38, 26] },
+  { key: "y", label: "Year", cell: [17, 17] },
+  { key: "ytd", label: "YTD", cell: [17, 17] },
 ];
+const MAX_WIDTH = 1680;
+const MIN_CELL = 7;
+/** Room for the month names above the cells, or the weekday initials. */
+const LABELS_TOP = 24;
 
-/** Cell size per span: [main pane, sidebar]. In the main pane cells grow so the grid fills the width. */
-const CELL: Record<Exclude<Span, "custom">, [number, number]> = { w: [52, 30], m: [44, 22], q: [38, 18], y: [17, 15], ytd: [17, 15] };
-
-/** A custom range takes the cell size of the preset span closest to its length. */
-function cellSpan(span: Span, R: HeatRange): Exclude<Span, "custom"> {
-  if (span !== "custom") return span;
-  const days = daysBetween(R.first, R.last) + 1;
-  return days <= 7 ? "w" : days <= 31 ? "m" : days <= 100 ? "q" : "y";
-}
-/** Smallest main-pane cell when the pane is too narrow for the full size. */
-const MIN_CELL = 8;
-/** Room kept for a vertical scrollbar. */
-const SCROLLBAR = 16;
-/** Horizontal room the grid does not get: pane padding, the weekday column and a safety margin. */
-const HEAT_CHROME = 24 * 2 + 44 + 12;
-
-/** Cell size that lets `weeks` columns fit in `avail` px: the span's target, smaller if needed. */
-export function fitCell(target: number, avail: number, weeks: number, gap: number): number {
-  const fit = Math.floor((avail - HEAT_CHROME + gap) / Math.max(1, weeks)) - gap;
-  return Math.max(MIN_CELL, Math.min(target, fit));
+/** Largest cell, up to `target`, with which `across` cells fit in `room` px. */
+export function fitCell(target: number, room: number, across: number, gap: number): number {
+  return Math.max(MIN_CELL, Math.min(target, Math.floor((room + gap) / Math.max(1, across)) - gap));
 }
 
 export interface HeatRange {
@@ -67,270 +56,209 @@ export function heatRange(span: Span, today: string, from?: string, to?: string)
   return { first, last, gridStart, weeks };
 }
 
-/** From and To fields for the heatmap's custom range. */
-export function openRange(ctx: ViewContext, host: HTMLElement, anchor: HTMLElement, R: HeatRange): Popover {
-  const from = h("input", { cls: "at-range-input at-mono", attr: { type: "date", "aria-label": "From", max: ctx.today, value: R.first } });
-  const to = h("input", { cls: "at-range-input at-mono", attr: { type: "date", "aria-label": "To", max: ctx.today, value: R.last } });
-  from.value = R.first;
-  to.value = R.last;
-  const err = h("div", { cls: "at-hex-err" });
+/** A custom range takes the cell size of the preset closest to its length. */
+function cellFor(span: Span, R: HeatRange): [number, number] {
+  const days = daysBetween(R.first, R.last) + 1;
+  const key = span !== "custom" ? span : days <= 7 ? "w" : days <= 31 ? "m" : days <= 100 ? "q" : "y";
+  return SPANS.find((s) => s.key === key)?.cell ?? [17, 17];
+}
+
+/** From and To fields for a custom range. */
+export function openRange(ctx: ViewContext, root: HTMLElement, anchor: HTMLElement, R: HeatRange): Popover {
+  const field = (label: string, value: string): HTMLInputElement => {
+    const i = h("input", { cls: "at-field", attr: { type: "date", "aria-label": label, max: ctx.today, value } });
+    i.value = value;
+    i.addEventListener("keydown", (ev) => {
+      if (ev.key !== "Enter") return;
+      ev.preventDefault();
+      apply();
+    });
+    return i;
+  };
+  const from = field("From", R.first);
+  const to = field("To", R.last);
+  const err = h("p", { cls: "at-error", attr: { role: "alert" } });
   let pop: Popover | null = null;
   const apply = (): void => {
-    const a = from.value.trim();
-    const b = to.value.trim();
-    if (!isDayKey(a) || !isDayKey(b)) {
+    if (!isDayKey(from.value) || !isDayKey(to.value)) {
       err.textContent = "Pick both days.";
       return;
     }
-    const [f, t] = a <= b ? [a, b] : [b, a];
-    if (daysBetween(f, t) > 5 * 366) {
+    const [a, b] = [from.value, to.value].sort();
+    if (daysBetween(a, b) > 5 * 366) {
       err.textContent = "Pick a range of up to five years.";
       return;
     }
     pop?.close(true);
-    ctx.set({ span: "custom", rangeFrom: f, rangeTo: t });
+    ctx.set({ span: "custom", rangeFrom: a, rangeTo: b });
   };
-  for (const i of [from, to]) i.addEventListener("keydown", (ev) => ev.key === "Enter" && (ev.preventDefault(), apply()));
   const content = h(
     "div",
     { cls: "at-range" },
-    menuTitle("Custom range"),
-    h("label", { cls: "at-range-row" }, h("span", { cls: "at-faint", text: "From" }), from),
-    h("label", { cls: "at-range-row" }, h("span", { cls: "at-faint", text: "To" }), to),
+    h("label", {}, h("span", { text: "From" }), from),
+    h("label", {}, h("span", { text: "To" }), to),
     err,
-    h("div", { cls: "at-pop-foot" }, h("button", { cls: "at-btn is-primary", attr: { type: "button" }, text: "Show range", on: { click: apply } })),
+    h("button", { cls: "at-btn is-main", attr: { type: "button" }, text: "Show range", on: { click: apply } }),
   );
-  pop = new Popover(host, anchor, content, { label: "Custom range", role: "dialog", width: 240, focus: () => from });
+  pop = new Popover(root, anchor, content, { label: "Custom range", key: "range", role: "dialog", width: 248, focus: () => from });
   return pop;
 }
 
-function tipLines(ctx: ViewContext, day: string): string[] {
-  const st = dayStats(ctx.index.units(day));
-  if (st.estimatedOnly) return [`${plural(st.estFiles, "file")} created or modified`, "Estimated from file dates"];
-  if (!st.events) return ["No activity"];
-  return [
-    `${plural(st.events, "event")} · ${plural(st.files, "file")}`,
-    `+${fmtNum(st.wordsAdded)} words · ${plural(st.sessions, "edit session")}`,
-    `${plural(st.tasksDone, "task")} done · ${fmtNum(st.structural)} created, deleted or renamed`,
-  ];
+function tools(ctx: ViewContext, root: HTMLElement, R: HeatRange): HTMLElement {
+  const { span, metric } = ctx.state;
+  const custom = span === "custom";
+  const spans = SPANS.map((s) => ({ key: s.key as string, label: s.label }));
+  const pickSpan = (k: string): void => ctx.set({ span: k as Span });
+  const rangeBtn = opener(
+    h("button", { cls: "at-btn", attr: { type: "button", "data-pop": "range", "aria-pressed": String(custom), "aria-haspopup": "dialog", "aria-expanded": "false" }, text: custom ? dateRange(R.first, R.last, ctx.today) : "Custom" }),
+    (b) => openRange(ctx, root, b, R),
+  );
+  if (custom) rangeBtn.setAttribute("aria-label", `Custom range, ${dateRange(R.first, R.last, "", dayMonth)}. Change it.`);
+  const name = METRICS.find((m) => m.id === metric)?.label ?? METRICS[0].label;
+  const metricBtn = menuButton(name, "metric", (b) => openChoice(root, b, "Count", METRICS.map((m) => ({ key: m.id, label: m.label })), metric, (k) => ctx.set({ metric: k as MetricId })));
+  metricBtn.setAttribute("aria-label", `Count: ${name}`);
+  return h(
+    "div",
+    { cls: "at-tools" },
+    ctx.room === "slim"
+      ? menuButton(SPANS.find((s) => s.key === span)?.label ?? "Time span", "span", (b) => openChoice(root, b, "Time span", spans, span, pickSpan))
+      : segmented("Time span", spans, span, pickSpan),
+    rangeBtn,
+    metricBtn,
+  );
 }
 
-export function renderHeatmap(ctx: ViewContext, root: HTMLElement): HTMLElement {
-  const span = ctx.state.span;
-  const metric = ctx.state.metric;
+export function renderHeatmap(ctx: ViewContext, root: HTMLElement, main: HTMLElement, scroll: HTMLElement): void {
+  const { span, metric } = ctx.state;
   const mdef = METRICS.find((m) => m.id === metric) ?? METRICS[0];
-  const vertical = ctx.narrow;
-  const gap = vertical ? 3 : 4;
   const R = heatRange(span, ctx.today, ctx.state.rangeFrom, ctx.state.rangeTo);
-  const [cw, cn] = CELL[cellSpan(span, R)];
-  // width actually free inside the pane (no padding, no scrollbar); the view's own width as fallback
-  const probe = root.clientWidth;
-  const avail = probe > 0 ? probe - SCROLLBAR : ctx.width;
-  const cs = vertical ? cn : fitCell(cw, avail, R.weeks, gap);
 
-  const metricBtn = menuButton(mdef.label, (b) =>
-    openChoice(root, b, "Metric", METRICS.map((m) => ({ key: m.id, label: m.label })), metric, (k) => ctx.set({ metric: k as MetricId })),
-  );
-  metricBtn.setAttribute("aria-label", `Metric: ${mdef.label}`);
-  const spanSeg = segmented("Time span", SPANS.map((s) => ({ key: s.key, label: s.label, repick: s.key === "custom" })), span, (k) => {
-    if (k === "custom") {
-      const anchor = spanSeg.querySelector<HTMLElement>('[data-key="custom"]') ?? spanSeg;
-      openRange(ctx, root, anchor, R);
-    } else ctx.set({ span: k as Span });
+  // colour steps come from all recorded days, so a colour means the same in every span
+  const stats = new Map(ctx.index.days.map((d) => [d, dayStats(ctx.index.units(d))]));
+  const live = [...stats].filter(([, st]) => !st.estimatedOnly);
+  const th = quartiles(live.map(([, st]) => metricValue(st, metric)));
+  const total = live.reduce((n, [d, st]) => (d >= R.first && d <= R.last ? n + metricValue(st, metric) : n), 0);
+  const days = daysBetween(R.first, R.last) + 1;
+  const spanText = span === "custom" ? `${dateRange(R.first, R.last, ctx.today, dayMonth)}, ${plural(days, "day")}` : span === "y" ? "Last 53 weeks" : span === "ytd" ? "Since 1 January" : `Last ${days} days`;
+  main.appendChild(h("header", { cls: "at-heathead" }, h("div", {}, h("h2", { text: plural(total, mdef.one, mdef.unit) }), h("p", { cls: "at-help", text: spanText })), tools(ctx, root, R)));
+
+  // ---- cells ----
+  const slim = ctx.room === "slim";
+  const side = ctx.room === "wide" ? 32 : ctx.room === "mid" ? 24 : 16;
+  const inside = Math.min(ctx.width, MAX_WIDTH) - 2 * side - 2 * (slim ? 12 : 20) - 16;
+  // weeks run downwards in a sidebar, and wherever there are more of them than fit side by side
+  const perWeek = (inside - 44) / R.weeks;
+  const upright = slim || perWeek < MIN_CELL + 2;
+  const left = upright ? 40 : 44;
+  const gap = upright || perWeek >= 18 ? 4 : perWeek >= 14 ? 3 : 2;
+  const across = upright ? 7 : R.weeks;
+  const cell = fitCell(cellFor(span, R)[upright ? 1 : 0], inside - left, across, gap);
+  const step = cell + gap;
+  const map = h("div", { cls: "at-map", attr: { role: "grid", "aria-label": `${mdef.label} per day` }, style: { width: left + across * step - gap, height: LABELS_TOP + (upright ? R.weeks : 7) * step - gap } });
+  const label = (text: string, x: number, y: number): HTMLElement => h("span", { cls: "at-label", attr: { "aria-hidden": "true" }, text, style: { left: x, top: y } });
+  (upright ? ["S", "M", "T", "W", "T", "F", "S"] : ["", "Mon", "", "Wed", "", "Fri", ""]).forEach((t, i) => {
+    if (t) map.appendChild(upright ? label(t, left + i * step + cell / 2 - 5, 0) : label(t, 0, LABELS_TOP + i * step + cell / 2 - 10));
   });
-  if (span === "custom") {
-    const c = spanSeg.querySelector<HTMLElement>('[data-key="custom"]');
-    if (c) {
-      c.textContent = dateRange(R.first, R.last);
-      c.setAttribute("aria-label", `Custom range ${mediumDate(R.first)} to ${mediumDate(R.last)}. Change it.`);
-      c.setAttribute("aria-haspopup", "dialog");
-    }
-  }
-  root.appendChild(
-    ctx.narrow
-      ? sidebarToolbar(ctx, {
-          sheetLabel: "Metric and zoom",
-          sheetIcon: I.sliders,
-          end: [],
-          rows: [h("div", { cls: "at-tool-row is-wrap" }, spanSeg)],
-          sheet: [h("div", { cls: "at-tool-row" }, h("span", { cls: "at-faint", text: "Metric" }), metricBtn), zoomRow(ctx)],
-        })
-      : h("div", { cls: "at-toolbar" }, viewSwitch(ctx), spanSeg, h("span", { cls: "at-faint", text: "Metric" }), metricBtn, h("div", { cls: "at-tool-end" }, zoomControl(ctx), settingsButton(ctx))),
-  );
 
-  // values and quartiles over all recorded days, so colours mean the same in every span
-  const values: number[] = [];
-  for (const d of ctx.index.days) {
-    const st = dayStats(ctx.index.units(d));
-    if (!st.estimatedOnly) values.push(metricValue(st, metric));
-  }
-  const th = quartiles(values);
-  let total = 0;
-  for (let d = R.first; d <= R.last; d = addDays(d, 1)) {
-    const st = dayStats(ctx.index.units(d));
-    if (!st.estimatedOnly) total += metricValue(st, metric);
-  }
-  const spanLabel =
-    span === "custom" ? `${mediumDate(R.first)} to ${mediumDate(R.last)} · ${plural(daysBetween(R.first, R.last) + 1, "day")}` : span === "y" ? "last 53 weeks" : span === "ytd" ? "since Jan 1" : `last ${SPANS.find((s) => s.key === span)?.days} days`;
-  const estNote = ctx.hasEstimates && R.first < dayKey(ctx.trackingStart)
-    ? (mdef.knownForEstimates ? "Days before tracking started are estimated from file dates." : "Days before tracking started are estimated and have no value for this metric.")
-    : "";
-
-  const scroll = h("div", { cls: "at-scroll at-heat-scroll", attr: { tabindex: "-1" } });
-  root.appendChild(scroll);
-  scroll.appendChild(h("div", { cls: "at-summary at-heat-summary" }, h("strong", { text: `${fmtNum(total)} ${mdef.unit}` }), ` · ${spanLabel}`, estNote ? h("div", { cls: "at-faint", text: estNote }) : null));
-
-  const wrap = h("div", { cls: ["at-heat", vertical && "is-vertical"] });
-  scroll.appendChild(wrap);
-  const grid = h("div", { cls: "at-heat-grid", attr: { role: "grid", "aria-label": `${mdef.label} per day` } });
-  const tip = h("div", { cls: "at-heat-tip", attr: { role: "tooltip" } });
-  tip.hidden = true;
-
-  // axis labels
-  const months = h("div", { cls: "at-heat-months" });
-  const wdays = h("div", { cls: "at-heat-wdays" });
-  const wdLabels = vertical ? ["S", "M", "T", "W", "T", "F", "S"] : ["", "Mon", "", "Wed", "", "Fri", ""];
-  wdLabels.forEach((t, i) => {
-    const el = h("span", { text: t });
-    if (vertical) el.style.left = `${i * (cs + gap)}px`;
-    else el.style.top = `${i * (cs + gap)}px`;
-    el.style.setProperty(vertical ? "width" : "height", `${cs}px`);
-    wdays.appendChild(el);
-  });
-  let lastMonth = -1;
-  const cellEls = new Map<string, HTMLElement>();
-  const along = (w: number): number => w * (cs + gap);
+  const cells = new Map<string, HTMLElement>();
+  let month = -1;
+  let monthLabel: HTMLElement | null = null;
+  let monthAt = -99;
   for (let w = 0; w < R.weeks; w++) {
     for (let d = 0; d < 7; d++) {
       const day = addDays(R.gridStart, w * 7 + d);
-      const date = parseDay(day);
-      if (day >= R.first && date.getMonth() !== lastMonth && (d === 0 || day === R.first)) {
-        lastMonth = date.getMonth();
-        const lab = h("span", { text: MONTHS_SHORT[lastMonth] });
-        lab.style.setProperty(vertical ? "top" : "left", `${along(w)}px`);
-        // a partial first month whose label would run into the next one is left unlabelled
-        const prev = months.lastElementChild as HTMLElement | null;
-        if (prev && along(w) - parseFloat(prev.style.getPropertyValue(vertical ? "top" : "left")) < 34) prev.remove();
-        months.appendChild(lab);
-      }
       if (day < R.first || day > R.last) continue;
-      const st = dayStats(ctx.index.units(day));
-      const v = metricValue(st, metric);
-      let cls = "at-heat-cell";
-      let aria: string;
-      let lvl: number;
-      if (st.estimatedOnly) {
-        lvl = mdef.knownForEstimates ? heatLevel(v, th) : 0;
-        cls += " is-est" + (lvl ? ` est-${Math.max(2, lvl)}` : mdef.knownForEstimates ? "" : " is-unknown");
-        aria = `${mediumDate(day)}, estimated`;
-      } else {
-        lvl = heatLevel(v, th);
-        aria = `${mediumDate(day)}, ${fmtNum(v)} ${mdef.unit}`;
+      const m = parseDay(day).getMonth();
+      if (m !== month && (d === 0 || day === R.first)) {
+        month = m;
+        // a short first month whose name would run into the next one goes without
+        if (w * step - monthAt < 34) monthLabel?.remove();
+        monthAt = w * step;
+        monthLabel = upright ? label(MONTHS_SHORT[m], 0, LABELS_TOP + monthAt + cell / 2 - 10) : label(MONTHS_SHORT[m], left + monthAt, 0);
+        map.appendChild(monthLabel);
       }
-      if (day === ctx.today) cls += " is-today";
-      const cell = h("button", {
-        cls: cls + ` lvl-${st.estimatedOnly ? 0 : lvl}`,
-        attr: { type: "button", role: "gridcell", "aria-label": aria, "data-day": day, tabindex: "-1" },
-        style: vertical ? { top: along(w), left: d * (cs + gap), width: cs, height: cs } : { left: along(w), top: d * (cs + gap), width: cs, height: cs },
+      const st = stats.get(day);
+      const v = st ? metricValue(st, metric) : 0;
+      const est = !!st?.estimatedOnly;
+      const b = h("button", {
+        cls: ["at-cell", est ? "is-est" : `lvl-${heatLevel(v, th)}`, day === ctx.today && "is-today"],
+        attr: { type: "button", role: "gridcell", "data-day": day, tabindex: "-1", "aria-label": `${dayMonth(day)}, ${est ? "estimated" : plural(v, mdef.one, mdef.unit)}` },
+        style: { left: left + (upright ? d : w) * step, top: LABELS_TOP + (upright ? w : d) * step, width: cell, height: cell },
       });
-      cellEls.set(day, cell);
-      grid.appendChild(cell);
+      cells.set(day, b);
+      map.appendChild(b);
     }
   }
-  const gridW = vertical ? 7 * (cs + gap) - gap : along(R.weeks) - gap;
-  const gridH = vertical ? along(R.weeks) - gap : 7 * (cs + gap) - gap;
-  grid.style.width = `${gridW}px`;
-  grid.style.height = `${gridH}px`;
-  months.style.setProperty(vertical ? "height" : "width", `${vertical ? gridH : gridW}px`);
-  wrap.append(h("div", { cls: "at-heat-corner" }), vertical ? wdays : months, vertical ? months : wdays, grid);
-  // the tooltip lives in the view root so no scroll area clips it
-  const layer = ctx.host;
-  layer.appendChild(tip);
 
+  const trackDay = dayKey(ctx.trackingStart);
+  const hasEst = [...stats].some(([d, st]) => st.estimatedOnly && d >= R.first && d <= R.last);
+  const swatch = (cls: string, text: string): HTMLElement => h("span", { cls: "at-key" }, h("i", { cls: `at-cell ${cls}` }), text);
+  main.appendChild(
+    h(
+      "div",
+      { cls: "at-card at-heat" },
+      map,
+      hasEst ? h("p", { cls: "at-help", text: `Days before ${dayMonth(trackDay, ctx.today)} are estimated from file dates${mdef.knownForEstimates ? "" : " and have no value here"}.` }) : null,
+      h("p", { cls: "at-legend at-help" }, h("span", { cls: "at-key" }, "Less", ...[0, 1, 2, 3, 4].map((l) => h("i", { cls: `at-cell lvl-${l}` })), "More"), swatch("is-est", "Estimated"), swatch("lvl-0 is-today", "Today")),
+    ),
+  );
+
+  // ---- pointer, keyboard and tooltip ----
+  // the tooltip is drawn in the view itself, where the scroll area can't cut it off
+  const tip = h("div", { cls: "at-tip", attr: { role: "tooltip" } });
+  tip.hidden = true;
+  root.appendChild(tip);
   const showTip = (day: string): void => {
-    const cell = cellEls.get(day);
-    if (!cell) return;
+    const el = cells.get(day);
+    if (!el) return;
+    const cards = ctx.index.cards(day);
     tip.replaceChildren(
-      h("div", { cls: "at-heat-tip-date", text: mediumDate(day) }),
-      ...tipLines(ctx, day).map((t) => h("div", { text: t })),
-      h("div", { cls: "at-faint", text: "Click to open the day" }),
+      h("b", { text: longDate(day, ctx.today) }),
+      ...(cards.length ? [h("span", { text: dayTopic(cards, ctx.source, ctx.nested) }), h("span", {}, ...sumParts(daySum(cards, ...(stats.get(day)?.estimatedOnly ? ["estimated"] : []))))] : [h("span", { text: "No activity" })]),
     );
     tip.hidden = false;
-    // screen rectangles are zoomed; positions inside the layer are not
-    const k = drawScale(layer);
-    const b0 = layer.getBoundingClientRect();
-    const c0 = cell.getBoundingClientRect();
-    const box = { width: b0.width / k, height: b0.height / k, top: 0, left: 0 };
-    const c = { left: (c0.left - b0.left) / k, top: (c0.top - b0.top) / k, width: c0.width / k, bottom: (c0.bottom - b0.top) / k };
-    const tw = tip.offsetWidth || 200;
-    const tipH = tip.offsetHeight || 90;
-    const pad = 8;
-    const left = Math.max(pad, Math.min(box.width - tw - pad, c.left - box.left + c.width / 2 - tw / 2));
-    const below = c.bottom - box.top + 8;
-    const top = below + tipH + pad <= box.height ? below : Math.max(pad, c.top - box.top - tipH - 8);
-    tip.style.left = `${Math.round(left)}px`;
-    tip.style.top = `${Math.round(top)}px`;
+    // screen rectangles are zoomed; positions inside the view are not
+    const k = drawScale(root);
+    const box = root.getBoundingClientRect();
+    const c = el.getBoundingClientRect();
+    const x = (c.left + c.width / 2 - box.left) / k - tip.offsetWidth / 2;
+    const below = (c.bottom - box.top) / k + 8;
+    const fits = below + tip.offsetHeight + 8 <= box.height / k;
+    tip.style.left = `${Math.round(Math.max(8, Math.min(box.width / k - tip.offsetWidth - 8, x)))}px`;
+    tip.style.top = `${Math.round(fits ? below : Math.max(8, (c.top - box.top) / k - tip.offsetHeight - 8))}px`;
   };
   const hideTip = (): void => {
     tip.hidden = true;
   };
-  const focusDay = ctx.state.heatFocus && cellEls.has(ctx.state.heatFocus) ? ctx.state.heatFocus : cellEls.has(ctx.today) ? ctx.today : [...cellEls.keys()].pop();
-  if (focusDay) cellEls.get(focusDay)?.setAttribute("tabindex", "0");
-
-  grid.addEventListener("mouseover", (ev) => {
-    const d = (ev.target as HTMLElement).dataset?.day;
-    if (d) showTip(d);
-  });
-  grid.addEventListener("mouseleave", hideTip);
+  const dayOf = (ev: Event): string | undefined => (ev.target as HTMLElement).dataset?.day;
+  const open = (day: string): void => ctx.set({ mode: "detail", day, back: "heatmap", heatFocus: day });
+  for (const type of ["mouseover", "focusin"] as const)
+    map.addEventListener(type, (ev) => {
+      const d = dayOf(ev);
+      if (d) showTip(d);
+      else hideTip();
+    });
+  map.addEventListener("mouseleave", hideTip);
+  map.addEventListener("focusout", hideTip);
   scroll.addEventListener("scroll", hideTip, { passive: true });
-  grid.addEventListener("focusin", (ev) => {
-    const d = (ev.target as HTMLElement).dataset?.day;
-    if (d) showTip(d);
-  });
-  grid.addEventListener("focusout", hideTip);
-  grid.addEventListener("click", (ev) => {
-    const d = (ev.target as HTMLElement).dataset?.day;
-    if (d) ctx.set({ mode: "detail", day: d, back: "heatmap", heatFocus: d });
-  });
-  grid.addEventListener("keydown", (ev) => {
-    const cur = (document.activeElement as HTMLElement | null)?.dataset?.day;
-    if (!cur) return;
-    const keys = [...cellEls.keys()];
-    let next: string | undefined;
-    const stepAlong = vertical ? { ArrowUp: -7, ArrowDown: 7, ArrowLeft: -1, ArrowRight: 1 } : { ArrowLeft: -7, ArrowRight: 7, ArrowUp: -1, ArrowDown: 1 };
-    if (ev.key in stepAlong) next = addDays(cur, stepAlong[ev.key as keyof typeof stepAlong]);
-    else if (ev.key === "Home") next = keys[0];
-    else if (ev.key === "End") next = keys[keys.length - 1];
-    else if (ev.key === "Enter") {
-      ev.preventDefault();
-      ctx.set({ mode: "detail", day: cur, back: "heatmap", heatFocus: cur });
-      return;
-    }
-    if (next && cellEls.has(next)) {
-      ev.preventDefault();
-      cellEls.get(cur)?.setAttribute("tabindex", "-1");
-      const el = cellEls.get(next);
-      el?.setAttribute("tabindex", "0");
-      el?.focus();
-    }
+  map.addEventListener("click", (ev) => {
+    const d = dayOf(ev);
+    if (d) open(d);
   });
 
-  // legend
-  scroll.appendChild(
-    h(
-      "div",
-      { cls: "at-heat-legend" },
-      h("span", { text: "Less" }),
-      ...[0, 1, 2, 3, 4].map((l) => h("span", { cls: `at-heat-cell is-swatch lvl-${l}` })),
-      h("span", { text: "More" }),
-      h("span", { cls: "at-heat-cell is-swatch is-est est-3" }),
-      h("span", { text: "Estimated" }),
-      h("span", { cls: "at-heat-cell is-swatch is-today lvl-0" }),
-      h("span", { text: "Today" }),
-    ),
-  );
-  if (!ctx.index.days.length) {
-    scroll.appendChild(h("p", { cls: "at-faint at-pad", text: "Nothing recorded yet. Activity appears here as you create, edit, delete, rename and move files." }));
-  }
-  return scroll;
+  const keys = [...cells.keys()];
+  const wanted = ctx.state.heatFocus && cells.has(ctx.state.heatFocus) ? ctx.state.heatFocus : keys[keys.length - 1];
+  cells.get(wanted)?.setAttribute("tabindex", "0");
+  const steps: Record<string, number> = upright ? { ArrowUp: -7, ArrowDown: 7, ArrowLeft: -1, ArrowRight: 1 } : { ArrowLeft: -7, ArrowRight: 7, ArrowUp: -1, ArrowDown: 1 };
+  map.addEventListener("keydown", (ev) => {
+    const cur = dayOf(ev);
+    if (!cur) return;
+    const next = ev.key === "Home" ? keys[0] : ev.key === "End" ? keys[keys.length - 1] : ev.key in steps ? addDays(cur, steps[ev.key]) : "";
+    const el = cells.get(next);
+    if (!el) return;
+    ev.preventDefault();
+    cells.get(cur)?.setAttribute("tabindex", "-1");
+    el.setAttribute("tabindex", "0");
+    el.focus();
+  });
 }
