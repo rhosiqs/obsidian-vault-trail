@@ -4,7 +4,8 @@ export const MONTHS = [
   "January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December",
 ];
-export const MONTHS_SHORT = MONTHS.map((m) => m.slice(0, 3));
+/** May is a whole word, so it has no full stop. */
+export const MONTHS_ABBR = MONTHS.map((m) => (m.length > 3 ? m.slice(0, 3) + "." : m));
 export const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 export const WEEKDAYS_SHORT = WEEKDAYS.map((d) => d.slice(0, 3));
 
@@ -62,33 +63,38 @@ export function monthLabel(key: string): string {
   return `${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
 }
 
-/** "Tuesday, December 15, 2026" */
+/** "Dec. 28, 2026" */
+export function dateOnly(key: string): string {
+  const d = parseDay(key);
+  return `${MONTHS_ABBR[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
+}
+
+/** "Monday Dec. 28, 2026": how a day is written everywhere in the view. */
 export function longDate(key: string): string {
-  const d = parseDay(key);
-  return `${WEEKDAYS[d.getDay()]}, ${MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
+  return `${WEEKDAYS[weekday(key)]} ${dateOnly(key)}`;
 }
 
-/** "Tue, Dec 15, 2026" */
-export function mediumDate(key: string): string {
-  const d = parseDay(key);
-  return `${WEEKDAYS_SHORT[d.getDay()]}, ${MONTHS_SHORT[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
-}
-
-/** "Dec 15" */
-export function shortDate(key: string): string {
-  const d = parseDay(key);
-  return `${MONTHS_SHORT[d.getMonth()]} ${d.getDate()}`;
-}
-
-/** "Dec 7–12", "Oct 30 – Nov 4", "Dec 19" */
+/** "Dec. 7 ~ Dec. 12, 2026", with both years when they differ; one day is written in full. */
 export function dateRange(from: string, to: string): string {
-  if (from === to) return shortDate(from);
-  const a = parseDay(from);
-  const b = parseDay(to);
-  if (a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear()) {
-    return `${MONTHS_SHORT[a.getMonth()]} ${a.getDate()}–${b.getDate()}`;
-  }
-  return `${shortDate(from)} – ${shortDate(to)}`;
+  if (from === to) return longDate(from);
+  const start = dateOnly(from);
+  return `${from.slice(0, 4) === to.slice(0, 4) ? start.slice(0, -6) : start} ~ ${dateOnly(to)}`;
+}
+
+/** The Sunday a day's week starts on. */
+export function weekStart(key: string): string {
+  return addDays(key, -weekday(key));
+}
+
+export function isWeekend(key: string): boolean {
+  return weekday(key) % 6 === 0;
+}
+
+/** The same day `n` months on, or the last day of that month when it is shorter. */
+export function addMonths(key: string, n: number): string {
+  const d = parseDay(key);
+  const last = new Date(d.getFullYear(), d.getMonth() + n + 1, 0).getDate();
+  return dayKey(new Date(d.getFullYear(), d.getMonth() + n, Math.min(d.getDate(), last)));
 }
 
 /** "09:40" */

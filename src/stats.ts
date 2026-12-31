@@ -226,18 +226,6 @@ export function isEmptyDelta(d: Delta): boolean {
   );
 }
 
-/** Amount of change used for dot size: words plus weighted tasks, links and tags. */
-export function changeAmount(d: Delta | undefined): number {
-  if (!d) return 0;
-  return (
-    d.wordsAdded +
-    d.wordsRemoved +
-    10 * (d.tasksAdded + d.tasksDone) +
-    5 * (d.linksAdded + d.linksRemoved) +
-    5 * (d.tagsAdded.length + d.tagsRemoved.length)
-  );
-}
-
 /** Small stable string hash (53-bit), used to key snapshots without storing paths. */
 export function hashPath(str: string): string {
   let h1 = 0xdeadbeef;

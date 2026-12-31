@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changeAmount, computeStats, countWords, diffStats, hashPath, mergeDelta, normalizeTag } from "../src/stats";
+import { computeStats, countWords, diffStats, hashPath, mergeDelta, normalizeTag } from "../src/stats";
 
 describe("countWords", () => {
   it("counts latin words", () => {
@@ -69,9 +69,6 @@ describe("diffStats / mergeDelta", () => {
     expect(m.wordsRemoved).toBe(20);
     expect(m.tagsAdded).toEqual([]);
     expect(m.tagsRemoved).toEqual([]);
-  });
-  it("weights change amount", () => {
-    expect(changeAmount(diffStats(a, b))).toBe(20 + 10 * 3 + 5 * 2 + 5 * 2);
   });
 });
 

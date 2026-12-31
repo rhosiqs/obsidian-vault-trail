@@ -1,8 +1,12 @@
 /* Minimal stand-ins for the Obsidian API, enough to load the view modules in tests. */
-export class Component {}
+export class Component {
+  registerDomEvent(el: HTMLElement, type: string, fn: (ev: Event) => void): void {
+    el.addEventListener(type, fn);
+  }
+}
 export class ItemView extends Component {
   contentEl = document.createElement("div");
-  app = { workspace: { requestSaveLayout: () => {} } };
+  app = { workspace: { requestSaveLayout: () => {} }, vault: { getMarkdownFiles: () => [], getAbstractFileByPath: () => null } };
   constructor(public leaf: unknown) {
     super();
   }

@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { addDays, dateRange, dayKey, daysBetween, isDayKey, longDate } from "../src/dates";
+import { addDays, addMonths, dateRange, dayKey, daysBetween, isDayKey, isWeekend, longDate, MONTHS, MONTHS_ABBR, weekStart } from "../src/dates";
 import { toCSV } from "../src/export";
-import { lanePaths } from "../src/geometry";
 import {
-  cardsForDay, DayIndex, dayStats, groupUnits, heatLevel, laneIndices, metricValue, quartiles, sizeFor, sizeThresholds, topKeys, weeklyBars,
+  bySize, cardFacts, cardNote, cardSpans, cardsForDay, cardTopics, DayIndex, dayStats, daySum, dayTopic, eventGroups, groupUnits, heatLevel, metricValue, quartiles, topicLabel, type Card,
 } from "../src/model";
 import { emptyDelta } from "../src/stats";
 import type { ActivityRecord, Kind } from "../src/types";
@@ -20,9 +19,19 @@ describe("dates", () => {
     expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
     expect(daysBetween("2026-03-01", "2026-04-01")).toBe(31);
     expect(isDayKey("2026-02-30")).toBe(false);
-    expect(dateRange("2026-12-07", "2026-12-12")).toBe("Dec 7–12");
-    expect(dateRange("2026-10-30", "2026-11-04")).toBe("Oct 30 – Nov 4");
-    expect(longDate("2026-12-15")).toBe("Tuesday, December 15, 2026");
+  });
+  it("writes every day as Monday Dec. 28, 2026", () => {
+    expect(longDate("2026-12-28")).toBe("Monday Dec. 28, 2026");
+    expect(longDate("2025-05-01")).toBe("Thursday May 1, 2025");
+    expect(dateRange("2026-12-07", "2026-12-12")).toBe("Dec. 7 ~ Dec. 12, 2026");
+    expect(dateRange("2025-12-30", "2026-01-04")).toBe("Dec. 30, 2025 ~ Jan. 4, 2026");
+    expect(dateRange("2026-12-28", "2026-12-28")).toBe("Monday Dec. 28, 2026");
+    MONTHS_ABBR.forEach((m, i) => expect(m === MONTHS[i] || (m.endsWith(".") && MONTHS[i].startsWith(m.slice(0, -1))), m).toBe(true));
+  });
+  it("finds weeks, weekends and months", () => {
+    expect([weekStart("2026-12-27"), weekStart("2027-01-02")]).toEqual(["2026-12-27", "2026-12-27"]);
+    expect(["2026-12-26", "2026-12-27", "2026-12-28"].map(isWeekend)).toEqual([true, true, false]);
+    expect([addMonths("2026-12-31", -1), addMonths("2026-12-31", 2), addMonths("2026-01-15", -1)]).toEqual(["2026-11-30", "2027-02-28", "2025-12-15"]);
   });
 });
 
@@ -65,14 +74,14 @@ describe("cardsForDay", () => {
     ];
     const cards = cardsForDay("2026-12-15", groupUnits(recs));
     expect(cards.map((c) => c.kind)).toEqual(["created", "renamed", "deleted"]);
-    expect(cards[0].summary).toBe("1 task done · 4 tasks added");
+    expect(cardFacts(cards[0])).toEqual(["1 task done", "4 tasks added"]);
     // the edit was not compared word by word, so only the net change is known
     expect(cards[0].diff).toEqual({ add: 450, del: 0, exact: false });
     expect(cards[1].diff).toBeUndefined();
-    expect(cards[2].diff).toEqual({ add: 0, del: 1240, exact: true });
-    expect(cards[2].summary).toBe("Deleted");
-    expect(cards[1].summary).toBe("Thesis/Seminar figs.md → Thesis/Seminar report figures.md");
-    
+    // deleting a note is not the same as removing its words
+    expect(cards[2].diff).toBeUndefined();
+    expect(cardNote(cards[2])).toBe("Deleted, had 1,240 words");
+    expect(cardNote(cards[1])).toBe("Renamed from Seminar figs");
   });
   it("follows a file through a rename and later edit", () => {
     const recs = [
@@ -83,7 +92,7 @@ describe("cardsForDay", () => {
     const cards = cardsForDay("2026-12-15", groupUnits(recs));
     expect(cards).toHaveLength(1);
     expect(cards[0].kind).toBe("moved");
-    expect(cards[0].summary).toBe("A/ → B/");
+    expect(cardNote(cards[0])).toBe("Moved to B");
     expect(cards[0].delta.wordsAdded).toBe(12);
   });
   it("hides names in privacy mode", () => {
@@ -109,9 +118,10 @@ describe("DayIndex", () => {
     expect(idx.neighbour("2026-12-16", 1)).toBe("2026-12-18");
     expect(idx.neighbour("2026-12-18", 1)).toBeNull();
   });
-  it("builds weekly bars per lane", () => {
-    const bars = weeklyBars(idx, [""], "folders", "2026-12-19", 2);
-    expect(bars[0]).toEqual([0, 4]);
+  it("scales the word bars to large days, not to the single largest one", () => {
+    const many = Array.from({ length: 40 }, (_, i) => rec("edited", `n${i}.md`, day(1 + (i % 28)), { delta: { ...emptyDelta(), wordsAdded: i === 0 ? 50_000 : 100 + i } }));
+    expect(new DayIndex(many).fullBar()).toBeLessThan(200);
+    expect(new DayIndex([]).fullBar()).toBe(1);
   });
 });
 
@@ -136,29 +146,84 @@ describe("dayStats and metrics", () => {
     expect(metricValue(s, "total")).toBe(1);
     expect(metricValue(s, "words")).toBe(0);
   });
-  it("buckets values into quartiles and sizes into thirds", () => {
+  it("buckets values into quartiles", () => {
     const th = quartiles([0, 1, 2, 3, 4, 5, 6, 7, 8]);
     expect([0, 1, 3, 5, 8].map((v) => heatLevel(v, th))).toEqual([0, 1, 1, 2, 4]);
-    const st = sizeThresholds([10, 20, 30, 40, 50, 60]);
-    expect([5, 25, 60].map((a) => sizeFor(a, st))).toEqual([0, 1, 2]);
   });
 });
 
-describe("lanes", () => {
-  it("matches tags (with nested tags) and folders", () => {
-    // nested tags are separate unless the nested option is on
-    expect(laneIndices(["#exp/run", "#data"], "Lab", ["#reading", "#exp", "#data"], "tags")).toEqual([2]);
-    expect(laneIndices(["#exp/run", "#data"], "Lab", ["#reading", "#exp", "#data"], "nested")).toEqual([1, 2]);
-    expect(laneIndices(["#experiment"], "Lab", ["#exp"], "nested")).toEqual([]);
-    expect(laneIndices(["#exp/run"], "Lab", ["#exp/run"], "tags")).toEqual([0]);
-    expect(laneIndices([], "", ["Lab", ""], "folders")).toEqual([1]);
-    expect(topKeys(new Map([["a", 1], ["b", 3], ["c", 3]]), 2)).toEqual(["b", "c"]);
+const words = (n: number, removed = 0) => ({ delta: { ...emptyDelta(), wordsAdded: n, wordsRemoved: removed }, wordsExact: true });
+const cardsOf = (...recs: ActivityRecord[]): Card[] => cardsForDay("2026-12-15", groupUnits([...recs].sort((a, b) => a.t - b.t)));
+
+describe("topics", () => {
+  it("counts a nested tag as itself, and as its parents when that is on", () => {
+    const [c] = cardsOf(rec("edited", "Lab/a.md", day(15), { tags: ["#exp/run/one", "#data"] }));
+    expect(cardTopics(c, "tags", false)).toEqual(["#exp/run/one", "#data"]);
+    expect(cardTopics(c, "tags", true)).toEqual(["#exp/run/one", "#exp/run", "#exp", "#data"]);
+    expect(cardTopics(c, "folders", false)).toEqual(["Lab"]);
   });
-  it("draws violin paths for every lane", () => {
-    const p = lanePaths([{ y: 50, w: { 0: 2 } }], { laneCount: 2, laneW: 76, height: 200, step: 8, sigma: 34, minW: 1.5, maxW: 44 }, 100);
-    expect(p).toHaveLength(2);
-    expect(p[0].recent.startsWith("M")).toBe(true);
-    expect(p[0].older.endsWith("Z")).toBe(true);
+  it("gives notes without a tag, and files in the vault root, a topic of their own", () => {
+    const [c] = cardsOf(rec("edited", "a.md", day(15)));
+    expect(topicLabel(cardTopics(c, "tags", false)[0], "tags")).toBe("No tag");
+    expect(topicLabel(cardTopics(c, "folders", false)[0], "folders")).toBe("Vault root");
+  });
+  it("lists the busiest topic first and No tag last", () => {
+    const idx = new DayIndex([
+      rec("edited", "a.md", day(15)), rec("edited", "b.md", day(15)), rec("edited", "c.md", day(15)),
+      rec("edited", "d.md", day(15), { tags: ["#x"] }), rec("edited", "e.md", day(15), { tags: ["#y"] }), rec("edited", "f.md", day(14), { tags: ["#y"] }),
+    ]);
+    expect([...idx.topics("tags", false)]).toEqual([["#y", 2], ["#x", 1], ["", 3]]);
+  });
+});
+
+describe("a day in short", () => {
+  it("is about the topic with the most words, and a close second", () => {
+    const big = rec("edited", "a.md", day(15), { tags: ["#thesis"], ...words(900) });
+    const small = rec("edited", "b.md", day(15), { tags: ["#admin"], ...words(20) });
+    const close = rec("edited", "c.md", day(15), { tags: ["#exp"], ...words(800) });
+    expect(dayTopic(cardsOf(big), "tags", false)).toBe("#thesis");
+    expect(dayTopic(cardsOf(big, small), "tags", false)).toBe("Mostly #thesis");
+    expect(dayTopic(cardsOf(big, close), "tags", false)).toBe("#thesis and #exp");
+    expect(dayTopic(cardsOf(big, close, small), "tags", false)).toBe("Mostly #thesis and #exp");
+  });
+  it("names days without tags, and days on which nothing was written", () => {
+    expect(dayTopic(cardsOf(rec("edited", "a.md", day(15), words(5))), "tags", false)).toBe("Notes without a tag");
+    expect(dayTopic(cardsOf(rec("deleted", "a.md", day(15), { tags: ["#x"] })), "tags", false)).toBe("Nothing written by hand");
+  });
+  it("sums up notes, other files, batches and words", () => {
+    const cards = cardsOf(
+      rec("created", "a.md", day(15, 8), words(100)),
+      rec("edited", "b.md", day(15, 9), { ...words(40, 12), delta: { ...emptyDelta(), wordsAdded: 40, wordsRemoved: 12, tasksDone: 2 } }),
+      rec("created", "fig.png", day(15, 10)),
+      ...Array.from({ length: 12 }, (_, i) => rec("moved", `X/f${i}.md`, day(15, 11, 0, i), { oldPath: `Y/f${i}.md` })),
+    );
+    expect(daySum(cards, "3 days in a row")).toEqual({ before: "2 notes, 1 other file, 12 in a batch, 2 new", add: 140, del: 12, after: "2 tasks done, 3 days in a row" });
+  });
+  it("lists what was written first, the largest change at the top", () => {
+    const cards = cardsOf(rec("deleted", "gone.md", day(15, 8), { lastWords: 5000 }), rec("edited", "small.md", day(15, 9), words(3)), rec("edited", "large.md", day(15, 10), words(200, 100)));
+    expect(bySize(cards).map((c) => c.title)).toEqual(["large", "small", "gone"]);
+  });
+  it("counts a note created and edited the same day as both", () => {
+    const [c] = cardsOf(rec("created", "a.md", day(15, 8)), rec("edited", "a.md", day(15, 9)));
+    expect(eventGroups(c)).toEqual(["created", "edited"]);
+  });
+});
+
+describe("stretches of work", () => {
+  it("joins what is closer together than the merge interval", () => {
+    const [c] = cardsOf(
+      rec("created", "a.md", day(15, 9)),
+      rec("edited", "a.md", day(15, 9, 5), { end: day(15, 9, 30) }),
+      rec("edited", "a.md", day(15, 14), { end: day(15, 14, 20) }),
+    );
+    expect(cardSpans(c, 10)).toEqual([{ from: 540, to: 570 }, { from: 840, to: 860 }]);
+    expect(cardSpans(c, 1)).toHaveLength(3);
+  });
+  it("ends a session that runs past midnight with its day, and has none for estimates", () => {
+    const [c] = cardsOf(rec("edited", "a.md", day(15, 23, 50), { end: day(16, 0, 20) }));
+    expect(cardSpans(c, 10)).toEqual([{ from: 1430, to: 1440 }]);
+    const [e] = cardsOf(rec("created", "a.md", day(15), { est: true }));
+    expect(cardSpans(e, 10)).toEqual([]);
   });
 });
 
@@ -169,25 +234,5 @@ describe("export", () => {
     expect(lines).toHaveLength(3);
     expect(lines[1]).toContain('"a, ""b"".md"');
     expect(lines[2]).toContain('"=cmd.md"');
-  });
-});
-
-describe("No tag lane", () => {
-  it("collects files without tags", () => {
-    expect(laneIndices([], "Daily", ["#exp", ""], "tags")).toEqual([1]);
-    expect(laneIndices(["#exp"], "Lab", ["#exp", ""], "tags")).toEqual([0]);
-    const idx = new DayIndex([rec("created", "Daily/a.md", day(15)), rec("edited", "b.md", day(15), { tags: ["#x"] })]);
-    expect(idx.allTags.get("")).toBe(1);
-  });
-});
-
-describe("violin widths", () => {
-  it("gives a lane with one small event a visible bulge next to a very busy lane", async () => {
-    const { widths } = await import("../src/geometry");
-    const o = { laneCount: 2, laneW: 76, height: 100, step: 8, sigma: 34, minW: 1.5, maxW: 44 };
-    const [quiet, busy] = widths([0.6, 60], 60, o);
-    expect(quiet).toBeGreaterThan(10);
-    expect(busy).toBeCloseTo(44);
-    expect(widths([0], 60, o)[0]).toBe(1.5);
   });
 });

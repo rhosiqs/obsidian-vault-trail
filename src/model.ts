@@ -1,14 +1,15 @@
-import { addDays, dayKey, daysBetween, fmtNum, plural } from "./dates";
+import { addDays, dayKey, fmtNum, minuteOfDay, plural } from "./dates";
 import { baseName, parentFolder } from "./log";
-import { changeAmount, emptyDelta, mergeDelta } from "./stats";
-import type { ActivityRecord, Delta, Kind, LaneSource } from "./types";
+import { emptyDelta, mergeDelta } from "./stats";
+import type { ActivityRecord, Delta, Kind, TopicSource } from "./types";
 
-/** Lane and filter key for files without any tag (in tag mode). */
+/** Topic key of files without any tag, when topics are tags. As a folder, "" is the vault root. */
 export const NO_TAG = "";
 
-/** Display name of a tag key. */
-export function tagLabel(key: string): string {
-  return key === NO_TAG ? "No tag" : key;
+/** Display name of a topic: a tag, or a top-level folder. */
+export function topicLabel(key: string, source: TopicSource): string {
+  if (key !== "") return key;
+  return source === "tags" ? "No tag" : "Vault root";
 }
 
 /** Batches: this many files changed by one operation, with no pause longer than BATCH_GAP_MS. */
@@ -77,16 +78,17 @@ export function groupUnits(records: ActivityRecord[]): Unit[] {
   return out;
 }
 
+const BATCH_VERB: Record<Kind, string> = { created: "created", edited: "edited", deleted: "deleted", renamed: "renamed", moved: "moved" };
+
+/** Whether a path is a note, as opposed to an image, a PDF or a canvas. A hidden name counts as one. */
+export function isNote(path: string | null): boolean {
+  return path === null || /\.md$/i.test(path);
+}
+
+/** "42 notes moved", "18 files changed outside the editor". */
 export function batchTitle(u: Extract<Unit, { type: "batch" }>): string {
-  const n = fmtNum(u.recs.length);
-  if (u.sync) return `Sync updated ${n} files`;
-  switch (u.op) {
-    case "created": return `Created ${n} files`;
-    case "edited": return `Edited ${n} files`;
-    case "deleted": return `Deleted ${n} files`;
-    case "renamed": return `Renamed ${n} files`;
-    case "moved": return `Moved ${n} files`;
-  }
+  const what = plural(u.recs.length, u.recs.every((r) => isNote(r.path)) ? "note" : "file");
+  return u.sync ? `${what} changed outside the editor` : `${what} ${BATCH_VERB[u.op]}`;
 }
 
 function commonFolder(paths: string[]): string | null {
@@ -95,60 +97,56 @@ function commonFolder(paths: string[]): string | null {
   return paths.every((p) => p === first) ? first : null;
 }
 
+/** A folder path as shown to the user. */
 export function folderLabel(folder: string): string {
-  return folder ? folder + "/" : "Vault root";
+  return folder || "the vault root";
 }
 
+/** Where a batch happened, or what caused it. */
 export function batchSummary(u: Extract<Unit, { type: "batch" }>): string {
-  if (u.sync) return "Changes to files not open in the editor (Sync or another app)";
+  if (u.sync) return "By Sync or another app";
   if (u.op === "moved" || u.op === "renamed") {
     const from = commonFolder(u.recs.map((r) => (r.oldPath ? parentFolder(r.oldPath) : "?")));
     const to = commonFolder(u.recs.map((r) => (r.path ? parentFolder(r.path) : "?")));
-    if (from !== null && to !== null && from !== "?" && to !== "?") return `${folderLabel(from)} → ${folderLabel(to)}`;
+    if (from !== null && to !== null && from !== "?" && to !== "?" && from !== to) return `From ${folderLabel(from)} to ${folderLabel(to)}`;
   }
-  const folders = commonFolder(u.recs.map((r) => (r.path ? parentFolder(r.path) : "?")));
-  if (folders !== null && folders !== "?") return `In ${folderLabel(folders)}`;
-  return `${fmtNum(new Set(u.recs.map((r) => r.folder)).size)} folders`;
+  const folder = commonFolder(u.recs.map((r) => (r.path ? parentFolder(r.path) : "?")));
+  if (folder !== null && folder !== "?") return `In ${folderLabel(folder)}`;
+  return `In ${plural(new Set(u.recs.map((r) => r.folder)).size, "folder")}`;
 }
 
-/** Text pieces describing a delta: "+640 words", "2 tasks done"... */
-export function deltaParts(d: Delta | undefined, withTagNames = false, skipWords = false): string[] {
+/** What else changed besides words: "2 tasks done", "3 links added". */
+export function deltaParts(d: Delta | undefined, withTagNames = false): string[] {
   if (!d) return [];
   const out: string[] = [];
-  if (!skipWords && d.wordsAdded) out.push(`+${plural(d.wordsAdded, "word")}`);
-  if (!skipWords && d.wordsRemoved) out.push(`−${plural(d.wordsRemoved, "word")}`);
+  const names = (tags: string[]): string => (withTagNames ? `: ${tags.join(" ")}` : "");
   if (d.tasksDone) out.push(`${plural(d.tasksDone, "task")} done`);
   if (d.tasksAdded) out.push(`${plural(d.tasksAdded, "task")} added`);
-  if (d.linksAdded) out.push(`+${plural(d.linksAdded, "link")}`);
-  if (d.linksRemoved) out.push(`−${plural(d.linksRemoved, "link")}`);
-  if (d.tagsAdded.length) out.push(`+${plural(d.tagsAdded.length, "tag")}` + (withTagNames ? ": " + d.tagsAdded.join(" ") : ""));
-  if (d.tagsRemoved.length) out.push(`−${plural(d.tagsRemoved.length, "tag")}` + (withTagNames ? ": " + d.tagsRemoved.join(" ") : ""));
+  if (d.linksAdded) out.push(`${plural(d.linksAdded, "link")} added`);
+  if (d.linksRemoved) out.push(`${plural(d.linksRemoved, "link")} removed`);
+  if (d.tagsAdded.length) out.push(`${plural(d.tagsAdded.length, "tag")} added${names(d.tagsAdded)}`);
+  if (d.tagsRemoved.length) out.push(`${plural(d.tagsRemoved.length, "tag")} removed${names(d.tagsRemoved)}`);
   return out;
 }
 
-/** One file's activity on one day, as drawn on the timeline: one dot per lane and one card. */
+/** One file's activity on one day, or one batch: a row in the timeline and in Day view. */
 export interface Card {
   id: string;
   day: string;
   t: number;
   kind: Kind | "batch";
-  /** Operation of a batch. */
-  op?: Kind;
-  sync?: boolean;
-  count?: number;
   path: string | null;
   oldPath?: string | null;
+  /** Number of files in a batch. */
+  count?: number;
   title: string;
-  summary: string;
   folder: string;
+  /** A batch has the tags of all its files, the most common first. */
   tags: string[];
   delta: Delta;
-  /** Words added and removed, for created, edited and deleted cards. */
+  /** Words added and removed by creating and editing, when there were any. */
   diff?: WordDiff;
-  amount: number;
   est: boolean;
-  /** 0 small, 1 medium, 2 large, 3 batch */
-  size: number;
   units: Unit[];
 }
 
@@ -164,31 +162,44 @@ export interface WordDiff {
   exact: boolean;
 }
 
-/** Word counts for one record: created +N −0, deleted +0 −N, edited from its delta. */
+/** Word counts of one record. Only creating and editing change words. */
 export function recordDiff(r: ActivityRecord): WordDiff | undefined {
-  if (r.est) return undefined;
-  if (r.kind === "created") return { add: r.delta?.wordsAdded ?? 0, del: 0, exact: true };
-  if (r.kind === "deleted") return { add: 0, del: r.lastWords ?? 0, exact: true };
-  if (r.kind === "edited") return { add: r.delta?.wordsAdded ?? 0, del: r.delta?.wordsRemoved ?? 0, exact: !!r.wordsExact };
-  return undefined;
+  if (r.est || (r.kind !== "created" && r.kind !== "edited")) return undefined;
+  const add = r.delta?.wordsAdded ?? 0;
+  const del = r.delta?.wordsRemoved ?? 0;
+  if (!add && !del) return undefined;
+  return { add, del, exact: r.kind === "created" || !!r.wordsExact };
 }
 
-function cardDiff(c: Card): WordDiff | undefined {
-  if (c.est || c.kind === "batch" || c.kind === "renamed" || c.kind === "moved") return undefined;
-  const out: WordDiff = { add: 0, del: 0, exact: true };
-  for (const u of c.units) {
-    if (u.type !== "single") continue;
-    const d = recordDiff(u.rec);
+const unitRecords = (u: Unit): ActivityRecord[] => (u.type === "batch" ? u.recs : [u.rec]);
+
+/** Adds up the word counts of several records; one net-only count makes the sum net-only. */
+export function sumDiffs(recs: ActivityRecord[]): WordDiff | undefined {
+  let out: WordDiff | undefined;
+  for (const r of recs) {
+    const d = recordDiff(r);
     if (!d) continue;
-    out.add += d.add;
-    out.del += d.del;
-    if (!d.exact) out.exact = false;
+    if (!out) out = { ...d };
+    else out = { add: out.add + d.add, del: out.del + d.del, exact: out.exact && d.exact };
   }
   return out;
 }
 
+/** Number of words a change is about: added and removed together, or the net change. */
+export function diffSize(d: WordDiff | undefined): number {
+  if (!d) return 0;
+  return d.exact ? d.add + d.del : Math.abs(d.add - d.del);
+}
+
+/** A file's name as Obsidian shows it: without .md, and hidden when it was recorded in privacy mode. */
 export function cardTitle(path: string | null): string {
-  return path ? baseName(path) : "File name hidden";
+  return path === null ? "File name hidden" : baseName(path).replace(/\.md$/i, "");
+}
+
+function byFrequency(xs: string[]): string[] {
+  const m = new Map<string, number>();
+  for (const x of xs) m.set(x, (m.get(x) ?? 0) + 1);
+  return [...m].sort((a, b) => b[1] - a[1]).map((e) => e[0]);
 }
 
 /** Builds the per-file cards for one day from that day's units. */
@@ -202,18 +213,13 @@ export function cardsForDay(day: string, units: Unit[]): Card[] {
         day,
         t: u.t,
         kind: "batch",
-        op: u.op,
-        sync: u.sync,
-        count: u.recs.length,
         path: null,
+        count: u.recs.length,
         title: batchTitle(u),
-        summary: batchSummary(u),
-        folder: mostCommon(u.recs.map((r) => r.folder)),
-        tags: [],
+        folder: byFrequency(u.recs.map((r) => r.folder))[0] ?? "",
+        tags: byFrequency(u.recs.flatMap((r) => r.tags)),
         delta: u.recs.reduce((d, r) => mergeDelta(d, r.delta ?? emptyDelta()), emptyDelta()),
-        amount: 0,
         est: false,
-        size: 3,
         units: [u],
       });
       continue;
@@ -223,31 +229,13 @@ export function cardsForDay(day: string, units: Unit[]): Card[] {
     let card = lookup ? byFile.get(lookup) : undefined;
     if (card && !!card.est !== !!r.est) card = undefined;
     if (!card) {
-      card = {
-        id: "c" + r.id,
-        day,
-        t: r.t,
-        kind: r.kind,
-        path: r.path,
-        title: "",
-        summary: "",
-        folder: r.folder,
-        tags: r.tags,
-        delta: emptyDelta(),
-        amount: 0,
-        est: !!r.est,
-        size: 0,
-        units: [],
-      };
+      card = { id: "c" + r.id, day, t: r.t, kind: r.kind, path: r.path, title: "", folder: r.folder, tags: r.tags, delta: emptyDelta(), est: !!r.est, units: [] };
       cards.push(card);
     } else if (lookup) {
       byFile.delete(lookup);
     }
     card.units.push(u);
-    if (KIND_RANK[r.kind] >= KIND_RANK[card.kind as Kind]) {
-      card.kind = r.kind;
-      if (r.kind === "renamed" || r.kind === "moved") card.oldPath = card.oldPath ?? r.oldPath;
-    }
+    if (KIND_RANK[r.kind] >= KIND_RANK[card.kind as Kind]) card.kind = r.kind;
     if ((r.kind === "renamed" || r.kind === "moved") && card.oldPath === undefined) card.oldPath = r.oldPath;
     card.path = r.path;
     card.folder = r.folder;
@@ -256,71 +244,163 @@ export function cardsForDay(day: string, units: Unit[]): Card[] {
     if (r.path) byFile.set(r.path, card);
   }
   for (const c of cards) {
-    if (c.kind === "batch") continue;
-    c.title = cardTitle(c.path);
-    c.amount = changeAmount(c.delta);
-    c.diff = cardDiff(c);
-    c.summary = cardSummary(c);
+    if (c.kind !== "batch") c.title = cardTitle(c.path);
+    c.diff = sumDiffs(c.units.flatMap(unitRecords));
   }
   return cards;
 }
 
-function mostCommon(xs: string[]): string {
-  const m = new Map<string, number>();
-  let best = xs[0] ?? "";
-  let n = 0;
-  for (const x of xs) {
-    const c = (m.get(x) ?? 0) + 1;
-    m.set(x, c);
-    if (c > n) {
-      n = c;
-      best = x;
-    }
+/** "Renamed from Buffers", "Moved to Methods", "Deleted, had 1,240 words"; empty for other changes. */
+export function moveNote(r: { kind: Kind | "batch"; path: string | null; oldPath?: string | null; lastWords?: number }): string {
+  if (r.kind === "deleted") return r.lastWords ? `Deleted, had ${plural(r.lastWords, "word")}` : "Deleted";
+  if (r.kind !== "renamed" && r.kind !== "moved") return "";
+  if (!r.path || !r.oldPath) return r.kind === "moved" ? "Moved" : "Renamed";
+  const from = cardTitle(r.oldPath);
+  const renamed = from === cardTitle(r.path) ? "" : `renamed from ${from}`;
+  if (r.kind === "renamed") return `Renamed from ${from}`;
+  return [`Moved to ${folderLabel(parentFolder(r.path))}`, renamed].filter(Boolean).join(", ");
+}
+
+/** What happened to a card's file besides being written, or where a batch happened. */
+export function cardNote(c: Card): string {
+  if (c.est) return "Estimated";
+  const u = c.units[c.units.length - 1];
+  if (u.type === "batch") return batchSummary(u);
+  const last = c.units.flatMap(unitRecords).filter((r) => r.kind === "deleted").pop();
+  return moveNote({ kind: c.kind, path: c.path, oldPath: c.oldPath, lastWords: last?.lastWords });
+}
+
+/** Tasks, links and tags a card's file gained or lost, and what followed from the change. */
+export function cardFacts(c: Card): string[] {
+  const recs = c.units.flatMap(unitRecords);
+  const links = recs.reduce((n, r) => n + (r.linkUpdates ?? 0), 0);
+  const out = deltaParts(c.delta);
+  if (links) out.push(`${plural(links, "link")} updated in other notes`);
+  if (c.kind !== "batch" && recs.some((r) => r.ext)) out.push("changed outside the editor");
+  return out;
+}
+
+/** Kinds of change as the filter and the summary panel list them. */
+export type EventGroup = "created" | "edited" | "deleted" | "moved" | "batch";
+
+export const EVENT_GROUPS: { key: EventGroup; label: string }[] = [
+  { key: "created", label: "Created" },
+  { key: "edited", label: "Edited" },
+  { key: "deleted", label: "Deleted" },
+  { key: "moved", label: "Renamed or moved" },
+  { key: "batch", label: "Batch" },
+];
+
+/** The kind of each event of a card: a note created and edited later the same day has one of both. */
+export function eventGroups(c: Card): EventGroup[] {
+  return c.units.map((u) => (u.type === "batch" ? "batch" : u.rec.kind === "renamed" || u.rec.kind === "moved" ? "moved" : u.rec.kind));
+}
+
+/** One file or batch on the hour axis of Day view, in minutes since midnight. */
+export interface TimeSpan {
+  from: number;
+  to: number;
+}
+
+/**
+ * When a card's file was worked on. Creating a note and the first edits after it are one stretch:
+ * anything closer together than the merge interval is joined.
+ */
+export function cardSpans(c: Card, mergeMinutes: number): TimeSpan[] {
+  if (c.est) return [];
+  const out: TimeSpan[] = [];
+  for (const u of c.units) {
+    const end = u.type === "batch" ? u.end : (u.rec.end ?? u.t);
+    const from = minuteOfDay(u.t);
+    // a session that runs past midnight ends with its day
+    const to = dayKey(end) === c.day ? Math.max(from, minuteOfDay(end)) : 24 * 60;
+    const last = out[out.length - 1];
+    if (last && from - last.to <= mergeMinutes) last.to = Math.max(last.to, to);
+    else out.push({ from, to });
   }
-  return best;
+  return out;
 }
 
-export function cardSummary(c: Card): string {
-  if (c.est) return c.kind === "created" ? "Created · from file date" : "Last modified · from file date";
-  if (c.kind === "deleted") {
-    if (c.diff) return "Deleted";
-    const r = c.units[c.units.length - 1];
-    const words = r.type === "single" ? r.rec.lastWords : undefined;
-    return words ? `Deleted · had ${plural(words, "word")}` : "Deleted";
+// ---------- topics ----------
+
+/** A tag and, with nested tags on, the tags it is nested in: #a/b/c gives #a/b/c, #a/b and #a. */
+function withParents(tag: string, nested: boolean): string[] {
+  const out = [tag];
+  if (nested) for (let i = tag.lastIndexOf("/"); i > 0; i = tag.lastIndexOf("/", i - 1)) out.push(tag.slice(0, i));
+  return out;
+}
+
+/**
+ * Topics a card belongs to, for counts and filters: its tags (or none) or its top-level folder.
+ * A batch belongs to the topics of all its files.
+ */
+export function cardTopics(c: Card, source: TopicSource, nested: boolean): string[] {
+  const out = new Set<string>();
+  const add = (tags: string[], folder: string): void => {
+    if (source === "folders") out.add(folder);
+    else if (!tags.length) out.add(NO_TAG);
+    else for (const t of tags) for (const k of withParents(t, nested)) out.add(k);
+  };
+  if (c.kind === "batch") for (const r of c.units.flatMap(unitRecords)) add(r.tags, r.folder);
+  else add(c.tags, c.folder);
+  return [...out];
+}
+
+/** Whether a card stands for writing: a file created or edited, not deleted later that day. */
+export function isWritten(c: Card): boolean {
+  return c.kind !== "batch" && c.kind !== "deleted" && c.units.some((u) => u.type === "single" && (u.rec.kind === "created" || u.rec.kind === "edited"));
+}
+
+/**
+ * What a day was mostly about: the topic whose files changed by the most words, and a close
+ * second. Without word counts every file weighs the same.
+ */
+export function dayTopic(cards: Card[], source: TopicSource, nested: boolean): string {
+  const written = cards.filter(isWritten);
+  if (!written.length) return "Nothing written by hand";
+  const known = written.some((c) => diffSize(c.diff));
+  const sum = new Map<string, number>();
+  for (const c of written) {
+    // with nested tags on, a nested tag is part of its outermost tag
+    const keys = source === "folders" ? [c.folder] : c.tags.length ? [...new Set(c.tags.map((t) => (nested ? t.split("/")[0] : t)))] : [NO_TAG];
+    for (const k of keys) sum.set(k, (sum.get(k) ?? 0) + (known ? diffSize(c.diff) : 1));
   }
-  if (c.kind === "renamed" || c.kind === "moved") {
-    if (c.path && c.oldPath) {
-      if (c.kind === "renamed") return `${c.oldPath} → ${c.path}`;
-      return `${folderLabel(parentFolder(c.oldPath))} → ${folderLabel(parentFolder(c.path))}`;
-    }
-    return c.kind === "renamed" ? "Renamed" : "Moved";
-  }
-  // with word counts in front of the summary, the summary leaves words out
-  const parts = deltaParts(c.delta, false, !!c.diff);
-  if (parts.length) return parts.join(" · ");
-  if (c.diff) return c.kind === "created" ? "New file" : "";
-  return c.kind === "created" ? "New file" : "Saved, no countable change";
+  const all = [...sum].sort((a, b) => b[1] - a[1]);
+  const top = all.filter((e, i) => i === 0 || (i === 1 && e[1] >= all[0][1] * 0.6)).map((e) => (e[0] !== "" ? e[0] : source === "tags" ? "notes without a tag" : "the vault root"));
+  const text = (all.length > top.length ? "Mostly " : "") + top.join(" and ");
+  return text[0].toUpperCase() + text.slice(1);
 }
 
-/** A card for one unit on its own, as Day view and Day detail show them. */
-export function unitCard(day: string, u: Unit, th: [number, number]): Card {
-  const c = cardsForDay(day, [u])[0];
-  if (c.kind !== "batch") c.size = sizeFor(c.amount, th);
-  return c;
+/** Days in one line. Words are kept apart so they can be drawn in green and red. */
+export interface DaySum {
+  before: string;
+  add: number;
+  del: number;
+  after: string;
 }
 
-/** Sorts amounts into thirds: lower third small, top third large. */
-export function sizeThresholds(amounts: number[]): [number, number] {
-  const a = amounts.filter((x) => x > 0).sort((x, y) => x - y);
-  if (!a.length) return [0, 0];
-  const at = (p: number): number => a[Math.max(0, Math.min(a.length - 1, Math.ceil(p * a.length) - 1))];
-  return [at(1 / 3), at(2 / 3)];
+export function daySum(cards: Card[], ...more: string[]): DaySum {
+  const single = cards.filter((c) => c.kind !== "batch");
+  // over a week or a month a file counts once, however many days it was changed on
+  const files = (cs: Card[]): number => new Set(cs.map((c) => c.path ?? c.id)).size;
+  const notes = files(single.filter((c) => isNote(c.path)));
+  const other = files(single.filter((c) => !isNote(c.path)));
+  const batched = cards.reduce((n, c) => n + (c.count ?? 0), 0);
+  const fresh = files(single.filter((c) => c.kind === "created"));
+  const st = dayStats(cards.flatMap((c) => c.units));
+  const list = (parts: (string | false)[]): string => parts.filter(Boolean).join(", ");
+  return {
+    before: list([notes > 0 && plural(notes, "note"), other > 0 && plural(other, notes ? "other file" : "file"), batched > 0 && `${fmtNum(batched)} in ${cards.length - single.length === 1 ? "a batch" : "batches"}`, fresh > 0 && `${fmtNum(fresh)} new`]),
+    add: st.wordsAdded,
+    del: st.wordsRemoved,
+    after: list([st.tasksDone > 0 && `${plural(st.tasksDone, "task")} done`, ...more]),
+  };
 }
 
-export function sizeFor(amount: number, th: [number, number]): number {
-  if (amount <= 0 || amount <= th[0]) return 0;
-  if (amount <= th[1]) return 1;
-  return 2;
+/** A day's cards, what was written first and the largest change at the top. */
+export function bySize(cards: Card[]): Card[] {
+  const rank = (c: Card): number => (isWritten(c) ? 0 : 1);
+  return [...cards].sort((a, b) => rank(a) - rank(b) || (rank(a) ? 0 : diffSize(b.diff) - diffSize(a.diff)) || a.t - b.t);
 }
 
 /** Records indexed by local day, with units and cards built on demand. */
@@ -329,9 +409,8 @@ export class DayIndex {
   readonly days: string[];
   private unitCache = new Map<string, Unit[]>();
   private cardCache = new Map<string, Card[]>();
-  readonly thresholds: [number, number];
-  readonly allTags: Map<string, number>;
-  readonly allFolders: Map<string, number>;
+  private topicCache = new Map<string, Map<string, number>>();
+  private scale: number | null = null;
 
   constructor(records: ActivityRecord[]) {
     for (const r of records) {
@@ -342,21 +421,34 @@ export class DayIndex {
     }
     for (const a of this.byDay.values()) a.sort((x, y) => x.t - y.t);
     this.days = [...this.byDay.keys()].sort();
-    const amounts: number[] = [];
-    this.allTags = new Map();
-    this.allFolders = new Map();
-    for (const d of this.days) {
-      for (const c of this.cards(d)) {
-        if (!c.est && c.kind !== "batch") amounts.push(c.amount);
-      }
+  }
+
+  /** Every topic with its number of cards, the busiest first and "No tag" last. */
+  topics(source: TopicSource, nested: boolean): Map<string, number> {
+    const id = `${source}|${nested}`;
+    let m = this.topicCache.get(id);
+    if (!m) {
+      const n = new Map<string, number>();
+      for (const d of this.days) for (const c of this.cards(d)) for (const k of cardTopics(c, source, nested)) n.set(k, (n.get(k) ?? 0) + 1);
+      const last = (k: string): number => (source === "tags" && k === NO_TAG ? 1 : 0);
+      m = new Map([...n].sort((a, b) => last(a[0]) - last(b[0]) || b[1] - a[1] || a[0].localeCompare(b[0])));
+      this.topicCache.set(id, m);
     }
-    for (const r of records) {
-      if (!r.tags.length) this.allTags.set(NO_TAG, (this.allTags.get(NO_TAG) ?? 0) + 1);
-      for (const t of r.tags) this.allTags.set(t, (this.allTags.get(t) ?? 0) + 1);
-      this.allFolders.set(r.folder, (this.allFolders.get(r.folder) ?? 0) + 1);
+    return m;
+  }
+
+  /**
+   * Words that fill a whole bar: the 95th percentile of all changes to single files, so that one
+   * pasted book does not shrink every other bar to nothing.
+   */
+  fullBar(): number {
+    if (this.scale === null) {
+      const sizes: number[] = [];
+      for (const d of this.days) for (const c of this.cards(d)) if (c.kind !== "batch" && diffSize(c.diff)) sizes.push(diffSize(c.diff));
+      sizes.sort((a, b) => a - b);
+      this.scale = Math.max(1, sizes[Math.max(0, Math.ceil(sizes.length * 0.95) - 1)] ?? 1);
     }
-    this.thresholds = sizeThresholds(amounts);
-    for (const d of this.days) for (const c of this.cards(d)) if (c.kind !== "batch") c.size = sizeFor(c.amount, this.thresholds);
+    return this.scale;
   }
 
   records(day: string): ActivityRecord[] {
@@ -492,12 +584,12 @@ export function dayStats(units: Unit[]): DayStats {
 }
 
 export const METRICS = [
-  { id: "total", label: "Total activity", unit: "events", knownForEstimates: true },
-  { id: "files", label: "Files touched", unit: "files touched", knownForEstimates: true },
-  { id: "words", label: "Words added", unit: "words added", knownForEstimates: false },
-  { id: "sessions", label: "Edit sessions", unit: "edit sessions", knownForEstimates: false },
-  { id: "structural", label: "Create / delete / rename", unit: "creates, deletes and renames", knownForEstimates: true },
-  { id: "tasks", label: "Tasks completed", unit: "tasks completed", knownForEstimates: false },
+  { id: "total", label: "Total activity", one: "event", unit: "events", knownForEstimates: true },
+  { id: "files", label: "Files touched", one: "file touched", unit: "files touched", knownForEstimates: true },
+  { id: "words", label: "Words added", one: "word added", unit: "words added", knownForEstimates: false },
+  { id: "sessions", label: "Edit sessions", one: "edit session", unit: "edit sessions", knownForEstimates: false },
+  { id: "structural", label: "Create, delete, rename", one: "create, delete or rename", unit: "creates, deletes and renames", knownForEstimates: true },
+  { id: "tasks", label: "Tasks completed", one: "task completed", unit: "tasks completed", knownForEstimates: false },
 ] as const;
 export type MetricId = (typeof METRICS)[number]["id"];
 
@@ -531,71 +623,4 @@ export function heatLevel(v: number, th: [number, number, number]): number {
   if (v <= th[1]) return 2;
   if (v <= th[2]) return 3;
   return 4;
-}
-
-/** Lane indices a record or card belongs to. */
-/**
- * How a file is matched to lanes: by top-level folder, by exact tag, or by tag including nested
- * tags (a lane for #a also takes #a/b).
- */
-export type LaneMatch = LaneSource | "nested";
-
-export function laneMatch(source: LaneSource, nested: boolean): LaneMatch {
-  return source === "tags" && nested ? "nested" : source;
-}
-
-/** Whether tag `t` belongs to a lane for `key`. */
-export function tagInLane(t: string, key: string, nested: boolean): boolean {
-  return t === key || (nested && t.startsWith(key + "/"));
-}
-
-export function laneIndices(tags: string[], folder: string, laneKeys: string[], source: LaneMatch): number[] {
-  if (source === "folders") {
-    const i = laneKeys.indexOf(folder);
-    return i >= 0 ? [i] : [];
-  }
-  const out: number[] = [];
-  laneKeys.forEach((k, i) => {
-    if (k === NO_TAG ? tags.length === 0 : tags.some((t) => tagInLane(t, k, source === "nested"))) out.push(i);
-  });
-  return out;
-}
-
-/** Picks up to `max` most-used keys from a count map. */
-export function topKeys(counts: Map<string, number>, max: number): string[] {
-  return [...counts.entries()]
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .slice(0, max)
-    .map((e) => e[0]);
-}
-
-/** Weekly file counts per lane, oldest first, for the mini bar charts. */
-export function weeklyBars(index: DayIndex, laneKeys: string[], source: LaneMatch, endDay: string, weeks: number): number[][] {
-  const out = laneKeys.map(() => new Array<number>(weeks).fill(0));
-  const start = addDays(endDay, -(weeks * 7 - 1));
-  for (const d of index.days) {
-    if (d < start || d > endDay) continue;
-    const w = Math.floor(daysBetween(start, d) / 7);
-    for (const c of index.cards(d)) {
-      if (c.est) continue;
-      const n = c.kind === "batch" ? (c.count ?? 1) : 1;
-      const lanes = c.kind === "batch" ? batchLanes(c, laneKeys, source) : laneIndices(c.tags, c.folder, laneKeys, source);
-      for (const l of lanes) out[l][w] += n;
-    }
-  }
-  return out;
-}
-
-/** Lanes of a batch card: the lanes its files belong to. */
-export function batchLanes(c: Card, laneKeys: string[], source: LaneMatch): number[] {
-  const set = new Set<number>();
-  for (const u of c.units) {
-    if (u.type !== "batch") continue;
-    for (const r of u.recs) for (const l of laneIndices(r.tags, r.folder, laneKeys, source)) set.add(l);
-  }
-  return [...set].sort((a, b) => a - b);
-}
-
-export function cardLanes(c: Card, laneKeys: string[], source: LaneMatch): number[] {
-  return c.kind === "batch" ? batchLanes(c, laneKeys, source) : laneIndices(c.tags, c.folder, laneKeys, source);
 }
