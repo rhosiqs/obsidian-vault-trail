@@ -4,7 +4,7 @@ import { clampZoom } from "../src/settings";
 import { emptyDelta } from "../src/stats";
 import { popoverIn } from "../src/ui/menu";
 import { initialState, renderInto } from "../src/view";
-import { roomFor, type UIState, type ViewContext } from "../src/views/context";
+import { nextState, roomFor, type UIState, type ViewContext } from "../src/views/context";
 import { FIRST_FILES } from "../src/views/daydetail";
 import { scrollToDay } from "../src/views/timeline";
 import { sampleRecords } from "../tests/fixtures";
@@ -28,6 +28,8 @@ let source: "tags" | "folders" = params.get("src") === "folders" ? "folders" : "
 let panelClosed = !!params.get("closed");
 let state: UIState = { ...initialState(), day: TODAY, ...(JSON.parse(params.get("state") ?? "{}") as Partial<UIState>) };
 let index = new DayIndex(data.records);
+let hourPx = { day: Number(params.get("hday") ?? 0), week: Number(params.get("hweek") ?? 0) };
+const dayPan = { day: "", at: 0 };
 
 function context(): ViewContext {
   return {
@@ -36,7 +38,8 @@ function context(): ViewContext {
     zoom, setZoom: (z) => { zoom = clampZoom(z); render(); },
     trackingStart: data.trackingStart, showFirstRun: !!params.get("first"), mergeMinutes: 10, totalNotes: 1284, panelClosed,
     setPanelClosed: (closed) => { panelClosed = closed; render(); },
-    set: (p) => { state = { ...state, ...p }; render(); if (p.searchOpen) container.querySelector<HTMLElement>(".at-search-input")?.focus(); },
+    hourPx, setHourPx: (v, px) => { hourPx = { ...hourPx, [v]: px }; }, dayPan,
+    set: (p) => { state = nextState(state, p); render(); if (p.searchOpen) container.querySelector<HTMLElement>(".at-search-input")?.focus(); },
     setFilters: (p) => { state = { ...state, filters: { ...state.filters, ...p } }; render(); },
     setSource: (s) => { source = s; render(); },
     openPath: (p, tab) => { document.title = `${tab ? "tab " : ""}${p}`; }, pathExists: (p) => p !== params.get("gone"), openSettings: () => { document.title = "settings"; }, buildEstimated: () => {}, dismissFirstRun: () => {},

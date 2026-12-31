@@ -1,4 +1,4 @@
-import { addDays, dayKey, dayMonth, isDayKey, monthLabel, parseDay, plural } from "../dates";
+import { addDays, dayKey, isDayKey, isWeekend, longDate, monthLabel, parseDay, plural } from "../dates";
 import { h, icon } from "./dom";
 import { I } from "./icons";
 import { Popover } from "./menu";
@@ -60,8 +60,8 @@ export function openDatePicker(host: HTMLElement, anchor: HTMLElement, o: DatePi
       const b = h(
         "button",
         {
-          cls: ["at-cal-day", key === o.today && "is-today", !n && "is-quiet"],
-          attr: { type: "button", "data-day": key, tabindex: key === stop ? "0" : "-1", disabled: key > o.today, "aria-pressed": String(key === sel), "aria-label": `${dayMonth(key)}, ${label}`, title: n ? label : null },
+          cls: ["at-cal-day", key === o.today && "is-today", !n && "is-quiet", isWeekend(key) && "is-weekend"],
+          attr: { type: "button", "data-day": key, tabindex: key === stop ? "0" : "-1", disabled: key > o.today, "aria-pressed": String(key === sel), "aria-label": `${longDate(key)}, ${label}`, title: n ? label : null },
         },
         String(d),
         dot ? h("i", { attr: { "aria-hidden": "true" }, style: { width: dot, height: dot } }) : null,

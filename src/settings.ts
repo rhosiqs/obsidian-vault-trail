@@ -1,7 +1,12 @@
-import { DEFAULT_SETTINGS, ZOOM_MAX, ZOOM_MIN, type Settings } from "./types";
+import { DEFAULT_SETTINGS, HOUR_PX_MAX, ZOOM_MAX, ZOOM_MIN, type Settings } from "./types";
 
 export function clampZoom(z: number): number {
   return Math.round(Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z)) * 100) / 100;
+}
+
+export function clampHour(px: unknown): number {
+  const n = Number(px);
+  return Number.isFinite(n) && n > 0 ? Math.min(HOUR_PX_MAX, Math.round(n * 10) / 10) : 0;
 }
 
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
@@ -14,6 +19,7 @@ const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is
 export function readSettings(raw: unknown): Settings {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const d = DEFAULT_SETTINGS;
+  const hours = (r.hourPx && typeof r.hourPx === "object" ? r.hourPx : {}) as Record<string, unknown>;
   const closed = (r.panelClosed ?? (r.collapsed as Record<string, unknown> | undefined)?.panel ?? {}) as Record<string, unknown>;
   return {
     look: r.look === "obsidian" ? "obsidian" : "loam",
@@ -27,5 +33,6 @@ export function readSettings(raw: unknown): Settings {
     privacyScope: r.privacyScope === "all" ? "all" : "new",
     estimatedOffered: r.estimatedOffered === true,
     panelClosed: { timeline: closed.timeline === true, day: closed.day === true },
+    hourPx: { day: clampHour(hours.day), week: clampHour(hours.week) },
   };
 }

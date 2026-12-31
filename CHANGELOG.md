@@ -9,7 +9,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - **The timeline is now a list of days instead of lanes.** Each day is one card: what the day was mostly about, one line with its notes, words and finished tasks, and every file you changed with its tags, a bar and its word counts. The largest change comes first. A day with more than six files shows the four largest until you ask for the rest.
-- **Day view** has the same files on an hour axis, one row per file, with a bar for each stretch of work. A switch at the top goes from **Hours** to **Detail** (the eight figures and every event), and days open the way you used last.
+- **Day view** has the same files on an hour axis, one row per file, with a bar for each stretch of work. A switch at the top goes from **Hours** to **Detail** (the eight figures and every event), and days open the way you used last. It is now under **Calendar**, with Week and Month beside it.
+- **The heatmap fills the width of the pane** in every span. Larger cells carry the date, and in the 7 and 30 day spans also the count. 7 days are one row.
+- Every day is written like **Monday Dec. 28, 2026**, with the weekday in a softer grey.
+- Saturdays and Sundays have a red date; other days no longer take on a colour from your Obsidian theme.
 - Words added are green and words removed red everywhere, in two columns that line up, like a code diff.
 - New default look, **Vault Trail**, in light and dark, with larger text: nothing in the view is smaller than 15 px. The look that follows your Obsidian theme is still there.
 - Search and filters now cover the whole history at once, not only the days loaded so far.
@@ -21,6 +24,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - **Topics:** what a day was about comes from the tags of its notes or from their top-level folders. Switch between them in the summary panel; press a topic there to see only its files.
+- **Week and Month** in the calendar. A week shows when each file was worked on, day by day; a month shows each day's word counts and its three largest changes.
+- **Adjustable space between hours** in Day and Week view: drag the hour labels, use Ctrl (Cmd) and the wheel over the hours, or press − and +. The view remembers it.
+- Commands **Open week view** and **Open month view**.
 
 ### Removed
 

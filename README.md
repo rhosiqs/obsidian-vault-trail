@@ -5,7 +5,7 @@
   <a href="LICENSE"><img alt="license GPL-3.0-only" src="https://img.shields.io/badge/license-GPL--3.0--only-green"></a>
 </p>
 
-Vault Trail is an Obsidian desktop plugin that keeps a record of what happens in your vault (which notes you create, edit, delete, rename and move) and shows it as a timeline, a day view and a heatmap.
+Vault Trail is an Obsidian desktop plugin that keeps a record of what happens in your vault (which notes you create, edit, delete, rename and move) and shows it as a timeline, a calendar (day, week, month) and a heatmap.
 
 ![Timeline in the main pane, dark](docs/screenshots/timeline-dark.png)
 
@@ -28,7 +28,7 @@ Vault Trail is an Obsidian desktop plugin that keeps a record of what happens in
 
 ### Timeline
 
-One card per day, newest first. The heading says what the day was mostly about, taken from the tags (or folders) of the notes you wrote most in, and the line beside it sums the day up: `2 notes, 1 new, +820 −14 words, 2 tasks done`. Below are the files you changed, the largest change first:
+One card per day, newest first; Saturdays and Sundays have a red date. The heading says what the day was mostly about, taken from the tags (or folders) of the notes you wrote most in, and the line beside it sums the day up: `2 notes, 1 new, +820 −14 words, 2 tasks done`. Below are the files you changed, the largest change first:
 
 - the note's name, with **New** when it was created that day,
 - its tags or its folder,
@@ -52,11 +52,11 @@ In a pane at least 900 px wide, Timeline and Day view have a panel on the right:
 
 Beside the timeline, topics and events follow the current search and filters; in Day view they cover that day. The **›** button folds the panel away, remembered per view.
 
-### Day view
+### Calendar
 
-One day, in either of two forms. Days open in the one you used last.
+**Day**, **Week** and **Month** show the same record by the clock and by the calendar. The button **Calendar** opens the one you used last.
 
-**Hours** puts each file on an hour axis with a bar for every stretch of work on it, so you can see when you did what. The axis covers the hours in which something happened.
+**Day** has two forms. **Hours** puts each file on an hour axis with a bar for every stretch of work on it, so you can see when you did what. The axis covers the hours in which something happened, and fills the width until you [give the hours more space](#moving-around).
 
 ![Day view, hours](docs/screenshots/day-view.png)
 
@@ -64,9 +64,17 @@ One day, in either of two forms. Days open in the one you used last.
 
 ![Day view, detail](docs/screenshots/day-detail.png)
 
+**Week** has seven columns from Sunday to Saturday with a block for every stretch of work, and above them what each day was about and its word counts. Colours tell edited notes, new notes, and everything moved, deleted or changed in a batch apart. Files worked on at the same time stand side by side; where there is no room, one block holds several (`Lab meeting +2`). Estimated entries have no time of day, so they count in the heading only.
+
+![Week view, dark](docs/screenshots/week-dark.png)
+
+**Month** shows each day's word counts and its three largest changes. Hover over a block in either view for its times, topics and counts; click it to open the note, or click the day to open that day.
+
+![Month view, light](docs/screenshots/month-light.png)
+
 ### Heatmap
 
-One square per day, with 7 days, 30 days, 90 days, Year, YTD and **Custom** spans (weeks start on Sunday; Custom asks for a From and a To day, up to five years apart) and six metrics: Total activity, Files touched, Words added, Edit sessions, Create / delete / rename and Tasks completed. Hover for a summary of the day; click to open it.
+One cell per day, as wide as the pane allows, with 7 days, 30 days, 90 days, Year, YTD and **Custom** spans (weeks start on Sunday; Custom asks for a From and a To day, up to five years apart) and six metrics: Total activity, Files touched, Words added, Edit sessions, Create / delete / rename and Tasks completed. With up to about 90 days, the cells carry the date, and in the 7 and 30 day spans also the count. Hover for a summary of the day; click to open it.
 
 ![Heatmap, year](docs/screenshots/heatmap-year.png)
 
@@ -111,7 +119,7 @@ BRAT can then keep it up to date.
 - Click the trail icon in the left ribbon. If Vault Trail is already open, this brings it to the front.
 - Or use the command palette. Every command starts with **Vault Trail:**
   - Open timeline
-  - Open day view
+  - Open day view, Open week view, Open month view
   - Open heatmap
   - Back to today
   - Jump to a day
@@ -122,11 +130,12 @@ You can give any of them a hotkey in Settings → Hotkeys. The view itself has n
 
 ### Moving around
 
-- **Timeline / Day / Heatmap** switch views at the top left.
+- **Timeline / Calendar / Heatmap** switch views at the top left; in the calendar, **Day / Week / Month** are beside the date.
 - Click a file to open the note (Ctrl/Cmd-click or Shift+Enter opens it in a new tab). Click a date to open that day.
-- **Back to today** and **Jump to a day** move through the timeline; in Day view, ‹ › change the day.
-- **Zoom:** the **− 100% +** control at the top right zooms the Vault Trail view only, not the rest of Obsidian (50% to 200%). Ctrl + mouse wheel (Cmd + wheel on a Mac) or a trackpad pinch over the view does the same, and clicking the percentage goes back to 100%. The zoom is remembered.
-- Keyboard: ↑/↓ move between files, Enter opens; ←/→ change the day in Day view and Esc goes back; arrows, Home/End and Enter in the heatmap.
+- **Back to today** and **Jump to a day** move through the timeline; in the calendar, ‹ › go to the day, week or month before and after.
+- **Space between hours:** in Day and Week view, drag the hour labels, turn the wheel over the hours with Ctrl (Cmd on a Mac) held, or use **− 1 hour +**. The finer the lines, the more room an hour gets, from 6 hours down to 5 minutes per line. Pressing the number in the middle goes back to the usual space. Each view remembers its own.
+- **Zoom:** the **− 100% +** control at the top right zooms the Vault Trail view only, not the rest of Obsidian (50% to 200%). Ctrl + mouse wheel (Cmd + wheel on a Mac) or a trackpad pinch over the view, except over the hours of Day and Week view, does the same, and clicking the percentage goes back to 100%. The zoom is remembered.
+- Keyboard: ↑/↓ move between files, Enter opens; ←/→ change the day, week or month in the calendar, and Esc goes back from a day to where you opened it; arrows, Home/End and Enter in the heatmap.
 
 ### Search and filters
 

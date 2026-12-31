@@ -1,12 +1,12 @@
-import { addDays } from "../dates";
 import { EVENT_GROUPS, eventGroups, topicLabel, type EventGroup } from "../model";
 import { openDatePicker } from "../ui/datepicker";
 import { h, icon } from "../ui/dom";
 import { I } from "../ui/icons";
 import { menuButton, openChecklist, opener, Popover, type CheckGroup } from "../ui/menu";
 import { ZOOM_MAX, ZOOM_MIN, type TopicSource } from "../types";
+import { calMove } from "./calendar";
 import { filterCount, iconButton, segmented, sourceSwitch, toggled } from "./common";
-import { NAMES_FROM, PANEL_FROM, TINY, type ViewContext } from "./context";
+import { calSpan, NAMES_FROM, PANEL_FROM, TINY, type ViewContext } from "./context";
 import { filesOn } from "./panel";
 
 /** − 100% + : zooms the view; the percentage resets to 100%. */
@@ -86,10 +86,10 @@ function searchField(ctx: ViewContext, inBar: boolean): HTMLElement {
 
 function viewSwitch(ctx: ViewContext): HTMLElement {
   const icons = ctx.width < NAMES_FROM;
-  const mode = ctx.state.mode === "detail" ? "day" : ctx.state.mode;
-  const item = (key: "timeline" | "day" | "heatmap", label: string): { key: string; label: string; icon?: string } => ({ key, label, icon: icons ? I[key] : undefined });
-  return segmented("View", [item("timeline", "Timeline"), item("day", "Day"), item("heatmap", "Heatmap")], mode, (k) => {
-    if (k === "day") ctx.set({ mode: ctx.state.dayAs, back: "day" });
+  const { mode, cal, dayAs } = ctx.state;
+  const item = (key: string, label: string, ic: string): { key: string; label: string; icon?: string } => ({ key, label, icon: icons ? ic : undefined });
+  return segmented("View", [item("timeline", "Timeline", I.timeline), item("calendar", "Calendar", I.columns), item("heatmap", "Heatmap", I.heatmap)], calSpan(mode) ? "calendar" : mode, (k) => {
+    if (k === "calendar") ctx.set({ mode: cal === "day" ? dayAs : cal, back: "day" });
     else ctx.set({ mode: k as "timeline" | "heatmap", back: k as "timeline" | "heatmap" });
   });
 }
@@ -113,14 +113,14 @@ function openMore(ctx: ViewContext, root: HTMLElement, anchor: HTMLElement): voi
 }
 
 export function openJump(ctx: ViewContext, root: HTMLElement, anchor: HTMLElement): void {
-  const onDay = ctx.state.mode === "day" || ctx.state.mode === "detail";
+  const inCal = calSpan(ctx.state.mode) !== null;
   openDatePicker(root, anchor, {
     title: "Jump to a day",
     key: "jump",
-    value: onDay ? ctx.state.day : ctx.today,
+    value: inCal ? ctx.state.day : ctx.today,
     today: ctx.today,
     notes: (d) => filesOn(ctx, d),
-    onPick: (d) => (onDay ? ctx.set({ day: d }) : jumpTo(ctx, d)),
+    onPick: (d) => (inCal ? ctx.set({ day: d }) : jumpTo(ctx, d)),
   });
 }
 
@@ -132,10 +132,10 @@ export function jumpTo(ctx: ViewContext, d: string): void {
 
 /** The floating bar at the top of every view. */
 export function renderBar(ctx: ViewContext, root: HTMLElement): HTMLElement {
-  const { mode, day, filters } = ctx.state;
+  const { mode, filters } = ctx.state;
   const slim = ctx.room === "slim";
   const onTimeline = mode === "timeline";
-  const onDay = mode === "day" || mode === "detail";
+  const span = calSpan(mode);
   if (slim && onTimeline && (ctx.state.searchOpen || filters.q)) return h("header", { cls: "at-bar" }, searchField(ctx, true));
 
   const popButton = (label: string, ic: string, key: string, onOpen: (b: HTMLElement) => void): HTMLButtonElement =>
@@ -160,7 +160,10 @@ export function renderBar(ctx: ViewContext, root: HTMLElement): HTMLElement {
     return b;
   };
   const jump = popButton("Jump to a day", I.calendar, "jump", (a) => openJump(ctx, root, a));
-  const first = ctx.index.first();
+  const step = (dir: 1 | -1): HTMLElement => {
+    const to = calMove(ctx, dir);
+    return iconButton(`${span ? span[0].toUpperCase() + span.slice(1) : ""} ${dir < 0 ? "before" : "after"}`, dir < 0 ? I.left : I.right, () => to && ctx.set({ day: to }), { disabled: !to });
+  };
 
   return h(
     "header",
@@ -168,15 +171,8 @@ export function renderBar(ctx: ViewContext, root: HTMLElement): HTMLElement {
     viewSwitch(ctx),
     mode === "heatmap"
       ? null
-      : h("div", { cls: "at-grp" }, ctx.width < TINY ? null : iconButton("Back to today", I.today, () => (onDay ? ctx.set({ day: ctx.today }) : ctx.set({ scrollTo: ctx.today }))), jump),
-    onDay
-      ? h(
-          "div",
-          { cls: "at-grp" },
-          iconButton("Day before", I.left, () => ctx.set({ day: addDays(day, -1) }), { disabled: !first || day <= first }),
-          iconButton("Day after", I.right, () => ctx.set({ day: addDays(day, 1) }), { disabled: day >= ctx.today }),
-        )
-      : null,
+      : h("div", { cls: "at-grp" }, ctx.width < TINY ? null : iconButton("Back to today", I.today, () => (span ? ctx.set({ day: ctx.today }) : ctx.set({ scrollTo: ctx.today }))), jump),
+    span ? h("div", { cls: "at-grp" }, step(-1), step(1)) : null,
     h("span", { cls: "at-grow" }),
     onTimeline && !slim ? searchField(ctx, false) : null,
     ...(onTimeline && ctx.room === "wide" ? [filterMenu("tags", filters.tags.length), filterMenu("folders", filters.folders.length), filterMenu("events", filters.types.length + (filters.hideEst ? 1 : 0))] : []),

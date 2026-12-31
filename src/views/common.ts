@@ -1,7 +1,7 @@
-import { isDayKey } from "../dates";
+import { dateOnly, isDayKey, weekday, WEEKDAYS } from "../dates";
 import { cardTopics, EVENT_GROUPS, eventGroups, topicLabel, type Card } from "../model";
 import type { TopicSource } from "../types";
-import { h, icon } from "../ui/dom";
+import { drawScale, h, icon } from "../ui/dom";
 import { I } from "../ui/icons";
 import { EMPTY_FILTERS, type Filters, type ViewContext } from "./context";
 
@@ -99,13 +99,25 @@ export interface RowFile {
   onOpen?: () => void;
 }
 
+/** Where a file is now, unless it was deleted or its name is hidden, and whether it has left the vault. */
+function whereNow(ctx: ViewContext, f: { path: string | null; t: number; deleted: boolean }): { now: string | null; gone: boolean } {
+  const now = f.path !== null && !f.deleted ? (ctx.currentPath?.(f.path, f.t) ?? f.path) : null;
+  return { now, gone: now !== null && !ctx.pathExists(now) };
+}
+
+/** What pressing a card does: open its note or its batch. Null when there is nothing to open. */
+export function cardOpener(ctx: ViewContext, c: Card): ((newTab: boolean) => void) | null {
+  if (c.kind === "batch") return () => ctx.openBatch(c);
+  const { now, gone } = whereNow(ctx, { path: c.path, t: c.t, deleted: c.kind === "deleted" });
+  return now === null || gone ? null : (newTab) => ctx.openPath(now, newTab);
+}
+
 /**
  * A row about one file. Pressing it opens the file where it is now, with Ctrl or Cmd in a new
  * tab. A deleted file, a hidden name and a file that has left the vault open nothing.
  */
 export function fileRow(ctx: ViewContext, cls: string, f: RowFile, build: (name: HTMLElement) => (Node | null)[]): HTMLLIElement {
-  const now = f.path !== null && !f.deleted ? (ctx.currentPath?.(f.path, f.t) ?? f.path) : null;
-  const gone = now !== null && !ctx.pathExists(now);
+  const { now, gone } = whereNow(ctx, f);
   const open = f.onOpen ? f.onOpen : now !== null && !gone ? (newTab: boolean): void => ctx.openPath(now, newTab) : null;
   const text = h("span", {
     cls: ["at-title", !!open && "is-link"],
@@ -150,6 +162,43 @@ export function rowKeys(container: HTMLElement, selector: string): void {
 }
 
 // ---------- page parts ----------
+
+/** A day as text, with the weekday in a softer colour than the date. */
+export function dateEl(day: string): (Node | string)[] {
+  return [h("span", { cls: "at-wd", text: WEEKDAYS[weekday(day)] }), ` ${dateOnly(day)}`];
+}
+
+export interface Tip {
+  show(el: HTMLElement, ...content: (Node | null)[]): void;
+  hide(): void;
+}
+
+/** A tooltip drawn in the view itself, where the scroll area can't cut it off. */
+export function tooltip(root: HTMLElement, scroll: HTMLElement): Tip {
+  const tip = h("div", { cls: "at-tip", attr: { role: "tooltip" } });
+  tip.hidden = true;
+  root.appendChild(tip);
+  const hide = (): void => {
+    tip.hidden = true;
+  };
+  scroll.addEventListener("scroll", hide, { passive: true });
+  return {
+    hide,
+    show(el, ...content) {
+      tip.replaceChildren(...content.filter((n) => n !== null));
+      tip.hidden = false;
+      // screen rectangles are zoomed; positions inside the view are not
+      const k = drawScale(root);
+      const box = root.getBoundingClientRect();
+      const c = el.getBoundingClientRect();
+      const x = (c.left + c.width / 2 - box.left) / k - tip.offsetWidth / 2;
+      const below = (c.bottom - box.top) / k + 8;
+      const fits = below + tip.offsetHeight + 8 <= box.height / k;
+      tip.style.left = `${Math.round(Math.max(8, Math.min(box.width / k - tip.offsetWidth - 8, x)))}px`;
+      tip.style.top = `${Math.round(fits ? below : Math.max(8, (c.top - box.top) / k - tip.offsetHeight - 8))}px`;
+    },
+  };
+}
 
 /** A message in place of content, with what to do next. */
 export function emptyState(ic: string, title: string, text: string, ...actions: (HTMLElement | null)[]): HTMLElement {

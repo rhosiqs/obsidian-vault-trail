@@ -371,7 +371,7 @@ export function dayTopic(cards: Card[], source: TopicSource, nested: boolean): s
   return text[0].toUpperCase() + text.slice(1);
 }
 
-/** A day in one line. Words are kept apart so they can be drawn in green and red. */
+/** Days in one line. Words are kept apart so they can be drawn in green and red. */
 export interface DaySum {
   before: string;
   add: number;
@@ -381,10 +381,12 @@ export interface DaySum {
 
 export function daySum(cards: Card[], ...more: string[]): DaySum {
   const single = cards.filter((c) => c.kind !== "batch");
-  const notes = single.filter((c) => isNote(c.path)).length;
-  const other = single.length - notes;
+  // over a week or a month a file counts once, however many days it was changed on
+  const files = (cs: Card[]): number => new Set(cs.map((c) => c.path ?? c.id)).size;
+  const notes = files(single.filter((c) => isNote(c.path)));
+  const other = files(single.filter((c) => !isNote(c.path)));
   const batched = cards.reduce((n, c) => n + (c.count ?? 0), 0);
-  const fresh = single.filter((c) => c.kind === "created").length;
+  const fresh = files(single.filter((c) => c.kind === "created"));
   const st = dayStats(cards.flatMap((c) => c.units));
   const list = (parts: (string | false)[]): string => parts.filter(Boolean).join(", ");
   return {

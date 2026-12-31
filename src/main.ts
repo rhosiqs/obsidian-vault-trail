@@ -3,11 +3,11 @@ import { dayKey } from "./dates";
 import { toCSV, toJSON } from "./export";
 import { ActivityLog, buildEstimated, emptyLog, sanitizeLog, type FileDates } from "./log";
 import { DayIndex } from "./model";
-import { clampZoom, readSettings } from "./settings";
+import { clampHour, clampZoom, readSettings } from "./settings";
 import { SettingsTab } from "./settings-tab";
 import { computeStats, EMPTY_STATS, hashPath, normalizeTag, wordDiff } from "./stats";
 import { TextCache } from "./textcache";
-import { DEFAULT_SETTINGS, type ActivityRecord, type PanelView, type Settings, type TopicSource } from "./types";
+import { DEFAULT_SETTINGS, type ActivityRecord, type HourView, type PanelView, type Settings, type TopicSource } from "./types";
 import { ActivityView, ICON, VIEW_TYPE } from "./view";
 import type { Mode, VaultSize } from "./views/context";
 import { vaultSize } from "./vaultsize";
@@ -27,7 +27,7 @@ export default class ActivityTimelinePlugin extends Plugin {
   private refreshTimer: number | null = null;
   /** Size of all vault files by kind; recounted after the next change. */
   private bytes: VaultSize | null = null;
-  private zoomTimer: number | null = null;
+  private settingsTimer: number | null = null;
   private ready = false;
   private renameWindow: { until: number; rec: ActivityRecord } | null = null;
   private recentRenames = new Map<string, number>();
@@ -48,6 +48,8 @@ export default class ActivityTimelinePlugin extends Plugin {
     this.addRibbonIcon(ICON, "Open Vault Trail", () => void this.activate());
     this.addCommand({ id: "open-timeline", name: "Open timeline", callback: () => void this.activate("timeline") });
     this.addCommand({ id: "open-day-view", name: "Open day view", callback: () => void this.activate("day") });
+    this.addCommand({ id: "open-week-view", name: "Open week view", callback: () => void this.activate("week") });
+    this.addCommand({ id: "open-month-view", name: "Open month view", callback: () => void this.activate("month") });
     this.addCommand({ id: "open-heatmap", name: "Open heatmap", callback: () => void this.activate("heatmap") });
     this.addCommand({ id: "back-to-today", name: "Back to today", callback: async () => (await this.activate())?.backToToday() });
     this.addCommand({ id: "jump-to-date", name: "Jump to a day", callback: async () => (await this.activate("timeline"))?.openJumpToDate() });
@@ -328,9 +330,20 @@ export default class ActivityTimelinePlugin extends Plugin {
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
       if (leaf.view instanceof ActivityView) leaf.view.zoomChanged();
     }
-    if (this.zoomTimer !== null) window.clearTimeout(this.zoomTimer);
-    this.zoomTimer = window.setTimeout(() => {
-      this.zoomTimer = null;
+    this.saveSoon();
+  }
+
+  /** Remembers the space between hours in Day or Week view. */
+  setHourPx(view: HourView, px: number): void {
+    this.settings.hourPx = { ...this.settings.hourPx, [view]: clampHour(px) };
+    this.saveSoon();
+  }
+
+  /** Saves the settings once a drag or a turn of the wheel has come to rest. */
+  private saveSoon(): void {
+    if (this.settingsTimer !== null) window.clearTimeout(this.settingsTimer);
+    this.settingsTimer = window.setTimeout(() => {
+      this.settingsTimer = null;
       void this.saveData(this.settings);
     }, 500);
   }

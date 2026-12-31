@@ -5,9 +5,10 @@ import type { PanelView } from "./types";
 import { closePopovers, popoverIn } from "./ui/menu";
 import { openJump, renderBar } from "./views/bar";
 import { dayOr } from "./views/common";
-import { BREAKS, EMPTY_FILTERS, roomFor, TINY, type Filters, type Mode, type UIState, type ViewContext } from "./views/context";
+import { renderMonth, renderWeek, calKeys } from "./views/calendar";
+import { BREAKS, calSpan, EMPTY_FILTERS, nextState, roomFor, TINY, type Filters, type Mode, type UIState, type ViewContext } from "./views/context";
 import { FIRST_FILES, renderDayDetail } from "./views/daydetail";
-import { dayKeys, renderDayView } from "./views/dayview";
+import { renderDayView } from "./views/dayview";
 import { renderHeatmap } from "./views/heatmap";
 import { hasPanel, renderPanel } from "./views/panel";
 import { matchingDays, renderTimeline, scrollToDay } from "./views/timeline";
@@ -17,7 +18,7 @@ export const VIEW_TYPE = "vault-trail";
 export const ICON = "vault-trail";
 
 export function initialState(): UIState {
-  return { mode: "timeline", day: today(), span: "y", metric: "total", filters: { ...EMPTY_FILTERS }, back: "timeline", dayAs: "day", loadedDays: 40, openBatches: {}, openDays: {} };
+  return { mode: "timeline", day: today(), span: "y", metric: "total", filters: { ...EMPTY_FILTERS }, back: "timeline", dayAs: "day", cal: "day", loadedDays: 40, openBatches: {}, openDays: {} };
 }
 
 /** The parts of a saved view state that make sense; the rest keeps its value. */
@@ -25,9 +26,10 @@ export function savedState(st: unknown): Partial<UIState> {
   const s = (st && typeof st === "object" ? st : {}) as Record<string, unknown>;
   const one = <T extends string>(v: unknown, of: readonly T[]): T | undefined => of.find((x) => x === v);
   const patch: Partial<UIState> = {
-    mode: one(s.mode, ["timeline", "day", "heatmap", "detail"] as const),
-    back: one(s.back, ["timeline", "day", "heatmap"] as const),
+    mode: one(s.mode, ["timeline", "day", "week", "month", "heatmap", "detail"] as const),
+    back: one(s.back, ["timeline", "day", "week", "month", "heatmap"] as const),
     dayAs: one(s.dayAs, ["day", "detail"] as const),
+    cal: one(s.cal, ["day", "week", "month"] as const),
     span: one(s.span, ["w", "m", "q", "y", "ytd", "custom"] as const),
     metric: one(s.metric, METRICS.map((m) => m.id)),
     day: dayOr(s.day, "") || undefined,
@@ -77,9 +79,11 @@ export function renderInto(container: HTMLElement, given: ViewContext, look: str
     renderHeatmap(ctx, root, main, scroll);
   } else {
     if (panel) cards = ctx.index.cards(ctx.state.day);
-    if (mode === "day") renderDayView(ctx, main);
+    if (mode === "day") renderDayView(ctx, root, main);
+    else if (mode === "week") renderWeek(ctx, root, main, scroll);
+    else if (mode === "month") renderMonth(ctx, root, main, scroll);
     else renderDayDetail(ctx, main);
-    dayKeys(ctx, root);
+    calKeys(ctx, root);
   }
   if (panel) page.appendChild(renderPanel(ctx, cards));
   return { root, scroll };
@@ -121,6 +125,7 @@ export class ActivityView extends ItemView {
   private scrollMemo = new Map<string, number>();
   private renderKey = "";
   private zoomFrame: number | null = null;
+  private dayPan = { day: "", at: 0 };
 
   constructor(leaf: WorkspaceLeaf, plugin: ActivityTimelinePlugin) {
     super(leaf);
@@ -147,8 +152,8 @@ export class ActivityView extends ItemView {
       if (!w || w === this.width) return;
       const z = this.plugin.settings.zoom;
       const layout = (px: number): number => BREAKS.filter((from) => px / z >= from).length;
-      // the heatmap sizes its cells to the pane; everything else follows by itself between two layouts
-      const redraw = layout(w) !== layout(this.width) || !this.width || this.state.mode === "heatmap";
+      // the heatmap and the hours are drawn to the width; everything else follows by itself between two layouts
+      const redraw = layout(w) !== layout(this.width) || !this.width || ["heatmap", "day", "week"].includes(this.state.mode);
       this.width = w;
       if (redraw) this.render();
     });
@@ -174,8 +179,8 @@ export class ActivityView extends ItemView {
   }
 
   getState(): Record<string, unknown> {
-    const { mode, day, span, metric, back, dayAs, rangeFrom, rangeTo } = this.state;
-    return { mode, day, span, metric, back, dayAs, rangeFrom, rangeTo };
+    const { mode, day, span, metric, back, dayAs, cal, rangeFrom, rangeTo } = this.state;
+    return { mode, day, span, metric, back, dayAs, cal, rangeFrom, rangeTo };
   }
 
   async setState(st: unknown, result: ViewStateResult): Promise<void> {
@@ -186,7 +191,7 @@ export class ActivityView extends ItemView {
 
   set(patch: Partial<UIState>): void {
     const turned = (!!patch.mode && patch.mode !== this.state.mode) || (!!patch.day && patch.day !== this.state.day);
-    this.state = { ...this.state, ...patch };
+    this.state = nextState(this.state, patch);
     this.render();
     if (patch.searchOpen) this.searchInput()?.focus();
     // on a new page the keyboard starts at the view, so the arrow keys and Esc work at once
@@ -215,7 +220,8 @@ export class ActivityView extends ItemView {
 
   backToToday(): void {
     if (this.state.mode === "timeline") this.set({ scrollTo: today() });
-    else this.set({ day: today() });
+    else if (calSpan(this.state.mode)) this.set({ day: today() });
+    else this.set({ mode: this.state.dayAs, day: today(), back: "day" });
   }
 
   /** Redraws after a zoom change, at most once a frame. */
@@ -229,7 +235,7 @@ export class ActivityView extends ItemView {
 
   context(): ViewContext {
     const p = this.plugin;
-    const { zoom, topics, nestedTags, panelClosed } = p.settings;
+    const { zoom, topics, nestedTags, panelClosed, hourPx } = p.settings;
     const width = (this.width || 1000) / zoom;
     const { mode } = this.state;
     const panel: PanelView = mode === "timeline" ? "timeline" : "day";
@@ -241,6 +247,9 @@ export class ActivityView extends ItemView {
       vault: p.vaultSize(),
       zoom,
       setZoom: (z) => p.setZoom(z),
+      hourPx,
+      setHourPx: (view, px) => p.setHourPx(view, px),
+      dayPan: this.dayPan,
       today: today(),
       width,
       room: roomFor(width),
@@ -273,7 +282,7 @@ export class ActivityView extends ItemView {
   render(): void {
     if (!this.contentEl.isConnected) return;
     const { mode, day, scrollTo } = this.state;
-    const key = mode === "timeline" || mode === "heatmap" ? mode : `${mode}|${day}`;
+    const key = calSpan(mode) ? `${mode}|${day}` : mode;
     if (this.scrollEl && this.renderKey) this.scrollMemo.set(this.renderKey, this.scrollEl.scrollTop);
     const focus = this.rootEl ? markFocus(this.rootEl) : null;
     if (this.renderKey.split("|")[0] !== mode) closePopovers();

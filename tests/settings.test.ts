@@ -15,17 +15,17 @@ describe("readSettings", () => {
     };
     expect(readSettings(old)).toEqual({
       look: "loam", topics: "folders", nestedTags: true, zoom: 1.1, excludedFolders: ["Templates/"], excludedTags: ["#draft"], mergeMinutes: 25,
-      privacy: true, privacyScope: "all", estimatedOffered: true, panelClosed: { timeline: true, day: false },
+      privacy: true, privacyScope: "all", estimatedOffered: true, panelClosed: { timeline: true, day: false }, hourPx: { day: 0, week: 0 },
     });
     expect(readSettings({ look: "obsidian" }).look).toBe("obsidian");
   });
 
   it("keeps its own settings when they are read again", () => {
-    const s = readSettings({ topics: "folders", panelClosed: { timeline: false, day: true }, zoom: 0.8 });
+    const s = readSettings({ topics: "folders", panelClosed: { timeline: false, day: true }, zoom: 0.8, hourPx: { day: 0, week: 96.5 } });
     expect(readSettings(JSON.parse(JSON.stringify(s)))).toEqual(s);
   });
 
   it("replaces values that make no sense", () => {
-    expect(readSettings({ zoom: 99, mergeMinutes: "abc", excludedTags: ["#a", 3, null], panelClosed: null, collapsed: 5 })).toEqual({ ...DEFAULT_SETTINGS, zoom: 2, excludedTags: ["#a"] });
+    expect(readSettings({ zoom: 99, mergeMinutes: "abc", excludedTags: ["#a", 3, null], panelClosed: null, collapsed: 5, hourPx: { day: -3, week: "wide" } })).toEqual({ ...DEFAULT_SETTINGS, zoom: 2, excludedTags: ["#a"] });
   });
 });

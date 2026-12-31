@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, dateRange, dayKey, dayMonth, daysBetween, isDayKey, longDate } from "../src/dates";
+import { addDays, addMonths, dateRange, dayKey, daysBetween, isDayKey, isWeekend, longDate, MONTHS, MONTHS_ABBR, weekStart } from "../src/dates";
 import { toCSV } from "../src/export";
 import {
   bySize, cardFacts, cardNote, cardSpans, cardsForDay, cardTopics, DayIndex, dayStats, daySum, dayTopic, eventGroups, groupUnits, heatLevel, metricValue, quartiles, topicLabel, type Card,
@@ -20,12 +20,18 @@ describe("dates", () => {
     expect(daysBetween("2026-03-01", "2026-04-01")).toBe(31);
     expect(isDayKey("2026-02-30")).toBe(false);
   });
-  it("names the year only when it is not the current one", () => {
-    expect(longDate("2026-12-15", "2026-12-31")).toBe("Tuesday 15 December");
-    expect(longDate("2025-12-15", "2026-12-31")).toBe("Monday 15 December 2025");
-    expect(dayMonth("2026-12-15", "2026-12-31")).toBe("15 December");
-    expect(dateRange("2026-12-07", "2026-12-12", "2026-12-31")).toBe("7 Dec to 12 Dec");
-    expect(dateRange("2025-12-30", "2026-01-04", "2026-12-31")).toBe("30 Dec 2025 to 4 Jan 2026");
+  it("writes every day as Monday Dec. 28, 2026", () => {
+    expect(longDate("2026-12-28")).toBe("Monday Dec. 28, 2026");
+    expect(longDate("2025-05-01")).toBe("Thursday May 1, 2025");
+    expect(dateRange("2026-12-07", "2026-12-12")).toBe("Dec. 7 to Dec. 12, 2026");
+    expect(dateRange("2025-12-30", "2026-01-04")).toBe("Dec. 30, 2025 to Jan. 4, 2026");
+    expect(dateRange("2026-12-28", "2026-12-28")).toBe("Monday Dec. 28, 2026");
+    MONTHS_ABBR.forEach((m, i) => expect(m === MONTHS[i] || (m.endsWith(".") && MONTHS[i].startsWith(m.slice(0, -1))), m).toBe(true));
+  });
+  it("finds weeks, weekends and months", () => {
+    expect([weekStart("2026-12-27"), weekStart("2027-01-02")]).toEqual(["2026-12-27", "2026-12-27"]);
+    expect(["2026-12-26", "2026-12-27", "2026-12-28"].map(isWeekend)).toEqual([true, true, false]);
+    expect([addMonths("2026-12-31", -1), addMonths("2026-12-31", 2), addMonths("2026-01-15", -1)]).toEqual(["2026-11-30", "2027-02-28", "2025-12-15"]);
   });
 });
 

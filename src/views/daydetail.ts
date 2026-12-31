@@ -7,7 +7,8 @@ import { h, icon } from "../ui/dom";
 import { I } from "../ui/icons";
 import { fileRow, rowKeys } from "./common";
 import type { ViewContext } from "./context";
-import { dayHead, noActivity, spanText } from "./dayview";
+import { dayHead, noActivity } from "./calendar";
+import { spanText } from "./hours";
 
 /** Files of a batch shown at first, and added by each further press. */
 export const FIRST_FILES = 5;
@@ -31,10 +32,10 @@ function figures(ctx: ViewContext, units: Unit[]): HTMLElement {
   const st = dayStats(units);
   const streak = ctx.index.streak(day);
   let streakNote = "This day only";
-  if (streak.n > 1) streakNote = dateRange(streak.from, streak.to, ctx.today);
+  if (streak.n > 1) streakNote = dateRange(streak.from, streak.to);
   else if (!streak.n) {
     const last = ctx.index.lastStreakBefore(day);
-    streakNote = last ? `Last one: ${plural(last.n, "day")}, ${dateRange(last.from, last.to, ctx.today)}` : "None before it";
+    streakNote = last ? `Last one: ${plural(last.n, "day")}, ${dateRange(last.from, last.to)}` : "None before it";
   }
   return h(
     "div",

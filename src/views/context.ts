@@ -1,7 +1,9 @@
 import type { Card, DayIndex, EventGroup, MetricId } from "../model";
-import type { TopicSource } from "../types";
+import type { HourView, TopicSource } from "../types";
 
-export type Mode = "timeline" | "day" | "heatmap" | "detail";
+export type Mode = "timeline" | "day" | "week" | "month" | "heatmap" | "detail";
+/** What the calendar shows at a time. */
+export type CalSpan = "day" | "week" | "month";
 export type Span = "w" | "m" | "q" | "y" | "ytd" | "custom";
 
 export interface Filters {
@@ -16,7 +18,7 @@ export const EMPTY_FILTERS: Filters = { q: "", tags: [], folders: [], types: [],
 
 export interface UIState {
   mode: Mode;
-  /** Day shown in Day view, as hours or in detail. */
+  /** Day shown in the calendar, or a day of the week or month shown. */
   day: string;
   span: Span;
   metric: MetricId;
@@ -25,6 +27,8 @@ export interface UIState {
   back: Exclude<Mode, "detail">;
   /** How Day view was last used; opening a day from the timeline shows it the same way. */
   dayAs: "day" | "detail";
+  /** What the calendar showed last; its button in the bar opens that again. */
+  cal: CalSpan;
   /** Days with activity drawn in the timeline, counting back from the newest. */
   loadedDays: number;
   /** Timeline should scroll to this day after rendering. */
@@ -40,6 +44,17 @@ export interface UIState {
   heatFocus?: string;
   /** Narrow pane only: the search field has replaced the other buttons in the bar. */
   searchOpen?: boolean;
+}
+
+/** What part of the calendar a mode is, or null outside it. */
+export function calSpan(mode: Mode): CalSpan | null {
+  return mode === "detail" ? "day" : mode === "timeline" || mode === "heatmap" ? null : mode;
+}
+
+/** The state after a change. */
+export function nextState(s: UIState, patch: Partial<UIState>): UIState {
+  const next = { ...s, ...patch };
+  return { ...next, cal: calSpan(next.mode) ?? next.cal };
 }
 
 export interface VaultSize {
@@ -79,6 +94,12 @@ export interface ViewContext {
   /** Zoom of the view, 1 = 100%. */
   zoom: number;
   setZoom(z: number): void;
+  /** Pixels per hour chosen in Day and Week view; 0 is the size that fits. */
+  hourPx: Record<HourView, number>;
+  /** Remembers a new spacing. The view that calls it has drawn it already. */
+  setHourPx(view: HourView, px: number): void;
+  /** Hour at the left edge of Day view, so that it stays there when the view is redrawn. */
+  dayPan: { day: string; at: number };
   today: string;
   /** Width of the view in its own pixels, after zoom. */
   width: number;

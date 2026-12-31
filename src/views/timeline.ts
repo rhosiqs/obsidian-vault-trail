@@ -1,9 +1,9 @@
-import { dateRange, dayKey, dayMonth, daysBetween, addDays, longDate, monthKey, monthLabel, parseDay, plural, WEEKDAYS, WEEKDAYS_SHORT } from "../dates";
+import { addDays, dateRange, dayKey, daysBetween, isWeekend, longDate, monthKey, monthLabel, parseDay, plural, weekday, WEEKDAYS_SHORT } from "../dates";
 import { bySize, cardFacts, cardNote, daySum, dayTopic, isNote, isWritten, type Card } from "../model";
 import { diffBar, diffEl, sumParts } from "../ui/diff";
 import { h, icon } from "../ui/dom";
 import { I } from "../ui/icons";
-import { cardMatches, clearFilters, emptyState, fileRow, filterChips, filtersActive, rowKeys, topicText } from "./common";
+import { cardMatches, clearFilters, dateEl, emptyState, fileRow, filterChips, filtersActive, rowKeys, topicText } from "./common";
 import type { ViewContext } from "./context";
 
 /** Days added to the timeline when its end comes near. */
@@ -54,12 +54,12 @@ function cardRow(ctx: ViewContext, c: Card, full: number): HTMLLIElement {
 
 function dayBlock(ctx: ViewContext, { day, cards }: DayEntry): HTMLElement {
   const slim = ctx.room === "slim";
-  const wd = parseDay(day).getDay();
+  const now = day === ctx.today;
   const open = h(
     "button",
-    { cls: ["at-date", day === ctx.today && "is-today"], attr: { type: "button", title: "Open this day", "aria-label": `Open ${longDate(day, ctx.today)}` } },
-    h("b", { text: String(parseDay(day).getDate()) }),
-    h("span", { text: day === ctx.today ? "Today" : (slim ? WEEKDAYS : WEEKDAYS_SHORT)[wd] }),
+    { cls: ["at-date", now && "is-today", isWeekend(day) && "is-weekend"], attr: { type: "button", title: "Open this day", "aria-label": `Open ${longDate(day)}` } },
+    slim ? h("b", {}, ...dateEl(day)) : h("b", { text: String(parseDay(day).getDate()) }),
+    slim && !now ? null : h("span", { text: now ? "Today" : WEEKDAYS_SHORT[weekday(day)] }),
   );
   open.addEventListener("click", () => ctx.set({ mode: ctx.state.dayAs, day, back: "timeline" }));
 
@@ -78,7 +78,7 @@ function dayBlock(ctx: ViewContext, { day, cards }: DayEntry): HTMLElement {
     : null;
   return h(
     "section",
-    { cls: "at-day", attr: { "data-day": day, "aria-label": longDate(day, ctx.today) } },
+    { cls: "at-day", attr: { "data-day": day, "aria-label": longDate(day) } },
     open,
     h(
       "div",
@@ -90,8 +90,8 @@ function dayBlock(ctx: ViewContext, { day, cards }: DayEntry): HTMLElement {
   );
 }
 
-function gapLine(ctx: ViewContext, from: string, to: string): HTMLElement {
-  return h("p", { cls: "at-gap at-help", attr: { "data-day": to, "data-from": from, title: dateRange(from, to, ctx.today) }, text: `No activity for ${plural(daysBetween(from, to) + 1, "day")}` });
+function gapLine(from: string, to: string): HTMLElement {
+  return h("p", { cls: "at-gap at-help", attr: { "data-day": to, "data-from": from, title: dateRange(from, to) }, text: `No activity for ${plural(daysBetween(from, to) + 1, "day")}` });
 }
 
 function recordingNote(ctx: ViewContext): HTMLElement {
@@ -99,7 +99,7 @@ function recordingNote(ctx: ViewContext): HTMLElement {
     "div",
     { cls: "at-msg" },
     h("i", {}, icon(I.info, 16)),
-    h("p", {}, h("b", { text: `Recording started on ${dayMonth(dayKey(ctx.trackingStart), ctx.today)}.` }), " Older days are estimated from file dates, so they have no word counts."),
+    h("p", {}, h("b", {}, "Recording started on ", ...dateEl(dayKey(ctx.trackingStart)), "."), " Older days are estimated from file dates, so they have no word counts."),
   );
 }
 
@@ -137,7 +137,7 @@ export function renderTimeline(ctx: ViewContext, main: HTMLElement, scroll: HTML
   for (const e of days.slice(0, ctx.state.loadedDays)) {
     const est = !ctx.index.hasLive(e.day);
     // a stretch without activity means nothing between estimated days, or while filters hide days
-    if (prev && !filtering && !est && daysBetween(e.day, prev.day) > 1) list.appendChild(gapLine(ctx, addDays(e.day, 1), addDays(prev.day, -1)));
+    if (prev && !filtering && !est && daysBetween(e.day, prev.day) > 1) list.appendChild(gapLine(addDays(e.day, 1), addDays(prev.day, -1)));
     if (!prev || monthKey(prev.day) !== monthKey(e.day)) list.appendChild(h("h2", { cls: "at-month", text: monthLabel(e.day) }));
     if (est && !estimated) {
       estimated = true;

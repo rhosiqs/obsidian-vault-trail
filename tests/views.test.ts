@@ -1,15 +1,16 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { addDays, dayKey, longDate, today } from "../src/dates";
+import { addDays, dayKey, isWeekend, longDate, MONTHS, today, weekStart } from "../src/dates";
 import { DayIndex, type Card } from "../src/model";
-import { DEFAULT_SETTINGS, type TopicSource } from "../src/types";
+import { DEFAULT_SETTINGS, type HourView, type TopicSource } from "../src/types";
 import { closePopovers, popoverIn } from "../src/ui/menu";
 import { formatSize, vaultSize } from "../src/vaultsize";
 import { ActivityView, initialState, markFocus, renderInto, restoreFocus, savedState } from "../src/view";
 import { cardMatches } from "../src/views/common";
-import { EMPTY_FILTERS, roomFor, type UIState, type ViewContext } from "../src/views/context";
+import { calMove, calRange, placeSlots } from "../src/views/calendar";
+import { EMPTY_FILTERS, nextState, roomFor, type UIState, type ViewContext } from "../src/views/context";
 import { FIRST_FILES } from "../src/views/daydetail";
-import { hourAxis, spanText } from "../src/views/dayview";
-import { fitCell, heatRange } from "../src/views/heatmap";
+import { heatRange, spread } from "../src/views/heatmap";
+import { fitHourPx, hourRange, hourTicks, nextHourPx, spanText, stepFor, STEPS, tickText } from "../src/views/hours";
 import { formatGB } from "../src/views/panel";
 import { sampleRecords } from "./fixtures";
 
@@ -28,6 +29,7 @@ interface Options {
   firstRun?: boolean;
   closed?: boolean;
   gone?: string;
+  hourPx?: Partial<Record<HourView, number>>;
 }
 
 function harness(patch: Partial<UIState> = {}, o: Options = {}) {
@@ -39,6 +41,8 @@ function harness(patch: Partial<UIState> = {}, o: Options = {}) {
   let zoom = 1;
   let source = o.source ?? "tags";
   let panelClosed = !!o.closed;
+  let hourPx = { day: 0, week: 0, ...o.hourPx };
+  const dayPan = { day: "", at: 0 };
   const width = o.width ?? WIDE;
   const index = new DayIndex(records.records);
   const context = (): ViewContext => ({
@@ -47,7 +51,8 @@ function harness(patch: Partial<UIState> = {}, o: Options = {}) {
     setZoom: (z) => { zoom = z; calls.push(`zoom:${z}`); render(); },
     trackingStart: records.trackingStart, showFirstRun: !!o.firstRun, mergeMinutes: 10, totalNotes: 1234, panelClosed,
     setPanelClosed: (closed) => { panelClosed = closed; render(); },
-    set: (p) => { state = { ...state, ...p }; render(); },
+    hourPx, setHourPx: (view, px) => { hourPx = { ...hourPx, [view]: px }; }, dayPan,
+    set: (p) => { state = nextState(state, p); render(); },
     setFilters: (p) => { state = { ...state, filters: { ...state.filters, ...p } }; render(); },
     setSource: (s) => { source = s; render(); },
     openPath: (p, tab) => calls.push(`${tab ? "tab" : "open"}:${p}`),
@@ -71,7 +76,7 @@ function harness(patch: Partial<UIState> = {}, o: Options = {}) {
     return el;
   };
   const row = (title: string): HTMLElement => all("li").find((r) => r.querySelector(".at-title")?.textContent === title)!;
-  return { container, calls, all, one, row, press: (q: string) => one(q).click(), has: (q: string) => !!container.querySelector(q), text: () => container.textContent ?? "", get state() { return state; } };
+  return { container, calls, all, one, row, press: (q: string) => one(q).click(), has: (q: string) => !!container.querySelector(q), text: () => container.textContent ?? "", get state() { return state; }, get hourPx() { return hourPx; } };
 }
 
 const filters = (p: Partial<UIState["filters"]>): Partial<UIState> => ({ filters: { ...EMPTY_FILTERS, ...p } });
@@ -111,7 +116,7 @@ describe("timeline", () => {
   }
 
   it("has nothing left of the lanes", () => {
-    for (const mode of ["timeline", "day", "detail", "heatmap"] as const) expect(harness({ mode }).container.innerHTML).not.toMatch(/lane|violin/i);
+    for (const mode of ["timeline", "day", "week", "month", "detail", "heatmap"] as const) expect(harness({ mode }).container.innerHTML).not.toMatch(/lane|violin/i);
   });
 
   it("puts one line about the day above its files", () => {
@@ -168,6 +173,10 @@ describe("timeline", () => {
     expect(h.all(".at-day")).toHaveLength(3);
     h.one(".at-scroll").dispatchEvent(new Event("scroll"));
     expect(h.all(".at-day").length).toBeGreaterThan(8);
+  });
+
+  it("marks Saturdays and Sundays, and no other day", () => {
+    for (const width of [WIDE, SLIM]) for (const d of harness({}, { width }).all(".at-day")) expect(d.querySelector(".at-date")!.classList.contains("is-weekend"), d.dataset.day).toBe(isWeekend(d.dataset.day!));
   });
 
   it("offers estimated history on the first run", () => {
@@ -257,7 +266,8 @@ describe("day view", () => {
   for (const width of [WIDE, SLIM]) {
     it(`shows when each file was worked on (${width} px)`, () => {
       const h = harness({ mode: "day", day: MEETING }, { width });
-      expect(h.one("h2").textContent).toBe(longDate(MEETING, TODAY));
+      expect(h.one("h2").textContent).toBe(longDate(MEETING));
+      expect(h.one("h2 .at-wd").textContent).toBe(longDate(MEETING).split(" ")[0]);
       expect(h.all(".at-hour-row .at-title").map((x) => x.textContent)).toEqual(["Lab meeting", "42 notes moved"]);
       expect(h.row("Lab meeting").textContent).toContain("08:55, 09:40 to 10:05");
       expect(h.row("Lab meeting").querySelectorAll(".at-span")).toHaveLength(2);
@@ -283,23 +293,166 @@ describe("day view", () => {
 
   it("keeps showing days as hours or in detail, whichever was used last", () => {
     const h = harness({ mode: "day", day: MEETING });
-    h.press('.at-dayhead [data-key="detail"], .at-dayhead .at-seg-item:last-child');
+    h.press('.at-dayhead [aria-label="Show the day as"] .at-seg-item:last-child');
     expect([h.state.mode, h.state.dayAs]).toEqual(["detail", "detail"]);
   });
 
-  it("chooses an hour axis that covers the work", () => {
-    expect(hourAxis([{ from: 545, to: 602 }], 6)).toEqual({ from: 9, to: 13, step: 1 });
-    expect(hourAxis([{ from: 545, to: 602 }, { from: 1290, to: 1300 }], 6)).toEqual({ from: 9, to: 24, step: 3 });
-    expect(hourAxis([{ from: 10, to: 1430 }], 4)).toEqual({ from: 0, to: 24, step: 6 });
-    expect(hourAxis([], 6)).toEqual({ from: 8, to: 18, step: 2 });
+  it("covers the work with whole hours", () => {
+    expect(hourRange([{ from: 545, to: 602 }], 4)).toEqual({ from: 9, to: 13 });
+    expect(hourRange([{ from: 1290, to: 1300 }], 4)).toEqual({ from: 20, to: 24 });
+    expect(hourRange([], 4)).toEqual({ from: 8, to: 18 });
     for (let from = 0; from < 1440; from += 37)
-      for (let to = from; to <= 1440; to += 53)
-        for (const room of [4, 6]) {
-          const a = hourAxis([{ from, to }], room);
-          expect(a.from * 60 <= from && a.to * 60 >= to && a.from >= 0 && a.to <= 24, `${from} to ${to}`).toBe(true);
-          expect((a.to - a.from) / a.step).toBeLessThanOrEqual(room);
-        }
+      for (let to = from; to <= 1440; to += 53) {
+        const r = hourRange([{ from, to }], 8);
+        expect(r.from * 60 <= from && r.to * 60 >= to && r.from >= 0 && r.to <= 24 && r.to - r.from >= 8, `${from} to ${to}`).toBe(true);
+      }
     expect(spanText({ from: 545, to: 545.5 })).toBe("09:05");
+  });
+
+  it("draws finer lines when an hour gets more space", () => {
+    expect([10, 30, 60, 120, 240, 720].map((px) => stepFor(px, 60))).toEqual([360, 120, 60, 30, 15, 5]);
+    expect(hourTicks({ from: 9, to: 11 }, 30).map((t) => tickText(t, 30))).toEqual(["09:00", "09:30", "10:00", "10:30", "11:00"]);
+    expect(hourTicks({ from: 7, to: 13 }, 180).map((t) => tickText(t, 180))).toEqual(["09", "12"]);
+    // + and − reach every step, one at a time
+    for (let i = 1; i < STEPS.length; i++) {
+      const px = nextHourPx((60 * 75) / STEPS[i], 60, 1);
+      expect(stepFor(px, 60)).toBe(STEPS[i - 1]);
+      expect(stepFor(nextHourPx(px, 60, -1), 60)).toBe(STEPS[i]);
+    }
+    for (let room = 200; room < 1500; room += 7) for (const hours of [4, 9, 15, 24]) expect(fitHourPx(room, hours, 60) * hours).toBeLessThanOrEqual(room);
+  });
+
+  it("gives the hours more space and less, and remembers it", () => {
+    const h = harness({ mode: "day", day: MEETING });
+    const less = h.one<HTMLButtonElement>('[aria-label="Less space between hours"]');
+    const fits = h.one(".at-step").textContent;
+    expect(less.disabled).toBe(true);
+    h.press('[aria-label="More space between hours"]');
+    expect([h.hourPx.day > 0, less.disabled]).toEqual([true, false]);
+    expect(h.one(".at-step").textContent).not.toBe(fits);
+    // the next day has the same space
+    const wide = h.one(".at-hours").style.getPropertyValue("--at-h");
+    h.press('[aria-label="Day after"]');
+    expect(h.one(".at-hours").style.getPropertyValue("--at-h")).toBe(wide);
+    h.press(".at-step");
+    expect([h.hourPx.day, h.one(".at-step").textContent]).toEqual([0, fits]);
+  });
+
+  it("spaces the hours with Ctrl and the wheel, without zooming the view", () => {
+    const h = harness({ mode: "day", day: MEETING });
+    const ev = new WheelEvent("wheel", { deltaY: -50, ctrlKey: true, bubbles: true, cancelable: true });
+    h.one(".at-track").dispatchEvent(ev);
+    expect([h.hourPx.day > 0, ev.defaultPrevented]).toEqual([true, true]);
+    expect(h.calls).toEqual([]);
+  });
+});
+
+describe("week view", () => {
+  for (const width of [WIDE, MID, SLIM]) {
+    it(`shows seven days from Sunday, with each file at its time (${width} px)`, () => {
+      const h = harness({ mode: "week", day: MEETING }, { width });
+      const days = h.all(".at-wk-col").map((c) => c.dataset.day!);
+      expect(days).toEqual(Array.from({ length: 7 }, (_, i) => addDays(weekStart(MEETING), i)));
+      expect(h.all(".at-dayno").map((b) => [b.dataset.day, b.classList.contains("is-weekend")])).toEqual(days.map((d) => [d, isWeekend(d)]));
+      // two stretches of work on one note, and a batch
+      expect(h.all(`.at-wk-col[data-day="${MEETING}"] .at-ev`)).toHaveLength(3);
+      expect(h.has(".at-side")).toBe(false);
+    });
+  }
+
+  it("opens a note from its block, a batch in its day and a day from its number", () => {
+    const h = harness({ mode: "week", day: MEETING });
+    const blocks = h.all(`.at-wk-col[data-day="${MEETING}"] .at-ev`);
+    blocks[0].click();
+    blocks[0].dispatchEvent(new MouseEvent("click", { bubbles: true, ctrlKey: true }));
+    expect(h.calls).toEqual(["open:Meetings/Lab meeting.md", "tab:Meetings/Lab meeting.md"]);
+    blocks[0].dispatchEvent(new MouseEvent("mouseenter"));
+    expect(h.one(".at-tip").textContent).toContain("08:55, 09:40 to 10:05");
+    blocks[2].click();
+    expect(h.state.mode).toBe("detail");
+    const d = harness({ mode: "week", day: MEETING });
+    d.press(`.at-dayno[data-day="${MEETING}"]`);
+    expect([d.state.mode, d.state.day, d.state.back]).toEqual(["day", MEETING, "week"]);
+    d.one(".at-root").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    expect(d.state.mode).toBe("week");
+  });
+
+  it("has its own space between hours", () => {
+    const h = harness({ mode: "week", day: MEETING });
+    const height = parseFloat(h.one(".at-wk-grid").style.height);
+    h.press('[aria-label="More space between hours"]');
+    expect(h.one(".at-step").textContent).toBe("30 min");
+    expect(parseFloat(h.one(".at-wk-grid").style.height)).toBeGreaterThan(height);
+    expect([h.hourPx.day, h.hourPx.week > 0]).toEqual([0, true]);
+    h.press(".at-step");
+    expect([h.hourPx.week, parseFloat(h.one(".at-wk-grid").style.height)]).toEqual([0, height]);
+  });
+
+  it("puts work at the same time side by side, and shares a place when there is no room", () => {
+    const card = (title: string): Card => ({ title }) as Card;
+    const at = (from: number, to: number, title: string) => ({ from, to, card: card(title) });
+    const apart = placeSlots([at(60, 70, "a"), at(200, 210, "b")], 30, 2);
+    expect(apart.map((s) => [s.lane, s.lanes])).toEqual([[0, 1], [0, 1]]);
+    const beside = placeSlots([at(60, 120, "a"), at(80, 90, "b"), at(115, 130, "c")], 30, 2);
+    expect(beside.map((s) => [s.cards[0].title, s.lane, s.lanes])).toEqual([["a", 0, 2], ["b", 1, 2], ["c", 1, 2]]);
+    const full = placeSlots([at(60, 120, "a"), at(62, 90, "b"), at(64, 90, "c"), at(66, 100, "d")], 30, 2);
+    expect(full.map((s) => s.cards.map((c) => c.title).join(""))).toEqual(["a", "bcd"]);
+    // nothing is lost and nothing overlaps
+    const many = Array.from({ length: 60 }, (_, i) => at((i * 37) % 600, ((i * 37) % 600) + (i % 5) * 20, `n${i}`));
+    for (const most of [1, 2, 3]) {
+      const slots = placeSlots(many, 30, most);
+      expect(new Set(slots.flatMap((s) => s.cards)).size).toBe(60);
+      for (const a of slots) for (const b of slots) if (a !== b && a.lane === b.lane) expect(a.from >= Math.max(b.to, b.from + 30) || b.from >= Math.max(a.to, a.from + 30), `${most} side by side`).toBe(true);
+    }
+  });
+});
+
+describe("month view", () => {
+  it("shows every day of the month with its largest changes", () => {
+    const h = harness({ mode: "month", day: BUSY }, { records: busy(9) });
+    expect(h.one("h2").textContent).toBe(`${MONTHS[Number(BUSY.slice(5, 7)) - 1]} ${BUSY.slice(0, 4)}`);
+    const cells = h.all(".at-mo-day:not(.is-out)");
+    expect(cells).toHaveLength(Number(calRange("month", BUSY).last.slice(8)));
+    expect(h.all(".at-mo-day").length % 7).toBe(0);
+    const day = h.one(`.at-mo-day[data-day="${BUSY}"]`);
+    expect([...day.querySelectorAll(".at-ev")].map((e) => e.textContent)).toEqual(["CRISPR knockout – SlMYB12", "busy 8", "busy 7"]);
+    expect(day.textContent).toContain("+7 more files");
+    day.click();
+    expect([h.state.mode, h.state.day, h.state.back]).toEqual(["day", BUSY, "month"]);
+  });
+
+  it("has only numbers and marks in a sidebar", () => {
+    const h = harness({ mode: "month", day: MEETING }, { width: SLIM });
+    expect([h.has(".at-ev"), h.has(`.at-mo-day[data-day="${MEETING}"] .at-mo-dot`)]).toEqual([false, true]);
+  });
+});
+
+describe("going through the calendar", () => {
+  it("moves by what is shown, and not past today or before the first record", () => {
+    const at = (mode: "day" | "week" | "month", day: string, first: string): (string | null)[] => {
+      const ctx = { state: { ...initialState(), mode, day }, today: "2026-12-31", index: { first: () => first } } as unknown as ViewContext;
+      return [calMove(ctx, -1), calMove(ctx, 1)];
+    };
+    expect(at("day", "2026-12-31", "2026-12-30")).toEqual(["2026-12-30", null]);
+    expect(at("week", "2026-12-25", "2026-12-14")).toEqual(["2026-12-18", "2026-12-31"]);
+    expect(at("week", "2026-12-18", "2026-12-14")).toEqual([null, "2026-12-25"]);
+    expect(at("month", "2026-11-30", "2026-11-02")).toEqual([null, "2026-12-30"]);
+    expect(at("month", "2026-12-31", "2026-11-30")).toEqual(["2026-11-30", null]);
+  });
+
+  it("comes back to the day, week or month that was open", () => {
+    const h = harness({ mode: "day", day: MEETING });
+    const pick = (group: string, text: string): void => h.all(`[aria-label="${group}"] .at-seg-item`).find((b) => b.textContent === text)!.click();
+    pick("Show a", "Month");
+    expect([h.state.mode, h.state.day]).toEqual(["month", MEETING]);
+    pick("View", "Heatmap");
+    pick("View", "Calendar");
+    expect(h.state.mode).toBe("month");
+    pick("Show a", "Day");
+    pick("Show the day as", "Detail");
+    pick("Show a", "Week");
+    pick("Show a", "Day");
+    expect(h.state.mode).toBe("detail");
   });
 });
 
@@ -494,7 +647,7 @@ describe("heatmap", () => {
     expect(tip.closest(".at-scroll")).toBeNull();
     h.one(`.at-map [data-day="${MEETING}"]`).dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
     expect(tip.hidden).toBe(false);
-    expect(tip.textContent).toContain(longDate(MEETING, TODAY));
+    expect(tip.textContent).toContain(longDate(MEETING));
     expect(tip.textContent).toContain("+462 −12 words");
   });
 
@@ -506,26 +659,31 @@ describe("heatmap", () => {
     expect((document.activeElement as HTMLElement).dataset.day).toBe(addDays(TODAY, -7));
   });
 
-  it("fits its cells to the pane", () => {
-    const size = (span: "w" | "y", width: number): number => parseFloat(harness({ mode: "heatmap", span }, { width }).one(".at-map .at-cell").style.width);
-    expect(size("w", WIDE)).toBe(52);
-    expect(size("y", WIDE)).toBe(17);
-    expect(size("y", MID)).toBeLessThan(12);
-    expect(size("y", SLIM)).toBe(17);
-    for (const w of [560, 640, 760, 899, 900, 1000, 1100, 1280]) {
-      const map = harness({ mode: "heatmap", span: "y" }, { width: w }).one(".at-map");
-      const margin = w >= 1100 ? 32 : 24;
-      expect(parseFloat(map.style.width), `${w} px`).toBeLessThanOrEqual(w - 2 * margin - 40 - 16);
-    }
+  it("fills the pane from side to side", () => {
+    for (const width of [340, SLIM, 560, 640, MID, 899, 900, 1000, 1100, WIDE, 1768])
+      for (const span of ["w", "m", "q", "y", "ytd"] as const) {
+        const h = harness({ mode: "heatmap", span }, { width });
+        const side = width >= 1100 ? 32 : width >= 580 ? 24 : width < 360 ? 8 : 16;
+        const inside = Math.min(width, 1680) - 2 * side - 16 - 2 * (width < 360 ? 6 : width < 580 ? 12 : 20);
+        expect(Math.abs(parseFloat(h.one(".at-map").style.width) - inside), `${span} at ${width} px`).toBeLessThanOrEqual(1);
+      }
     // five years run downwards, so the page never has to scroll sideways
     const long = harness({ mode: "heatmap", span: "custom", rangeFrom: addDays(TODAY, -5 * 365), rangeTo: TODAY }).one(".at-map");
-    expect(parseFloat(long.style.width)).toBeLessThan(200);
-    expect(fitCell(17, 100, 53, 4)).toBe(7);
+    expect(parseFloat(long.style.height)).toBeGreaterThan(5000);
+    const cells = spread(500, 53, 2);
+    expect(cells[52].at + cells[52].size).toBe(500);
+    expect(new Set(cells.map((c) => c.size)).size).toBeLessThanOrEqual(2);
   });
 
-  it("starts weeks on Sunday", () => {
-    const r = heatRange("w", "2026-12-31");
-    expect(r).toEqual({ first: "2026-12-25", last: "2026-12-31", gridStart: "2026-12-20", weeks: 2 });
+  it("writes the day, and what it counts, where there is room", () => {
+    const text = (span: "m" | "y"): string => harness({ mode: "heatmap", span }).one(`.at-map [data-day="${MEETING}"]`).textContent!;
+    expect(text("m")).toBe(`${Number(MEETING.slice(8))}3 events`);
+    expect(text("y")).toBe("");
+  });
+
+  it("starts weeks on Sunday, and seven days on their first", () => {
+    expect(heatRange("m", "2026-12-31")).toEqual({ first: "2026-12-02", last: "2026-12-31", gridStart: "2026-11-29", weeks: 5 });
+    expect(heatRange("w", "2026-12-31")).toEqual({ first: "2026-12-25", last: "2026-12-31", gridStart: "2026-12-25", weeks: 1 });
     expect(heatRange("ytd", "2026-12-31").first).toBe("2026-01-01");
   });
 });
@@ -545,7 +703,8 @@ describe("redrawing", () => {
   });
 
   it("reads only sensible parts of a saved state", () => {
-    expect(savedState({ mode: "detail", day: "2026-12-25", span: "q", metric: "words", back: "heatmap", dayAs: "detail" })).toEqual({ mode: "detail", day: "2026-12-25", span: "q", metric: "words", back: "heatmap", dayAs: "detail" });
+    const saved = { mode: "detail", day: "2026-12-25", span: "q", metric: "words", back: "month", dayAs: "detail", cal: "day" };
+    expect(savedState(saved)).toEqual(saved);
     // as saved by 1.2, or damaged
     expect(savedState({ mode: "lanes", day: "2026-13-99", span: 5, metric: "x", rangeFrom: undefined, collapsed: {} })).toEqual({});
     expect(savedState(null)).toEqual({});

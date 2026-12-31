@@ -10,7 +10,8 @@ import { EMPTY_FILTERS, PANEL_FROM, type Mode, type VaultSize, type ViewContext 
 const TOPICS_SHOWN = 12;
 
 export function hasPanel(mode: Mode, width: number): boolean {
-  return mode !== "heatmap" && width >= PANEL_FROM;
+  // a week and a month need the whole width for their seven columns
+  return (mode === "timeline" || mode === "day" || mode === "detail") && width >= PANEL_FROM;
 }
 
 /** Vault size in GB (1 GB = 1,000,000,000 bytes), like Finder and most file managers. */

@@ -62,6 +62,9 @@ export type TopicSource = "tags" | "folders";
 export type Look = "loam" | "obsidian";
 export type PrivacyScope = "new" | "all";
 
+/** Views with an hour axis whose spacing can be set. */
+export type HourView = "day" | "week";
+
 /** Views with a summary panel. */
 export type PanelView = "timeline" | "day";
 
@@ -81,6 +84,8 @@ export interface Settings {
   estimatedOffered: boolean;
   /** Whether the summary panel is folded away, remembered per view. */
   panelClosed: Record<PanelView, boolean>;
+  /** Pixels per hour chosen in Day and Week view; 0 is the size that fits. */
+  hourPx: Record<HourView, number>;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -95,6 +100,7 @@ export const DEFAULT_SETTINGS: Settings = {
   privacyScope: "new",
   estimatedOffered: false,
   panelClosed: { timeline: false, day: false },
+  hourPx: { day: 0, week: 0 },
 };
 
 export interface SnapshotEntry extends FileStats {
@@ -115,3 +121,5 @@ export interface LogData {
 
 export const ZOOM_MIN = 0.5;
 export const ZOOM_MAX = 2;
+/** Most pixels an hour can have: five minutes are then about 100 px. */
+export const HOUR_PX_MAX = 1200;

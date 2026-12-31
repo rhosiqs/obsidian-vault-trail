@@ -4,7 +4,8 @@ export const MONTHS = [
   "January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December",
 ];
-export const MONTHS_SHORT = MONTHS.map((m) => m.slice(0, 3));
+/** May is a whole word, so it has no full stop. */
+export const MONTHS_ABBR = MONTHS.map((m) => (m.length > 3 ? m.slice(0, 3) + "." : m));
 export const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 export const WEEKDAYS_SHORT = WEEKDAYS.map((d) => d.slice(0, 3));
 
@@ -62,35 +63,38 @@ export function monthLabel(key: string): string {
   return `${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
 }
 
-/** The year in front of a space, or nothing when it is the same year as `ref`. */
-function otherYear(d: Date, ref: string): string {
-  return ref && d.getFullYear() === parseDay(ref).getFullYear() ? "" : ` ${d.getFullYear()}`;
-}
-
-/** "Tuesday 15 December", with the year when it is not the year of `ref`. */
-export function longDate(key: string, ref = ""): string {
+/** "Dec. 28, 2026" */
+export function dateOnly(key: string): string {
   const d = parseDay(key);
-  return `${WEEKDAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}${otherYear(d, ref)}`;
+  return `${MONTHS_ABBR[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
 }
 
-/** "15 December", with the year when it is not the year of `ref`. */
-export function dayMonth(key: string, ref = ""): string {
+/** "Monday Dec. 28, 2026": how a day is written everywhere in the view. */
+export function longDate(key: string): string {
+  return `${WEEKDAYS[weekday(key)]} ${dateOnly(key)}`;
+}
+
+/** "Dec. 7 to Dec. 12, 2026", with both years when they differ; one day is written in full. */
+export function dateRange(from: string, to: string): string {
+  if (from === to) return longDate(from);
+  const start = dateOnly(from);
+  return `${from.slice(0, 4) === to.slice(0, 4) ? start.slice(0, -6) : start} to ${dateOnly(to)}`;
+}
+
+/** The Sunday a day's week starts on. */
+export function weekStart(key: string): string {
+  return addDays(key, -weekday(key));
+}
+
+export function isWeekend(key: string): boolean {
+  return weekday(key) % 6 === 0;
+}
+
+/** The same day `n` months on, or the last day of that month when it is shorter. */
+export function addMonths(key: string, n: number): string {
   const d = parseDay(key);
-  return `${d.getDate()} ${MONTHS[d.getMonth()]}${otherYear(d, ref)}`;
-}
-
-/** "15 Dec", with the year when it is not the year of `ref`. */
-export function shortDate(key: string, ref = ""): string {
-  const d = parseDay(key);
-  return `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}${otherYear(d, ref)}`;
-}
-
-/** "7 Dec to 12 Dec". Years are written when the days are not all in the year of `ref`. */
-export function dateRange(from: string, to: string, ref: string, write = shortDate): string {
-  if (from === to) return write(from, ref);
-  const sameYear = from.slice(0, 4) === to.slice(0, 4);
-  // one year for both ends is enough when they share it
-  return `${write(from, sameYear ? from : "")} to ${write(to, sameYear ? ref : "")}`;
+  const last = new Date(d.getFullYear(), d.getMonth() + n + 1, 0).getDate();
+  return dayKey(new Date(d.getFullYear(), d.getMonth() + n, Math.min(d.getDate(), last)));
 }
 
 /** "09:40" */

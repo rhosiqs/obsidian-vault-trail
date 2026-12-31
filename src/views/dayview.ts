@@ -1,83 +1,21 @@
-import { addDays, dayMonth, longDate, plural } from "../dates";
-import { cardFacts, cardNote, cardSpans, daySum, dayTopic, isWritten, type Card, type TimeSpan } from "../model";
-import { diffEl, sumParts } from "../ui/diff";
-import { h, icon } from "../ui/dom";
-import { I } from "../ui/icons";
-import { emptyState, fileRow, rowKeys, segmented, topicText } from "./common";
-import { PANEL_FROM, type ViewContext } from "./context";
+import { plural } from "../dates";
+import { cardFacts, cardNote, cardSpans, dayTopic, isWritten, type Card, type TimeSpan } from "../model";
+import { diffEl } from "../ui/diff";
+import { drawScale, h } from "../ui/dom";
+import { HOUR_PX_MAX } from "../types";
+import { dayHead, noActivity } from "./calendar";
+import { fileRow, rowKeys, topicText } from "./common";
+import type { ViewContext } from "./context";
+import { fitHourPx, hourControl, hourRange, hourTicks, nextHourPx, spanText, stepFor, tickText, wheelScale, type HourRange } from "./hours";
 
-export interface Axis {
-  /** First and last hour drawn. */
-  from: number;
-  to: number;
-  step: number;
-}
+/** Smallest distance between two lines, and room for half a label at either end, in px. */
+const GAP = 60;
+const PAD = 22;
 
-/** The hours a day's work covers, in steps of one to four hours so that at most `room` steps are drawn. */
-export function hourAxis(spans: TimeSpan[], room: number): Axis {
-  const from = spans.length ? Math.min(...spans.map((s) => s.from)) / 60 : 8;
-  const to = spans.length ? Math.max(...spans.map((s) => s.to)) / 60 : 18;
-  for (const step of [1, 2, 3, 4]) {
-    const a = Math.floor(from / step) * step;
-    const b = Math.max(Math.ceil(to / step) * step, a + 4 * step);
-    if ((b - a) / step <= room && b <= 24) return { from: a, to: b, step };
-  }
-  return { from: 0, to: 24, step: 6 };
-}
+/** Where a time is, for any spacing: `--at-h` is the width of an hour. */
+const left = (min: number, r: HourRange): string => `calc(${PAD}px + ${(min / 60 - r.from).toFixed(4)} * var(--at-h))`;
 
-const clock = (min: number): string => {
-  const m = Math.floor(min);
-  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
-};
-
-/** "09:12 to 10:40", or one time when it took less than a minute. */
-export function spanText(s: TimeSpan): string {
-  return s.to - s.from < 1 ? clock(s.from) : `${clock(s.from)} to ${clock(s.to)}`;
-}
-
-/** Date, the day in one line, and the switch between hours and every event. */
-export function dayHead(ctx: ViewContext): HTMLElement {
-  const { day, mode } = ctx.state;
-  const cards = ctx.index.cards(day);
-  const streak = ctx.index.streak(day).n;
-  return h(
-    "header",
-    { cls: "at-dayhead" },
-    h(
-      "div",
-      {},
-      h("h2", { text: longDate(day, ctx.today) }),
-      h("p", { cls: "at-help" }, ...(cards.length ? sumParts(daySum(cards, ...(streak > 1 ? [`${streak} days in a row`] : []))) : ["Nothing recorded"])),
-    ),
-    segmented("Show the day as", [{ key: "day", label: "Hours" }, { key: "detail", label: "Detail" }], mode, (k) => ctx.set({ mode: k as "day" | "detail", dayAs: k as "day" | "detail" })),
-  );
-}
-
-/** Shown on a day without activity, with the way to the nearest days that have some. */
-export function noActivity(ctx: ViewContext): HTMLElement {
-  const { day } = ctx.state;
-  const to = (d: string | null, label: string, dir: "left" | "right"): HTMLElement | null =>
-    d === null
-      ? null
-      : h("button", { cls: "at-btn", attr: { type: "button" }, on: { click: () => ctx.set({ day: d }) } }, dir === "left" ? icon(I.left, 16) : null, `${label}, ${dayMonth(d, ctx.today)}`, dir === "right" ? icon(I.right, 16) : null);
-  return emptyState(I.calendar, "No activity", "No note was changed on this day.", to(ctx.index.neighbour(day, -1), "Active day before", "left"), to(ctx.index.neighbour(day, 1), "Active day after", "right"));
-}
-
-/** ← and → go to the day before and after; Esc goes back to where the day was opened from. */
-export function dayKeys(ctx: ViewContext, root: HTMLElement): void {
-  root.addEventListener("keydown", (ev) => {
-    const t = ev.target as HTMLElement;
-    if (t.tagName === "INPUT" || t.closest(".at-pop") || ev.altKey || ev.ctrlKey || ev.metaKey) return;
-    const { day, back } = ctx.state;
-    const first = ctx.index.first();
-    if (ev.key === "ArrowLeft" && first && day > first) ctx.set({ day: addDays(day, -1) });
-    else if (ev.key === "ArrowRight" && day < ctx.today) ctx.set({ day: addDays(day, 1) });
-    else if (ev.key === "Escape" && back !== "day") ctx.set({ mode: back });
-  });
-}
-
-function hourRow(ctx: ViewContext, c: Card, spans: TimeSpan[], ax: Axis, ticks: number[]): HTMLLIElement {
-  const x = (min: number): string => `${((min / 60 - ax.from) / (ax.to - ax.from)) * 100}%`;
+function hourRow(ctx: ViewContext, c: Card, spans: TimeSpan[], range: HourRange): HTMLLIElement {
   const note = c.est ? "" : cardNote(c);
   const facts = [topicText(ctx, c), note && note[0].toLowerCase() + note.slice(1), ...cardFacts(c)].filter(Boolean).join(", ");
   return fileRow(
@@ -86,39 +24,109 @@ function hourRow(ctx: ViewContext, c: Card, spans: TimeSpan[], ax: Axis, ticks: 
     { title: c.title, path: c.path, t: c.t, deleted: c.kind === "deleted", isNew: c.kind === "created" && !c.est, onOpen: c.kind === "batch" ? () => ctx.openBatch(c) : undefined },
     (name) => [
       h("div", { cls: "at-what" }, name, h("p", { cls: "at-help", text: c.est ? "Time not known" : spans.map(spanText).join(", ") }), h("p", { cls: "at-help", text: facts })),
-      h(
-        "div",
-        { cls: "at-track", attr: { "aria-hidden": "true" } },
-        ...ticks.map((t) => h("i", { cls: "at-line", style: { left: x(t * 60) } })),
-        ...spans.map((s) => h("i", { cls: "at-span", style: { left: x(s.from), width: `${((s.to - s.from) / 60 / (ax.to - ax.from)) * 100}%` } })),
-      ),
+      h("div", { cls: "at-track", attr: { "aria-hidden": "true" } }, h("div", {}, ...spans.map((s) => h("i", { cls: "at-span", style: { left: left(s.from, range), width: `calc(${((s.to - s.from) / 60).toFixed(4)} * var(--at-h))` } })))),
       diffEl(isWritten(c) ? c.diff : undefined),
     ],
   );
 }
 
-/** A day by the hour: when each file was worked on. */
-export function renderDayView(ctx: ViewContext, main: HTMLElement): void {
+/**
+ * A day by the hour: when each file was worked on. The hours fill the width until they are given
+ * more space; the ruler then scrolls, and every row with it.
+ */
+export function renderDayView(ctx: ViewContext, root: HTMLElement, main: HTMLElement): void {
+  const { day } = ctx.state;
   main.appendChild(dayHead(ctx));
-  const cards = [...ctx.index.cards(ctx.state.day)].sort((a, b) => a.t - b.t);
+  const cards = [...ctx.index.cards(day)].sort((a, b) => a.t - b.t);
   if (!cards.length) {
     main.appendChild(noActivity(ctx));
     return;
   }
   const spans = cards.map((c) => cardSpans(c, ctx.mergeMinutes));
-  const ax = hourAxis(spans.flat(), ctx.width < PANEL_FROM ? 4 : 6);
-  const ticks: number[] = [];
-  for (let t = ax.from; t <= ax.to; t += ax.step) ticks.push(t);
+  const range = hourRange(spans.flat(), 4);
+  const hours = range.to - range.from;
   const est = cards.every((c) => c.est);
-  const list = h("ul", {}, ...cards.map((c, i) => hourRow(ctx, c, spans[i], ax, ticks)));
-  main.appendChild(
-    h(
-      "div",
-      { cls: "at-card at-hours" },
-      h("header", {}, h("h3", { text: dayTopic(cards, ctx.source, ctx.nested) }), est ? h("p", { cls: "at-help", text: `${plural(cards.length, "file")} estimated from file dates` }) : null),
-      h("div", { cls: "at-axis", attr: { "aria-hidden": "true" } }, h("div", {}, ...ticks.map((t) => h("span", { style: { left: `${((t - ax.from) / (ax.to - ax.from)) * 100}%` }, text: String(t).padStart(2, "0") })))),
-      list,
-    ),
+  const list = h("ul", {}, ...cards.map((c, i) => hourRow(ctx, c, spans[i], range)));
+  const labels = h("div");
+  const ruler = h("div", { cls: "at-ruler", attr: { "aria-hidden": "true", tabindex: "-1", title: "Drag to change the space between hours" } }, labels);
+  const control = hourControl("Fit the hours to the width", (dir) => change(nextHourPx(px, GAP, dir)), () => change(0));
+  const card = h(
+    "div",
+    { cls: "at-card at-hours" },
+    h("header", {}, h("h3", { text: dayTopic(cards, ctx.source, ctx.nested) }), est ? h("p", { cls: "at-help", text: `${plural(cards.length, "file")} estimated from file dates` }) : null),
+    h("div", { cls: "at-axis" }, control.el, ruler),
+    list,
   );
+  main.appendChild(card);
   rowKeys(list, ".at-title.is-link");
+
+  const room = ruler.clientWidth || Math.max(240, ctx.width - (ctx.room === "slim" ? 80 : 620));
+  const fit = fitHourPx(room - 2 * PAD, hours, GAP);
+  let px = 0;
+  let step = 0;
+  const draw = (want: number): void => {
+    px = Math.min(HOUR_PX_MAX, Math.max(fit, want));
+    const now = stepFor(px, GAP);
+    const ticks = hourTicks(range, now);
+    card.style.setProperty("--at-h", `${px}px`);
+    card.style.setProperty("--at-tick", `${(now / 60) * px}px`);
+    card.style.setProperty("--at-tick0", `${PAD + (ticks[0] / 60 - range.from) * px}px`);
+    card.style.setProperty("--at-w", `${2 * PAD + hours * px}px`);
+    if (now !== step) labels.replaceChildren(...ticks.map((t) => h("span", { style: { left: left(t, range) }, text: tickText(t, now) })));
+    step = now;
+    control.update(step, px > fit);
+  };
+  const pan = (to: number): void => {
+    ruler.scrollLeft = to;
+    card.style.setProperty("--at-pan", `${ruler.scrollLeft}px`);
+    Object.assign(ctx.dayPan, { day, at: ruler.scrollLeft / px });
+  };
+  /** Gives an hour `want` px, or the size that fits. What is at `x` in the ruler stays there. */
+  const change = (want: number, x = room / 2): void => {
+    const at = (ruler.scrollLeft + x - PAD) / px;
+    draw(want);
+    pan(at * px + PAD - x);
+    ctx.setHourPx("day", px > fit ? px : 0);
+  };
+  draw(ctx.hourPx.day);
+  pan(ctx.dayPan.day === day ? ctx.dayPan.at * px : 0);
+
+  ruler.addEventListener("scroll", () => pan(ruler.scrollLeft), { passive: true });
+  /** Position of the pointer in the ruler, in the view's own pixels. */
+  const pointerX = (ev: MouseEvent): number => (ev.clientX - ruler.getBoundingClientRect().left) / drawScale(root);
+  card.addEventListener(
+    "wheel",
+    (ev) => {
+      if (!(ev.target as HTMLElement).closest(".at-track, .at-ruler")) return;
+      const across = Math.abs(ev.deltaX) > Math.abs(ev.deltaY) ? ev.deltaX : ev.shiftKey ? ev.deltaY : 0;
+      if (ev.ctrlKey || ev.metaKey) {
+        ev.stopPropagation();
+        change(px * wheelScale(ev), pointerX(ev));
+      } else if (across && px > fit) pan(ruler.scrollLeft + across);
+      else return;
+      ev.preventDefault();
+    },
+    { passive: false },
+  );
+  ruler.addEventListener("pointerdown", (ev) => {
+    // the first hour in view stays where it is; the hour that was taken hold of follows the pointer
+    const start = ruler.scrollLeft / px;
+    const held = (pointerX(ev) - PAD) / px;
+    if (ev.button !== 0 || held * px < PAD || ev.offsetY > ruler.clientHeight) return;
+    ev.preventDefault();
+    ruler.setPointerCapture(ev.pointerId);
+    const move = (e: PointerEvent): void => {
+      draw(Math.max(1, pointerX(e) - PAD) / held);
+      pan(start * px);
+    };
+    ruler.addEventListener("pointermove", move);
+    ruler.addEventListener(
+      "lostpointercapture",
+      () => {
+        ruler.removeEventListener("pointermove", move);
+        ctx.setHourPx("day", px > fit ? px : 0);
+      },
+      { once: true },
+    );
+  });
 }
