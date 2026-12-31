@@ -2,6 +2,7 @@ import { addDays, parseDay, today } from "../src/dates";
 import { DayIndex } from "../src/model";
 import { clampZoom } from "../src/settings";
 import { emptyDelta } from "../src/stats";
+import type { Look, Theme } from "../src/types";
 import { popoverIn } from "../src/ui/menu";
 import { initialState, renderInto } from "../src/view";
 import { nextState, roomFor, type UIState, type ViewContext } from "../src/views/context";
@@ -23,6 +24,8 @@ const width = Number(params.get("w") ?? 1280);
 const container = document.getElementById("app") as HTMLElement;
 container.style.width = `${width}px`;
 container.style.height = `${Number(params.get("h") ?? 900)}px`;
+const look: Look = params.get("look") === "obsidian" ? "obsidian" : "loam";
+let theme = (params.get("force") ?? "auto") as Theme;
 let zoom = Number(params.get("zoom") ?? 1);
 let source: "tags" | "folders" = params.get("src") === "folders" ? "folders" : "tags";
 let panelClosed = !!params.get("closed");
@@ -35,6 +38,8 @@ function context(): ViewContext {
   return {
     host: container, index, source, nested: !!params.get("nested"), today: TODAY, width: width / zoom, room: roomFor(width / zoom), state,
     vault: { total: 2_480_000_000, parts: [{ key: "images", label: "Images", bytes: 1_510_000_000, files: 912 }, { key: "pdf", label: "PDF", bytes: 520_000_000, files: 64 }, { key: "notes", label: "Notes", bytes: 310_000_000, files: 1284 }, { key: "canvas", label: "Canvas and bases", bytes: 40_000_000, files: 12 }, { key: "other", label: "Other", bytes: 100_000_000, files: 37 }] },
+    look, theme, dark: theme === "auto" ? document.body.classList.contains("theme-dark") : theme === "dark",
+    setTheme: (t) => { theme = t; render(); },
     zoom, setZoom: (z) => { zoom = clampZoom(z); render(); },
     trackingStart: data.trackingStart, showFirstRun: !!params.get("first"), mergeMinutes: 10, totalNotes: 1284, panelClosed,
     setPanelClosed: (closed) => { panelClosed = closed; render(); },
@@ -50,7 +55,7 @@ function context(): ViewContext {
 function render(): void {
   const old = container.querySelector(".at-scroll")?.scrollTop ?? 0;
   const reopen = popoverIn(container)?.keep();
-  const { root, scroll } = renderInto(container, context(), params.get("look") ?? "loam");
+  const { root, scroll } = renderInto(container, context());
   scroll.scrollTop = old;
   reopen?.(root);
   if (state.scrollTo) { const d = state.scrollTo; state = { ...state, scrollTo: undefined }; scrollToDay(scroll, d, zoom); }

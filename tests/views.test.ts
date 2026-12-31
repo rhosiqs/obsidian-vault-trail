@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { addDays, dayKey, isWeekend, longDate, MONTHS, today, weekStart } from "../src/dates";
 import { DayIndex, type Card } from "../src/model";
-import { DEFAULT_SETTINGS, type HourView, type TopicSource } from "../src/types";
+import { DEFAULT_SETTINGS, type HourView, type Look, type Theme, type TopicSource } from "../src/types";
 import { closePopovers, popoverIn } from "../src/ui/menu";
 import { formatSize, vaultSize } from "../src/vaultsize";
 import { ActivityView, initialState, markFocus, renderInto, restoreFocus, savedState } from "../src/view";
@@ -30,6 +30,7 @@ interface Options {
   closed?: boolean;
   gone?: string;
   hourPx?: Partial<Record<HourView, number>>;
+  look?: Look;
 }
 
 function harness(patch: Partial<UIState> = {}, o: Options = {}) {
@@ -39,6 +40,7 @@ function harness(patch: Partial<UIState> = {}, o: Options = {}) {
   const calls: string[] = [];
   let state: UIState = { ...initialState(), ...patch };
   let zoom = 1;
+  let theme: Theme = "auto";
   let source = o.source ?? "tags";
   let panelClosed = !!o.closed;
   let hourPx = { day: 0, week: 0, ...o.hourPx };
@@ -48,6 +50,7 @@ function harness(patch: Partial<UIState> = {}, o: Options = {}) {
   const context = (): ViewContext => ({
     host: container, index, source, nested: false, zoom, today: TODAY, width, room: roomFor(width), state,
     vault: { total: 2_480_000_000, parts: [{ key: "images", label: "Images", bytes: 1_600_000_000, files: 900 }, { key: "notes", label: "Notes", bytes: 600_000_000, files: 1234 }, { key: "pdf", label: "PDF", bytes: 280_000_000, files: 40 }] },
+    look: o.look ?? "loam", theme, dark: theme === "dark", setTheme: (t) => { theme = t; render(); },
     setZoom: (z) => { zoom = z; calls.push(`zoom:${z}`); render(); },
     trackingStart: records.trackingStart, showFirstRun: !!o.firstRun, mergeMinutes: 10, totalNotes: 1234, panelClosed,
     setPanelClosed: (closed) => { panelClosed = closed; render(); },
@@ -65,7 +68,7 @@ function harness(patch: Partial<UIState> = {}, o: Options = {}) {
   });
   const render = (): void => {
     const reopen = popoverIn(container)?.keep();
-    const { root } = renderInto(container, context(), "loam");
+    const { root } = renderInto(container, context());
     reopen?.(root);
   };
   render();
@@ -269,7 +272,7 @@ describe("day view", () => {
       expect(h.one("h2").textContent).toBe(longDate(MEETING));
       expect(h.one("h2 .at-wd").textContent).toBe(longDate(MEETING).split(" ")[0]);
       expect(h.all(".at-hour-row .at-title").map((x) => x.textContent)).toEqual(["Lab meeting", "42 notes moved"]);
-      expect(h.row("Lab meeting").textContent).toContain("08:55, 09:40 to 10:05");
+      expect(h.row("Lab meeting").textContent).toContain("08:55, 09:40~10:05");
       expect(h.row("Lab meeting").querySelectorAll(".at-span")).toHaveLength(2);
       expect(h.row("Lab meeting").textContent).toContain("+462−12");
     });
@@ -345,6 +348,26 @@ describe("day view", () => {
     expect([h.hourPx.day > 0, ev.defaultPrevented]).toEqual([true, true]);
     expect(h.calls).toEqual([]);
   });
+
+  it("moves along the hours when a row is dragged, and opens the note only on a plain press", () => {
+    const h = harness({ mode: "day", day: MEETING }, { hourPx: { day: 600 } });
+    const list = h.one(".at-hours ul");
+    list.setPointerCapture = () => {};
+    const track = h.row("Lab meeting").querySelector<HTMLElement>(".at-track")!;
+    const at = (type: string, clientX: number): void => void track.dispatchEvent(new MouseEvent(type, { clientX, bubbles: true, cancelable: true }));
+    const press = (...x: number[]): void => {
+      at("pointerdown", x[0]);
+      for (const to of x) at("pointermove", to);
+      at("pointerup", x[x.length - 1]);
+      at("click", x[x.length - 1]);
+    };
+    press(300, 260, 180);
+    expect(h.one(".at-hours").style.getPropertyValue("--at-pan")).toBe("120px");
+    expect(h.calls).toEqual([]);
+    press(300, 302);
+    expect(h.one(".at-hours").style.getPropertyValue("--at-pan")).toBe("120px");
+    expect(h.calls).toEqual(["open:Meetings/Lab meeting.md"]);
+  });
 });
 
 describe("week view", () => {
@@ -367,7 +390,7 @@ describe("week view", () => {
     blocks[0].dispatchEvent(new MouseEvent("click", { bubbles: true, ctrlKey: true }));
     expect(h.calls).toEqual(["open:Meetings/Lab meeting.md", "tab:Meetings/Lab meeting.md"]);
     blocks[0].dispatchEvent(new MouseEvent("mouseenter"));
-    expect(h.one(".at-tip").textContent).toContain("08:55, 09:40 to 10:05");
+    expect(h.one(".at-tip").textContent).toContain("08:55, 09:40~10:05");
     blocks[2].click();
     expect(h.state.mode).toBe("detail");
     const d = harness({ mode: "week", day: MEETING });
@@ -582,6 +605,22 @@ describe("bar", () => {
     expect(h.calls).toEqual(["zoom:1.1", "zoom:1"]);
   });
 
+  it("switches to light or dark, in the plugin's own look only", () => {
+    const looks = (h: ReturnType<typeof harness>): boolean[] => ["is-light", "is-dark"].map((c) => h.one(".at-root").classList.contains(c));
+    const h = harness();
+    expect(looks(h)).toEqual([false, false]);
+    h.press('.at-bar [aria-label="Switch to dark"]');
+    expect(looks(h)).toEqual([false, true]);
+    h.press('.at-bar [aria-label="Switch to light"]');
+    expect(looks(h)).toEqual([true, false]);
+    const slim = harness({}, { width: SLIM });
+    slim.press('[data-pop="more"]');
+    slim.press('.at-pop [aria-label="Switch to dark"]');
+    expect(looks(slim)).toEqual([false, true]);
+    expect(slim.has('.at-pop [aria-label="Switch to light"]')).toBe(true);
+    expect(harness({}, { look: "obsidian" }).has('[aria-label^="Switch to"]')).toBe(false);
+  });
+
   it("jumps to a day in the calendar, drawing older days first when needed", () => {
     const h = harness({ loadedDays: 2 });
     h.press('[data-pop="jump"]');
@@ -663,8 +702,8 @@ describe("heatmap", () => {
     for (const width of [340, SLIM, 560, 640, MID, 899, 900, 1000, 1100, WIDE, 1768])
       for (const span of ["w", "m", "q", "y", "ytd"] as const) {
         const h = harness({ mode: "heatmap", span }, { width });
-        const side = width >= 1100 ? 32 : width >= 580 ? 24 : width < 360 ? 8 : 16;
-        const inside = Math.min(width, 1680) - 2 * side - 16 - 2 * (width < 360 ? 6 : width < 580 ? 12 : 20);
+        const side = width >= 1100 ? 32 : width >= 640 ? 24 : width < 360 ? 8 : 16;
+        const inside = Math.min(width, 1680) - 2 * side - 16 - 2 * (width < 360 ? 6 : width < 640 ? 12 : 20);
         expect(Math.abs(parseFloat(h.one(".at-map").style.width) - inside), `${span} at ${width} px`).toBeLessThanOrEqual(1);
       }
     // five years run downwards, so the page never has to scroll sideways

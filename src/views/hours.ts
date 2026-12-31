@@ -53,9 +53,9 @@ export const clock = (min: number): string => {
 /** Text at a line: "09", or "09:30" where lines are closer than an hour. */
 export const tickText = (min: number, step: number): string => (step < 60 ? clock(min) : clock(min).slice(0, 2));
 
-/** "09:12 to 10:40", or one time when it took less than a minute. */
+/** "09:12~10:40", or one time when it took less than a minute. */
 export function spanText(s: TimeSpan): string {
-  return s.to - s.from < 1 ? clock(s.from) : `${clock(s.from)} to ${clock(s.to)}`;
+  return s.to - s.from < 1 ? clock(s.from) : `${clock(s.from)}~${clock(s.to)}`;
 }
 
 export function stepText(step: number): string {

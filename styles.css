@@ -13,7 +13,7 @@
   --at-code: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
   --at-band-blur: blur(20px);
 }
-.theme-light .at-loam {
+.theme-light .at-loam:not(.is-dark), .at-loam.is-light {
   --at-name: #5a3422; --at-weekend: #b3264a; --at-on-3: #1a1b21; --at-on-4: #ffffff;
   --at-ground: #eff0f4; --at-surface: #fdfdfe; --at-float: #fdfdfe; --at-sunken: #e0e2e8; --at-sunken-hover: #d0d2d8;
   --at-sunken-pressed: #c8cad0; --at-line: #d1d3da; --at-outline: #7b7d83; --at-text: #1a1b21; --at-soft: #484a51; --at-disabled: #707176;
@@ -33,7 +33,7 @@
   --at-floating: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 0 0 1px rgba(255, 255, 255, 0.45), 0 3px 8px rgba(26, 27, 33, 0.11), 0 20px 44px rgba(26, 27, 33, 0.2);
   color-scheme: light;
 }
-.theme-dark .at-loam {
+.theme-dark .at-loam:not(.is-light), .at-loam.is-dark {
   --at-name: #a3bcff; --at-weekend: #f08a9b; --at-on-3: #121315; --at-on-4: #121315;
   --at-ground: #121315; --at-surface: #1c1c1f; --at-float: #26272b; --at-sunken: #303136; --at-sunken-hover: #3f4045;
   --at-sunken-pressed: #46474c; --at-line: #38393d; --at-outline: #7f8085; --at-text: #e8e9ed; --at-soft: #bcbdc3; --at-disabled: #88898d;
@@ -298,13 +298,18 @@
 .at-axis, .at-hour-row { display: grid; grid-template-columns: var(--at-names) minmax(0, 1fr) 116px; column-gap: 24px; }
 .at-root .at-hour-row { padding: 0 12px; }
 .at-axis { position: sticky; top: 60px; z-index: 2; padding: 0 12px; background: var(--at-surface); }
-.at-ruler { position: relative; align-self: end; height: 36px; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; scrollbar-color: var(--at-outline) transparent; cursor: ew-resize; touch-action: none; user-select: none; }
+.at-ruler { position: relative; align-self: center; height: 24px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; cursor: ew-resize; touch-action: none; user-select: none; }
+.at-ruler::-webkit-scrollbar { display: none; }
 .at-ruler > div { position: relative; width: var(--at-w); height: 24px; }
 .at-ruler span { position: absolute; transform: translateX(-50%); font-size: 15px; line-height: 20px; font-weight: 500; color: var(--at-soft); }
 .at-hour-row { position: relative; border-radius: 9px; }
 .at-what { min-width: 0; }
 .at-hour-row > .at-what { padding: 10px 0; overflow-wrap: anywhere; }
 .at-track { position: relative; min-height: 48px; overflow: hidden; }
+/* hours that go on to either side fade out there */
+.is-loose :is(.at-ruler, .at-track) { --at-pan-on: calc(var(--at-w) - 100% - var(--at-pan)); -webkit-mask-image: var(--at-ends); mask-image: var(--at-ends); --at-ends: linear-gradient(90deg, transparent, #000 min(28px, var(--at-pan)), #000 calc(100% - clamp(0px, var(--at-pan-on), 28px)), transparent); }
+.is-loose .at-track { cursor: grab; touch-action: pan-y; }
+.is-loose .at-track:active { cursor: grabbing; }
 .at-track > div { position: absolute; top: 0; bottom: 0; left: 0; width: var(--at-w); transform: translateX(calc(-1 * var(--at-pan, 0px))); background: linear-gradient(90deg, var(--at-line) 1px, transparent 1px) var(--at-tick0) 0 / var(--at-tick) 100% repeat-x; }
 .at-span { position: absolute; top: 50%; height: 16px; min-width: 6px; margin-top: -8px; border-radius: 4px; background: var(--at-s1); }
 .at-hour-row > .at-words { align-self: center; }

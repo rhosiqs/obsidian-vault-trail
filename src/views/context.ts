@@ -1,5 +1,5 @@
 import type { Card, DayIndex, EventGroup, MetricId } from "../model";
-import type { HourView, TopicSource } from "../types";
+import type { HourView, Look, Theme, TopicSource } from "../types";
 
 export type Mode = "timeline" | "day" | "week" | "month" | "heatmap" | "detail";
 /** What the calendar shows at a time. */
@@ -66,13 +66,13 @@ export interface VaultSize {
 /** Room the view has: a wide pane, a medium one, or a sidebar. */
 export type Room = "wide" | "mid" | "slim";
 export const WIDE_FROM = 1100;
-export const MID_FROM = 580;
+export const MID_FROM = 640;
 /** Below this width the bar has room for the essentials only. */
 export const TINY = 360;
 /** The summary panel shows from this width up. */
 export const PANEL_FROM = 900;
 /** The bar names the three views from this width up, and has icons for them below it. */
-export const NAMES_FROM = 700;
+export const NAMES_FROM = 800;
 /** Widths at which the view is laid out anew. */
 export const BREAKS = [TINY, MID_FROM, NAMES_FROM, PANEL_FROM, WIDE_FROM];
 
@@ -91,6 +91,11 @@ export interface ViewContext {
   nested: boolean;
   /** Size of the vault's files, in total and by kind, when known. */
   vault?: VaultSize;
+  look: Look;
+  theme: Theme;
+  /** Whether the view is dark now, whichever way that came about. */
+  dark: boolean;
+  setTheme(theme: Theme): void;
   /** Zoom of the view, 1 = 100%. */
   zoom: number;
   setZoom(z: number): void;

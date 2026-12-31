@@ -23,6 +23,7 @@ export function readSettings(raw: unknown): Settings {
   const closed = (r.panelClosed ?? (r.collapsed as Record<string, unknown> | undefined)?.panel ?? {}) as Record<string, unknown>;
   return {
     look: r.look === "obsidian" ? "obsidian" : "loam",
+    theme: r.theme === "light" || r.theme === "dark" ? r.theme : "auto",
     topics: (r.topics ?? r.laneSource) === "folders" ? "folders" : "tags",
     nestedTags: r.nestedTags === true,
     zoom: clampZoom(Number(r.zoom) || d.zoom),

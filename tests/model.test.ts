@@ -23,8 +23,8 @@ describe("dates", () => {
   it("writes every day as Monday Dec. 28, 2026", () => {
     expect(longDate("2026-12-28")).toBe("Monday Dec. 28, 2026");
     expect(longDate("2025-05-01")).toBe("Thursday May 1, 2025");
-    expect(dateRange("2026-12-07", "2026-12-12")).toBe("Dec. 7 to Dec. 12, 2026");
-    expect(dateRange("2025-12-30", "2026-01-04")).toBe("Dec. 30, 2025 to Jan. 4, 2026");
+    expect(dateRange("2026-12-07", "2026-12-12")).toBe("Dec. 7 ~ Dec. 12, 2026");
+    expect(dateRange("2025-12-30", "2026-01-04")).toBe("Dec. 30, 2025 ~ Jan. 4, 2026");
     expect(dateRange("2026-12-28", "2026-12-28")).toBe("Monday Dec. 28, 2026");
     MONTHS_ABBR.forEach((m, i) => expect(m === MONTHS[i] || (m.endsWith(".") && MONTHS[i].startsWith(m.slice(0, -1))), m).toBe(true));
   });

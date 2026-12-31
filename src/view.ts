@@ -41,12 +41,13 @@ export function savedState(st: unknown): Partial<UIState> {
 }
 
 /** Draws one mode into a fresh root. Shared by the Obsidian view, the tests and the screenshots. */
-export function renderInto(container: HTMLElement, given: ViewContext, look: string): { root: HTMLElement; scroll: HTMLElement } {
+export function renderInto(container: HTMLElement, given: ViewContext): { root: HTMLElement; scroll: HTMLElement } {
   const { mode } = given.state;
   const root = document.createElement("div");
   const ctx: ViewContext = { ...given, host: root };
   const panel = hasPanel(mode, ctx.width);
-  root.className = `at-root at-${look} is-${ctx.room}`;
+  root.className = `at-root at-${ctx.look} is-${ctx.room}`;
+  if (ctx.theme !== "auto") root.classList.add(`is-${ctx.theme}`);
   root.classList.toggle("is-tiny", ctx.width < TINY);
   if (panel) root.classList.add(ctx.panelClosed ? "has-rail" : "has-panel");
   // zoom scales the whole view; ctx.width is already the width after zoom
@@ -235,7 +236,7 @@ export class ActivityView extends ItemView {
 
   context(): ViewContext {
     const p = this.plugin;
-    const { zoom, topics, nestedTags, panelClosed, hourPx } = p.settings;
+    const { look, theme, zoom, topics, nestedTags, panelClosed, hourPx } = p.settings;
     const width = (this.width || 1000) / zoom;
     const { mode } = this.state;
     const panel: PanelView = mode === "timeline" ? "timeline" : "day";
@@ -247,6 +248,10 @@ export class ActivityView extends ItemView {
       vault: p.vaultSize(),
       zoom,
       setZoom: (z) => p.setZoom(z),
+      look,
+      theme,
+      dark: theme === "auto" ? this.contentEl.ownerDocument.body.classList.contains("theme-dark") : theme === "dark",
+      setTheme: (t) => void p.setTheme(t),
       hourPx,
       setHourPx: (view, px) => p.setHourPx(view, px),
       dayPan: this.dayPan,
@@ -289,7 +294,7 @@ export class ActivityView extends ItemView {
     const reopen = popoverIn(this.contentEl)?.keep();
     if (scrollTo) this.state = { ...this.state, scrollTo: undefined };
 
-    const { root, scroll } = renderInto(this.contentEl, this.context(), this.plugin.settings.look);
+    const { root, scroll } = renderInto(this.contentEl, this.context());
     this.rootEl = root;
     this.scrollEl = scroll;
     this.renderKey = key;

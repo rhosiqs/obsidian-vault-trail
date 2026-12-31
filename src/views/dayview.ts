@@ -75,6 +75,7 @@ export function renderDayView(ctx: ViewContext, root: HTMLElement, main: HTMLEle
     if (now !== step) labels.replaceChildren(...ticks.map((t) => h("span", { style: { left: left(t, range) }, text: tickText(t, now) })));
     step = now;
     control.update(step, px > fit);
+    card.classList.toggle("is-loose", px > fit);
   };
   const pan = (to: number): void => {
     ruler.scrollLeft = to;
@@ -108,11 +109,37 @@ export function renderDayView(ctx: ViewContext, root: HTMLElement, main: HTMLEle
     },
     { passive: false },
   );
+  // the rows can be taken hold of and moved along the hours; a press without moving still opens the file
+  const holds = (ev: MouseEvent): boolean => ev.button === 0 && px > fit && !!(ev.target as HTMLElement).closest(".at-track");
+  // or the browser selects text, and drags that the next time
+  list.addEventListener("mousedown", (ev) => holds(ev) && ev.preventDefault());
+  list.addEventListener("pointerdown", (ev) => {
+    if (!holds(ev)) return;
+    const x = pointerX(ev);
+    const start = ruler.scrollLeft;
+    let moved = false;
+    const move = (e: PointerEvent): void => {
+      if (!moved && Math.abs(pointerX(e) - x) < 4) return;
+      if (!moved) list.setPointerCapture(ev.pointerId);
+      moved = true;
+      pan(start + x - pointerX(e));
+    };
+    const end = (): void => {
+      list.removeEventListener("pointermove", move);
+      for (const type of ["pointerup", "pointercancel"] as const) window.removeEventListener(type, end);
+      if (!moved) return;
+      const swallow = (e: Event): void => e.stopPropagation();
+      list.addEventListener("click", swallow, { capture: true, once: true });
+      window.setTimeout(() => list.removeEventListener("click", swallow, true));
+    };
+    list.addEventListener("pointermove", move);
+    for (const type of ["pointerup", "pointercancel"] as const) window.addEventListener(type, end);
+  });
   ruler.addEventListener("pointerdown", (ev) => {
     // the first hour in view stays where it is; the hour that was taken hold of follows the pointer
     const start = ruler.scrollLeft / px;
     const held = (pointerX(ev) - PAD) / px;
-    if (ev.button !== 0 || held * px < PAD || ev.offsetY > ruler.clientHeight) return;
+    if (ev.button !== 0 || held * px < PAD) return;
     ev.preventDefault();
     ruler.setPointerCapture(ev.pointerId);
     const move = (e: PointerEvent): void => {

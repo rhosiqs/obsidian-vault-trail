@@ -1,7 +1,7 @@
 import { type App, Modal, PluginSettingTab, Setting } from "obsidian";
 import type ActivityTimelinePlugin from "./main";
 import { normalizeTag } from "./stats";
-import type { Look, TopicSource } from "./types";
+import type { Look, Theme, TopicSource } from "./types";
 import { h, icon } from "./ui/dom";
 import { I } from "./ui/icons";
 import { menuButton, openChoice } from "./ui/menu";
@@ -55,7 +55,9 @@ export class SettingsTab extends PluginSettingTab {
 
     // Appearance
     new Setting(el).setName("Appearance").setHeading();
-    this.choice(el, "Look", "Vault Trail’s own colours, type and shapes, or the colours and font of the theme you have installed. Light and dark follow Obsidian in both.", [{ key: "loam", label: "Vault Trail" }, { key: "obsidian", label: "Obsidian theme" }], this.s.look, (k) => (this.s.look = k as Look));
+    this.choice(el, "Look", "Vault Trail’s own colours, type and shapes, or the colours and font of the theme you have installed.", [{ key: "loam", label: "Vault Trail" }, { key: "obsidian", label: "Obsidian theme" }], this.s.look, (k) => (this.s.look = k as Look));
+    if (this.s.look === "loam")
+      this.choice(el, "Light or dark", "The sun or moon at the top of the view changes this too. The rest of Obsidian stays as it is.", [{ key: "auto", label: "Same as Obsidian" }, { key: "light", label: "Always light" }, { key: "dark", label: "Always dark" }], this.s.theme, (k) => (this.s.theme = k as Theme));
 
     // Topics
     new Setting(el).setName("Topics").setHeading();

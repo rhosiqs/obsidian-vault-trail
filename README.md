@@ -133,8 +133,9 @@ You can give any of them a hotkey in Settings → Hotkeys. The view itself has n
 - **Timeline / Calendar / Heatmap** switch views at the top left; in the calendar, **Day / Week / Month** are beside the date.
 - Click a file to open the note (Ctrl/Cmd-click or Shift+Enter opens it in a new tab). Click a date to open that day.
 - **Back to today** and **Jump to a day** move through the timeline; in the calendar, ‹ › go to the day, week or month before and after.
-- **Space between hours:** in Day and Week view, drag the hour labels, turn the wheel over the hours with Ctrl (Cmd on a Mac) held, or use **− 1 hour +**. The finer the lines, the more room an hour gets, from 6 hours down to 5 minutes per line. Pressing the number in the middle goes back to the usual space. Each view remembers its own.
+- **Space between hours:** in Day and Week view, drag the hour labels, turn the wheel over the hours with Ctrl (Cmd on a Mac) held, or use **− 1 hour +**. The finer the lines, the more room an hour gets, from 6 hours down to 5 minutes per line. Pressing the number in the middle goes back to the usual space. Each view remembers its own. When the hours of Day view no longer fit, drag the rows sideways to move along them, or use Shift + mouse wheel or a sideways swipe on a trackpad.
 - **Zoom:** the **− 100% +** control at the top right zooms the Vault Trail view only, not the rest of Obsidian (50% to 200%). Ctrl + mouse wheel (Cmd + wheel on a Mac) or a trackpad pinch over the view, except over the hours of Day and Week view, does the same, and clicking the percentage goes back to 100%. The zoom is remembered.
+- **Light or dark:** the moon or sun at the top right switches the Vault Trail view only, whatever Obsidian is set to, and is remembered. In a sidebar it is in **View options** (⋯). **Settings → Light or dark → Same as Obsidian** makes the view follow Obsidian again.
 - Keyboard: ↑/↓ move between files, Enter opens; ←/→ change the day, week or month in the calendar, and Esc goes back from a day to where you opened it; arrows, Home/End and Enter in the heatmap.
 
 ### Search and filters
@@ -165,7 +166,8 @@ Settings → Data → **Export JSON** or **Export CSV** saves every recorded and
 
 ![Settings](docs/screenshots/settings.png)
 
-- **Look:** *Vault Trail* (the plugin's own colours and shapes, the default) or *Obsidian theme* (your theme's colours and fonts). Light and dark always follow Obsidian. The Vault Trail look is made for the fonts Google Sans Flex and Chiron GoRound TC. They are not part of the plugin; without them on your device it uses the system font.
+- **Look:** *Vault Trail* (the plugin's own colours and shapes, the default) or *Obsidian theme* (your theme's colours and fonts). The Vault Trail look is made for the fonts Google Sans Flex and Chiron GoRound TC. They are not part of the plugin; without them on your device it uses the system font.
+- **Light or dark:** for the *Vault Trail* look, the same as Obsidian (the default), always light or always dark. The *Obsidian theme* look has the colours of your theme, so it always follows Obsidian.
 - **Topics:** from tags or from top-level folders, and **Include nested tags**.
 - **Exclusions:** folders and tags whose notes are not recorded.
 - **Recording:** the edit-session merge interval (default 10 minutes) and privacy mode.

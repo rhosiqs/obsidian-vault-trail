@@ -22,6 +22,13 @@ export function zoomControl(ctx: ViewContext): HTMLElement {
   );
 }
 
+/** A sun in the dark and a moon in the light. Null in the look that belongs to the installed theme. */
+export function themeButton(ctx: ViewContext): HTMLElement | null {
+  if (ctx.look !== "loam") return null;
+  const to = ctx.dark ? "light" : "dark";
+  return iconButton(`Switch to ${to}`, ctx.dark ? I.sun : I.moon, () => ctx.setTheme(to));
+}
+
 /** One line of a popover: what it is, and its control. */
 function option(label: string, control: HTMLElement): HTMLElement {
   return h("div", { cls: "at-option" }, h("span", { text: label }), control);
@@ -94,15 +101,17 @@ function viewSwitch(ctx: ViewContext): HTMLElement {
   });
 }
 
-/** Topics, zoom and settings in one popover, for a pane too narrow to show them in the bar. */
+/** Topics, zoom, light or dark, and settings in one popover, for a pane too narrow to show them in the bar. */
 function openMore(ctx: ViewContext, root: HTMLElement, anchor: HTMLElement): void {
   const body = h("div", { cls: "at-menu" });
   const draw = (): void => {
     const now = ctx.live();
     const i = [...body.querySelectorAll("button")].indexOf(document.activeElement as HTMLButtonElement);
+    const theme = themeButton(now);
     body.replaceChildren(
       option("Topics", sourceSwitch(now)),
       option("Zoom", zoomControl(now)),
+      ...(theme ? [option(now.dark ? "Dark" : "Light", theme)] : []),
       h("button", { cls: "at-menu-item", attr: { type: "button" }, text: "Settings", on: { click: () => now.openSettings() } }),
     );
     if (i >= 0) body.querySelectorAll("button")[i]?.focus();
@@ -179,6 +188,7 @@ export function renderBar(ctx: ViewContext, root: HTMLElement): HTMLElement {
     onTimeline && slim ? iconButton("Search note names", I.search, () => ctx.set({ searchOpen: true })) : null,
     onTimeline && ctx.room !== "wide" ? filterButton() : null,
     slim ? popButton("View options", I.more, "more", (a) => openMore(ctx, root, a)) : zoomControl(ctx),
+    slim ? null : themeButton(ctx),
     slim ? null : iconButton("Settings", I.settings, () => ctx.openSettings()),
   );
 }

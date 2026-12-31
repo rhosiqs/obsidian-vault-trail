@@ -74,11 +74,11 @@ export function longDate(key: string): string {
   return `${WEEKDAYS[weekday(key)]} ${dateOnly(key)}`;
 }
 
-/** "Dec. 7 to Dec. 12, 2026", with both years when they differ; one day is written in full. */
+/** "Dec. 7 ~ Dec. 12, 2026", with both years when they differ; one day is written in full. */
 export function dateRange(from: string, to: string): string {
   if (from === to) return longDate(from);
   const start = dateOnly(from);
-  return `${from.slice(0, 4) === to.slice(0, 4) ? start.slice(0, -6) : start} to ${dateOnly(to)}`;
+  return `${from.slice(0, 4) === to.slice(0, 4) ? start.slice(0, -6) : start} ~ ${dateOnly(to)}`;
 }
 
 /** The Sunday a day's week starts on. */

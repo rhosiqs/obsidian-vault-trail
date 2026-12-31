@@ -60,6 +60,8 @@ export interface ActivityRecord {
 export type TopicSource = "tags" | "folders";
 /** The plugin's own look (the loam design system), or the installed theme's colours and font. */
 export type Look = "loam" | "obsidian";
+/** Light or dark in the plugin's own look: as Obsidian is, or always one of them. */
+export type Theme = "auto" | "light" | "dark";
 export type PrivacyScope = "new" | "all";
 
 /** Views with an hour axis whose spacing can be set. */
@@ -70,6 +72,7 @@ export type PanelView = "timeline" | "day";
 
 export interface Settings {
   look: Look;
+  theme: Theme;
   topics: TopicSource;
   /** #a also stands for its nested tags such as #a/b, in filters and topics. */
   nestedTags: boolean;
@@ -90,6 +93,7 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = {
   look: "loam",
+  theme: "auto",
   topics: "tags",
   nestedTags: false,
   zoom: 1,

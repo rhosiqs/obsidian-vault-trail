@@ -7,7 +7,7 @@ import { clampHour, clampZoom, readSettings } from "./settings";
 import { SettingsTab } from "./settings-tab";
 import { computeStats, EMPTY_STATS, hashPath, normalizeTag, wordDiff } from "./stats";
 import { TextCache } from "./textcache";
-import { DEFAULT_SETTINGS, type ActivityRecord, type HourView, type PanelView, type Settings, type TopicSource } from "./types";
+import { DEFAULT_SETTINGS, type ActivityRecord, type HourView, type PanelView, type Settings, type Theme, type TopicSource } from "./types";
 import { ActivityView, ICON, VIEW_TYPE } from "./view";
 import type { Mode, VaultSize } from "./views/context";
 import { vaultSize } from "./vaultsize";
@@ -58,6 +58,8 @@ export default class ActivityTimelinePlugin extends Plugin {
     this.addCommand({ id: "reset-zoom", name: "Reset zoom", callback: () => this.setZoom(1) });
     this.addCommand({ id: "search-file-names", name: "Search note names", callback: async () => (await this.activate("timeline"))?.focusSearch() });
 
+    // Obsidian went from light to dark or back
+    this.registerEvent(this.app.workspace.on("css-change", () => this.refreshViews(true)));
     this.app.workspace.onLayoutReady(() => void this.start());
   }
 
@@ -351,6 +353,11 @@ export default class ActivityTimelinePlugin extends Plugin {
   /** Remembers whether the summary panel is folded away, for one view. */
   async setPanelClosed(view: PanelView, closed: boolean): Promise<void> {
     this.settings.panelClosed = { ...this.settings.panelClosed, [view]: closed };
+    await this.saveSettings();
+  }
+
+  async setTheme(theme: Theme): Promise<void> {
+    this.settings.theme = theme;
     await this.saveSettings();
   }
 
