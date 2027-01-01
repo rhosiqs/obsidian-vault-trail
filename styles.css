@@ -470,7 +470,7 @@
 .at-root .at-map.is-full.is-fixed .at-later.is-low { justify-content: center; padding-block: 0; }
 .at-root .at-map.is-full.is-brief button.at-cell[type] { gap: 0; padding: 4px 5px 4px 10px; overflow: hidden; }
 .at-root .at-map.is-brief .at-cell > * { flex: none; }
-.at-root .at-map.is-brief .at-cell-top { flex-wrap: nowrap; align-items: center; }
+.at-root .at-map.is-brief .at-cell-top { flex-wrap: nowrap; align-items: center; column-gap: 4px; }
 .at-root .at-map.is-brief .at-cell-top > * { flex: none; }
 .at-root .at-map.is-brief .at-cell :is(.at-cell-topic, .at-cell-facts) { margin: 0; }
 .at-root .at-map.is-brief .at-cell .at-cell-words { margin-top: 0; padding-block: 0; }
