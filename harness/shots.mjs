@@ -12,7 +12,7 @@ mkdirSync(out, { recursive: true });
 const page0 = pathToFileURL("harness/index.html").href;
 const browser = await chromium.launch({ channel: "chrome" });
 const lines = [];
-const shot = async (name, { w = 1280, h = 900, dark = false, params = {}, state = {}, hover = "", scale = 1 }) => {
+const shot = async (name, { w = 1280, h = 900, dark = false, params = {}, state = {}, hover = "", click = "", scale = 1 }) => {
   const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: scale });
   page.on("pageerror", (e) => lines.push(`${name}: ERROR ${e.message}`));
   const q = new URLSearchParams({ today: "2026-12-31", w: String(w), h: String(h), ...params, state: JSON.stringify({ mode: "heatmap", ...state }) });
@@ -20,6 +20,7 @@ const shot = async (name, { w = 1280, h = 900, dark = false, params = {}, state 
   await page.goto(`${page0}?${q}`);
   await page.waitForFunction(() => window.ready);
   await page.evaluate(() => window.redraw());
+  if (click) await page.click(click);
   if (hover) await page.hover(hover);
   await page.waitForTimeout(150);
   const found = await page.evaluate(() => {
@@ -48,29 +49,16 @@ const shot = async (name, { w = 1280, h = 900, dark = false, params = {}, state 
 };
 
 const full = { full: "1" };
-for (const dark of [false, true]) {
-  const t = dark ? "dark" : "light";
-  await shot(`w-${t}`, { dark, h: 620, state: { span: "w" }, params: full });
-  await shot(`m-${t}`, { dark, h: 1400, state: { span: "m" }, params: full });
-  await shot(`q-${t}`, { dark, h: 700, state: { span: "q" }, params: full, hover: '[data-day="2026-12-20"]' });
-  await shot(`obs-m-${t}`, { dark, h: 1400, state: { span: "m" }, params: { ...full, look: "obsidian" } });
-  await shot(`slim-m-${t}`, { dark, w: 360, h: 640, state: { span: "m" }, params: full, hover: '[data-day="2026-12-19"]' });
-}
-await shot("m-sparse", { h: 1400, state: { span: "m" } });
-await shot("jan1", { h: 900, state: { span: "m" }, params: { ...full, today: "2027-01-01" } });
-await shot("words", { h: 1400, state: { span: "m", metric: "words" }, params: full });
-await shot("files-w", { h: 620, state: { span: "w", metric: "files" }, params: { ...full, src: "folders" } });
-await shot("w-hover", { h: 620, state: { span: "w" }, params: full, hover: '[data-day="2026-12-27"]' });
-await shot("custom", { h: 1100, state: { span: "custom", rangeFrom: "2026-11-20", rangeTo: "2026-12-20" }, params: full });
-await shot("est", { h: 900, state: { span: "custom", rangeFrom: "2026-09-10", rangeTo: "2026-10-10" }, params: full });
-await shot("y", { h: 560, state: { span: "y" }, params: full, hover: '[data-day="2026-12-20"]' });
-for (const w of [300, 360, 560, 640, 760, 860, 900, 1000, 1100, 1768]) for (const span of ["w", "m", "q", "ytd"]) await shot(`size-${w}-${span}`, { w, h: 900, state: { span }, params: full });
-// for the README
 const two = { scale: 2, params: full };
-await shot("readme-week", { ...two, h: 520, dark: true, state: { span: "w" } });
-await shot("readme-month", { ...two, h: 1180, state: { span: "m" } });
-await shot("readme-90", { ...two, h: 660, state: { span: "q" }, hover: '[data-day="2026-12-25"]' });
-await shot("readme-year", { ...two, h: 560, dark: true, state: { span: "y" }, hover: '[data-day="2026-12-25"]' });
+await shot("mid-m", { w: 800, h: 620, state: { span: "m" }, params: full, hover: '[data-day="2026-12-08"]' });
+await shot("mid-w", { w: 800, h: 420, state: { span: "w" }, params: full });
+await shot("tiny-q", { w: 300, h: 760, state: { span: "q" }, params: full });
+await shot("pick", { h: 620, state: { mode: "timeline" }, params: full, click: '[data-pop="jump"]' });
+await shot("range", { h: 620, state: { span: "m" }, params: full, click: '[data-pop="range"]' });
+await shot("filters", { w: 360, h: 640, state: { mode: "timeline" }, params: full, click: '[data-pop="filters"]' });
+await shot("wk", { w: 1280, h: 640, state: { mode: "week" }, params: full });
+await shot("tl", { w: 1280, h: 640, state: { mode: "timeline" }, params: full });
+await shot("prev", { h: 900, state: { span: "m" }, params: { ...full, today: "2027-01-01" }, click: '[aria-label="Month before"]' });
 await browser.close();
 writeFileSync(`${out}/report.txt`, lines.join("\n") + "\n");
 console.log(lines.join("\n"));
