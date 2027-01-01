@@ -120,6 +120,7 @@ export class ActivityView extends ItemView {
   plugin: ActivityTimelinePlugin;
   state: UIState = initialState();
   private width = 0;
+  private height = 0;
   private ro: ResizeObserver | null = null;
   private scrollEl: HTMLElement | null = null;
   private rootEl: HTMLElement | null = null;
@@ -148,9 +149,14 @@ export class ActivityView extends ItemView {
   async onOpen(): Promise<void> {
     this.contentEl.addClass("at-view-content");
     this.width = this.contentEl.clientWidth;
+    this.height = this.contentEl.clientHeight;
     this.ro = new ResizeObserver(() => {
       const w = this.contentEl.clientWidth;
-      if (!w || w === this.width) return;
+      const taller = this.contentEl.clientHeight;
+      // the cells of the heatmap share the height of the pane
+      const refit = this.state.mode === "heatmap" && taller !== this.height;
+      this.height = taller;
+      if (!w || (w === this.width && !refit)) return;
       const z = this.plugin.settings.zoom;
       const layout = (px: number): number => BREAKS.filter((from) => px / z >= from).length;
       // the heatmap and the hours are drawn to the width; everything else follows by itself between two layouts

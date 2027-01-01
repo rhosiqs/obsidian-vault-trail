@@ -37,7 +37,9 @@ function hourRow(ctx: ViewContext, c: Card, spans: TimeSpan[], range: HourRange)
 export function renderDayView(ctx: ViewContext, root: HTMLElement, main: HTMLElement): void {
   const { day } = ctx.state;
   main.appendChild(dayHead(ctx));
-  const cards = [...ctx.index.cards(day)].sort((a, b) => a.t - b.t);
+  // the file worked on last is at the top
+  const lastWork = (c: Card): number => c.units[c.units.length - 1]?.t ?? c.t;
+  const cards = [...ctx.index.cards(day)].sort((a, b) => lastWork(b) - lastWork(a));
   if (!cards.length) {
     main.appendChild(noActivity(ctx));
     return;

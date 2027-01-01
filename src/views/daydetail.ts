@@ -85,7 +85,7 @@ function batchRow(ctx: ViewContext, u: Extract<Unit, { type: "batch" }>): HTMLLI
     ? h(
         "ul",
         { cls: "at-files" },
-        ...u.recs.slice(0, shown).map((r) =>
+        ...[...u.recs].reverse().slice(0, shown).map((r) =>
           fileRow(ctx, "at-file", { title: cardTitle(r.path), path: r.path, t: r.t, deleted: r.kind === "deleted" }, (name) => {
             const facts = deltaParts(r.delta);
             return [name, h("p", { cls: "at-help", text: [moveNote(r) || whereText(r), ...facts].join(", ") }), diffEl(recordDiff(r))];
@@ -111,7 +111,7 @@ function batchRow(ctx: ViewContext, u: Extract<Unit, { type: "batch" }>): HTMLLI
   );
 }
 
-/** A day in detail: eight figures and every event, oldest first. */
+/** A day in detail: eight figures and every event, newest first. */
 export function renderDayDetail(ctx: ViewContext, main: HTMLElement): void {
   main.appendChild(dayHead(ctx));
   const units = ctx.index.units(ctx.state.day);
@@ -119,7 +119,7 @@ export function renderDayDetail(ctx: ViewContext, main: HTMLElement): void {
     main.appendChild(noActivity(ctx));
     return;
   }
-  const list = h("ul", {}, ...units.map((u) => (u.type === "batch" ? batchRow(ctx, u) : eventRow(ctx, u.rec))));
-  main.append(figures(ctx, units), h("div", { cls: "at-card at-events" }, h("header", {}, h("h3", { text: units.length === 1 ? "1 event" : `${fmtNum(units.length)} events, oldest first` })), list));
+  const list = h("ul", {}, ...[...units].reverse().map((u) => (u.type === "batch" ? batchRow(ctx, u) : eventRow(ctx, u.rec))));
+  main.append(figures(ctx, units), h("div", { cls: "at-card at-events" }, h("header", {}, h("h3", { text: units.length === 1 ? "1 event" : `${fmtNum(units.length)} events, newest first` })), list));
   rowKeys(list, ".at-title.is-link, .at-text-btn");
 }

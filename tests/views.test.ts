@@ -9,7 +9,7 @@ import { cardMatches } from "../src/views/common";
 import { calMove, calRange, placeSlots } from "../src/views/calendar";
 import { EMPTY_FILTERS, nextState, roomFor, type UIState, type ViewContext } from "../src/views/context";
 import { FIRST_FILES } from "../src/views/daydetail";
-import { heatRange, spread } from "../src/views/heatmap";
+import { fitLines, fitRow, heatRange, spread } from "../src/views/heatmap";
 import { fitHourPx, hourRange, hourTicks, nextHourPx, spanText, stepFor, STEPS, tickText } from "../src/views/hours";
 import { formatGB } from "../src/views/panel";
 import { sampleRecords } from "./fixtures";
@@ -277,7 +277,7 @@ describe("day view", () => {
       const h = harness({ mode: "day", day: MEETING }, { width });
       expect(h.one("h2").textContent).toBe(longDate(MEETING));
       expect(h.one("h2 .at-wd").textContent).toBe(longDate(MEETING).split(" ")[0]);
-      expect(h.all(".at-hour-row .at-title").map((x) => x.textContent)).toEqual(["Lab meeting", "42 notes moved"]);
+      expect(h.all(".at-hour-row .at-title").map((x) => x.textContent)).toEqual(["42 notes moved", "Lab meeting"]);
       expect(h.row("Lab meeting").textContent).toContain("08:55, 09:40~10:05");
       expect(h.row("Lab meeting").querySelectorAll(".at-span")).toHaveLength(2);
       expect(h.row("Lab meeting").textContent).toContain("+462−12");
@@ -486,11 +486,11 @@ describe("going through the calendar", () => {
 });
 
 describe("day detail", () => {
-  it("has eight figures and every event, oldest first", () => {
+  it("has eight figures and every event, newest first", () => {
     const h = harness({ mode: "detail", day: MEETING });
     expect(h.all(".at-figs > div")).toHaveLength(8);
-    expect(h.text()).toContain("3 events, oldest first");
-    expect(h.all(".at-event .at-title").map((x) => x.textContent)).toEqual(["Lab meeting", "Lab meeting", "42 notes moved"]);
+    expect(h.text()).toContain("3 events, newest first");
+    expect(h.all(".at-event .at-title").map((x) => x.textContent)).toEqual(["42 notes moved", "Lab meeting", "Lab meeting"]);
     expect(h.all(".at-event")[1].textContent).toContain("Edited4 saves, 1 task done");
   });
 
@@ -747,6 +747,61 @@ describe("heatmap", () => {
     expect(shown(month({}, { metric: "words" }).cell)[0]).toBe(date);
   });
 
+  it("keeps the lines that matter most when a cell is low", () => {
+    // heights of: topic (both or one), words, files (in full or as a number), count
+    const day = [[40, 20], [20], [60, 20], [20]];
+    expect(fitLines(160, day)).toEqual([0, 0, 0, 0]);
+    expect(fitLines(100, day)).toEqual([0, 0, 1, 0]);
+    expect(fitLines(60, day)).toEqual([1, 0, 1, -1]);
+    expect(fitLines(39, day)).toEqual([1, -1, -1, -1]);
+    expect(fitLines(10, day)).toEqual([-1, -1, -1, -1]);
+    // as tall as usual, lower to fit, or as usual again when the page has to scroll anyway
+    expect([fitRow(400, 6, 4, 40, 22), fitRow(200, 6, 4, 40, 22), fitRow(100, 6, 4, 40, 22), fitRow(Infinity, 6, 4, 40, 22)]).toEqual([40, 30, 40, 40]);
+  });
+
+  /** Draws in a pane `pane` px high, where the page around the cells takes 180 px, a full cell 156 px and a line 20 px. */
+  const inPane = (pane: number, run: () => void): void => {
+    const is = (el: HTMLElement, cls: string): boolean => el.classList.contains(cls);
+    const height = (el: HTMLElement): number =>
+      is(el, "at-page") ? 180 : is(el, "at-map") ? (is(el, "is-full") ? 960 : 0) : is(el, "at-cell") ? 156 : el.tagName === "SPAN" ? 20 : 26;
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) { return height(this); });
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return is(this, "at-scroll") ? pane : is(this, "at-cell") ? parseFloat(this.parentElement!.style.gridTemplateRows.split(" ")[1]) : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) { return is(this, "at-cell-top") ? 140 : 0; });
+    try {
+      run();
+    } finally {
+      vi.restoreAllMocks();
+    }
+  };
+
+  it("shares the height of the pane between the weeks, and gives low cells their box back", () => {
+    inPane(650, () => {
+      const { h, cell } = month();
+      const map = h.one(".at-map");
+      const weeks = heatRange("m", TODAY, { month: MEETING.slice(0, 7) }).weeks;
+      const rows = map.style.gridTemplateRows.split(" ").map(parseFloat);
+      expect(map.classList.contains("is-brief")).toBe(true);
+      expect(rows).toHaveLength(weeks + 1);
+      // labels, weeks and the space between them fill what the page leaves, and no more
+      const total = rows.reduce((a, b) => a + b, 0) + weeks * 4;
+      expect(total).toBeLessThanOrEqual(650 - 180);
+      expect(total).toBeGreaterThan(650 - 180 - weeks - 1);
+      expect(cell.querySelector(".at-cell-top")!.textContent).toBe(`${Number(MEETING.slice(8))}+462−12`);
+      expect(cell.querySelector(".at-cell-topic")!.textContent).toBe("#meeting #exp");
+      hover(cell);
+      expect(h.one(".at-tip").hidden).toBe(false);
+      // nothing more to tell about a day without activity
+      hover(h.all(".at-map .at-cell").find((c) => c.textContent!.includes("No activity"))!);
+      expect(h.one(".at-tip").hidden).toBe(true);
+    });
+    inPane(1300, () => expect(month().h.one(".at-map").className).toBe("at-map is-full"));
+    // too low for text: numbers; lower still: the usual cells, and the page scrolls
+    inPane(420, () => expect(month().h.has(".at-map.is-full, .at-cell-topic")).toBe(false));
+    inPane(200, () => expect(parseFloat(month().cell.style.height)).toBe(64));
+  });
+
   it("has the number of the day, or nothing, in smaller cells, and the box", () => {
     for (const width of [340, SLIM, 560, 700]) {
       const { h, cell } = month({ width });
@@ -859,7 +914,8 @@ describe("redrawing", () => {
 
 describe("the view in Obsidian", () => {
   it("draws itself, survives saves and remembers its state", async () => {
-    vi.stubGlobal("ResizeObserver", class { observe(): void {} disconnect(): void {} });
+    const resized: (() => void)[] = [];
+    vi.stubGlobal("ResizeObserver", class { constructor(f: () => void) { resized.push(f); } observe(): void {} disconnect(): void {} });
     const records = sampleRecords(TODAY);
     const settings = { ...DEFAULT_SETTINGS };
     const plugin = {
@@ -883,6 +939,17 @@ describe("the view in Obsidian", () => {
     // but not when its view is left
     view1.set({ mode: "heatmap" });
     expect(view1.contentEl.querySelector(".at-pop")).toBeNull();
+
+    // the cells follow the height of the pane as well as its width
+    const drawn = view1.contentEl.querySelector(".at-root");
+    resized.forEach((f) => f());
+    expect(view1.contentEl.querySelector(".at-root")).toBe(drawn);
+    Object.defineProperties(view1.contentEl, { clientWidth: { value: 1000 }, clientHeight: { value: 600, configurable: true } });
+    resized.forEach((f) => f());
+    const at600 = view1.contentEl.querySelector(".at-root");
+    Object.defineProperty(view1.contentEl, "clientHeight", { value: 500 });
+    resized.forEach((f) => f());
+    expect(view1.contentEl.querySelector(".at-root")).not.toBe(at600);
 
     view1.set({ mode: "day", day: MEETING });
     view1.contentEl.querySelector<HTMLElement>('[aria-label="Hide summary"]')!.click();
