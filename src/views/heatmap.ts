@@ -32,7 +32,7 @@ const BRIEF_MIN = 54;
 const LOW_WEEK = 28;
 /** Smallest height of a cell with a number, and of one without, before the page scrolls instead. */
 const MIN_NUMBER = 22;
-const MIN_PLAIN = 8;
+const MIN_PLAIN = 7;
 
 /** Places `n` cells side by side so that they fill `room` px: where each starts, and its width. */
 export function spread(room: number, n: number, gap: number): { at: number; size: number }[] {
@@ -357,10 +357,11 @@ export function renderHeatmap(ctx: ViewContext, root: HTMLElement, main: HTMLEle
     const rows = upright ? R.weeks : 7;
     const usual = Math.min(wide, !upright ? 40 : slim || R.weeks > CALENDAR_WEEKS ? lowCell(span, R) : R.weeks === 1 ? 88 : 64);
     const least = upright && R.weeks <= CALENDAR_WEEKS ? MIN_NUMBER : MIN_PLAIN;
-    const close = fitRow(room - LABELS_TOP, rows, gap, usual, least) === usual && (room - LABELS_TOP + gap) / rows - gap < usual;
-    // many weeks below one another stand closer before the page has to scroll
-    const down = close ? 2 : gap;
-    const tall = fitRow(room - LABELS_TOP, rows, down, usual, least);
+    const space = room - LABELS_TOP;
+    // weeks stand closer when that is what it takes to show them all
+    const fits = (g: number): boolean => (space + g) / rows - g >= least;
+    const down = !fits(gap) && fits(2) ? 2 : gap;
+    const tall = fitRow(space, rows, down, usual, least);
     const step = tall + down;
     const numbers = wide >= 30 && tall >= MIN_NUMBER;
     clear(wide >= 56 && tall >= 36 ? "is-large" : "");

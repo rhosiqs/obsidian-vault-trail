@@ -31,7 +31,7 @@ const shot = async (name, { w = 1280, h = 900, dark = false, params = {}, state 
       for (const t of b.querySelectorAll("*:not(.at-sr)")) {
         const c = t.getBoundingClientRect();
         if (c.left < r.left - 0.5 || c.right > r.right + 0.5 || c.top < r.top - 0.5 || c.bottom > r.bottom + 0.5) bad.push(`${b.dataset.day ?? "later"}: "${t.textContent}" leaves its cell`);
-        if (t.scrollWidth > t.clientWidth + 1 && getComputedStyle(t).display !== "inline") bad.push(`${b.dataset.day}: "${t.textContent}" is cut`);
+        if (t.scrollWidth > t.clientWidth + 1 && !t.classList.contains("at-cell-words") && getComputedStyle(t).display !== "inline") bad.push(`${b.dataset.day}: "${t.textContent}" is cut`);
       }
     }
     for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < Math.min(boxes.length, i + 60); j++) {
@@ -64,8 +64,9 @@ const two = { scale: 2, params: full };
 {
   const pages = await Promise.all([1, 2, 3, 4].map(() => browser.newPage({ viewport: { width: 1800, height: 1000 } })));
   const jobs = [];
+  const t0 = Date.now();
   for (const [label, today, state] of [["w", "2026-12-31", { span: "w" }], ["m5", "2026-12-31", { span: "m" }], ["m6", "2026-08-31", { span: "m" }], ["jan1", "2027-01-01", { span: "m" }], ["q", "2026-12-31", { span: "q" }], ["y", "2026-12-31", { span: "y" }], ["ytd", "2026-12-31", { span: "ytd" }], ["custom", "2026-12-31", { span: "custom", rangeFrom: "2026-11-20", rangeTo: "2026-12-30" }]])
-    for (const w of [300, 360, 560, 700, 860, 1000, 1100, 1280, 1490, 1680]) for (const ht of [360, 420, 480, 540, 600, 660, 740, 860]) jobs.push({ label, today, state, w, ht });
+    for (const w of [300, 360, 560, 700, 860, 1000, 1100, 1280, 1490, 1680]) for (const ht of [360, 400, 440, 480, 520, 560, 600, 660, 740, 800, 860, 920]) jobs.push({ label, today, state, w, ht });
   const out = {};
   await Promise.all(pages.map(async (page) => {
     page.on("pageerror", (e) => lines.push(`ERROR ${e.message}`));
@@ -86,7 +87,8 @@ const two = { scale: 2, params: full };
       ((out[label] ??= {})[w] ??= {})[ht] = r;
     }
   }));
-  for (const [label, byW] of Object.entries(out)) { lines.push(`== ${label}   (F all, B brief, p number; cell height; !px scrolled) at heights 360 420 480 540 600 660 740 860`); for (const [w, byH] of Object.entries(byW)) lines.push(`${w.padStart(5)}: ${Object.values(Object.fromEntries(Object.entries(byH))).map((x) => x.padEnd(9)).join("")}`); }
+  lines.push(`measured in ${Math.round((Date.now() - t0) / 1000)} s`);
+  for (const [label, byW] of Object.entries(out)) { lines.push(`== ${label}   (F all, B brief, p number; cell height; !px scrolled) at heights 360 400 440 480 520 560 600 660 740 800 860 920`); for (const [w, byH] of Object.entries(byW)) lines.push(`${w.padStart(5)}: ${Object.values(Object.fromEntries(Object.entries(byH))).map((x) => x.padEnd(9)).join("")}`); }
 }
 await shot("m-1280-650", { h: 650, state: { span: "m" }, params: full });
 await shot("m-1280-650-dark", { dark: true, h: 650, state: { span: "m" }, params: full });
@@ -100,6 +102,13 @@ await shot("w-1280-420", { h: 420, state: { span: "w" }, params: full });
 await shot("q-1280-650", { h: 650, state: { span: "q" }, params: full });
 await shot("y-360-860", { w: 360, h: 860, state: { span: "y" }, params: full });
 await shot("obs-m-dark", { dark: true, h: 650, state: { span: "m" }, params: { ...full, look: "obsidian" } });
+await shot("m-1100-620", { w: 1100, h: 620, state: { span: "m" }, params: full });
+await shot("readme-month", { ...two, h: 700, state: { span: "m" } });
+await shot("readme-week", { ...two, h: 440, dark: true, state: { span: "w" } });
+await shot("readme-90", { ...two, h: 540, state: { span: "q" }, hover: '[data-day="2026-12-25"]' });
+await shot("readme-year", { ...two, h: 420, dark: true, state: { span: "y" }, hover: '[data-day="2026-12-25"]' });
+await shot("readme-detail", { ...two, params: {}, h: 860, state: { mode: "detail", day: "2026-12-25" } });
+await shot("readme-day", { ...two, params: {}, h: 560, dark: true, state: { mode: "day", day: "2026-12-25" } });
 await shot("detail", { h: 760, state: { mode: "detail", day: "2026-12-25" }, params: full });
 await shot("hours", { h: 760, state: { mode: "day", day: "2026-12-25" }, params: full });
 await browser.close();

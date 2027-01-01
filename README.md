@@ -60,7 +60,7 @@ Beside the timeline, topics and events follow the current search and filters; in
 
 ![Day view, hours](docs/screenshots/day-view.png)
 
-**Detail** has the day's figures (events, files, words, tasks, links, tags, edit sessions and the current streak) and every event in time order. Batches open a few files at a time.
+**Detail** has the day's figures (events, files, words, tasks, links, tags, edit sessions and the current streak) and every event, newest first. Batches open a few files at a time.
 
 ![Day view, detail](docs/screenshots/day-detail.png)
 
@@ -78,11 +78,13 @@ One cell per day, as wide as the pane allows, with 7 days, Month, 90 days, Year,
 
 **7 days** and **Month** say in the cell what the day was about: its topic, its files and tasks, and the words added and removed. Month is a calendar month; **‹ ›** go to the months before and after.
 
+The cells share the height of the pane, so the whole heatmap shows without scrolling. In a lower pane each cell keeps the lines that matter most (the date, the words, the topic, then the number of files), and hovering over it shows the rest.
+
 ![Heatmap, month, light](docs/screenshots/heatmap-month-light.png)
 
 ![Heatmap, 7 days, dark](docs/screenshots/heatmap-week-dark.png)
 
-In the longer spans, and in a pane less than about 970 px wide, the cells are smaller. They carry the date where it fits, and hovering over one shows the same summary.
+In the longer spans, and in a pane less than about 970 px wide, the cells are smaller. They carry the date where it fits, and hovering over one shows the summary. Only a very low pane, or a year in a short sidebar, still scrolls.
 
 ![Heatmap, year](docs/screenshots/heatmap-year.png)
 
