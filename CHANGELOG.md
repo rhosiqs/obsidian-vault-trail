@@ -4,6 +4,20 @@ All notable changes to Vault Trail. Each release on GitHub carries its section o
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.4.0] - 2027-01-01
+
+### Changed
+
+- **The heatmap says what each day was about in the cell itself** in the 7 days and Month spans: the topic, the files and tasks, and the words added and removed. Nothing is left to hover for there. Smaller cells (90 days, Year, YTD, a narrow pane) still show a summary when you hover.
+- **30 days is now Month:** a calendar month from the 1st, with ‹ › for the months before and after. Days still to come are drawn as empty outlines.
+- **Saturdays and Sundays are red in the heatmap** as in the timeline, both the weekday above the cells and the date in them. On a coloured cell the date stands on a light or dark patch, so the red stays readable on every strength of the colour.
+- The dates in the 7 days and Month spans are larger, and 7 days says from which day to which.
+- With the **Obsidian theme** look in dark mode, the text on the second strongest colour of the heatmap is easier to read.
+
+### Fixed
+
+- Hovering over a day in the heatmap showed two boxes, with Obsidian's black tooltip over the summary. There is one now. The same is fixed wherever else a second tooltip could show: the timeline, the calendar, the summary panel, the date picker and the menus. Screen readers still get every name.
+
 ## [1.3.0] - 2026-12-31
 
 ### Changed

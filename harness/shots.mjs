@@ -19,6 +19,7 @@ const shot = async (name, { w = 1280, h = 900, dark = false, params = {}, state 
   await page.addInitScript((d) => addEventListener("DOMContentLoaded", () => document.body.classList.add(d ? "theme-dark" : "theme-light")), dark);
   await page.goto(`${page0}?${q}`);
   await page.waitForFunction(() => window.ready);
+  await page.evaluate(() => window.redraw());
   if (hover) await page.hover(hover);
   await page.waitForTimeout(150);
   const found = await page.evaluate(() => {
@@ -64,6 +65,12 @@ await shot("custom", { h: 1100, state: { span: "custom", rangeFrom: "2026-11-20"
 await shot("est", { h: 900, state: { span: "custom", rangeFrom: "2026-09-10", rangeTo: "2026-10-10" }, params: full });
 await shot("y", { h: 560, state: { span: "y" }, params: full, hover: '[data-day="2026-12-20"]' });
 for (const w of [300, 360, 560, 640, 760, 860, 900, 1000, 1100, 1768]) for (const span of ["w", "m", "q", "ytd"]) await shot(`size-${w}-${span}`, { w, h: 900, state: { span }, params: full });
+// for the README
+const two = { scale: 2, params: full };
+await shot("readme-week", { ...two, h: 520, dark: true, state: { span: "w" } });
+await shot("readme-month", { ...two, h: 1180, state: { span: "m" } });
+await shot("readme-90", { ...two, h: 660, state: { span: "q" }, hover: '[data-day="2026-12-25"]' });
+await shot("readme-year", { ...two, h: 560, dark: true, state: { span: "y" }, hover: '[data-day="2026-12-25"]' });
 await browser.close();
 writeFileSync(`${out}/report.txt`, lines.join("\n") + "\n");
 console.log(lines.join("\n"));

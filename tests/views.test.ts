@@ -733,7 +733,7 @@ describe("heatmap", () => {
   it("says in a wide cell what the day was about, with no box over it", () => {
     const { h, cell } = month();
     const date = String(Number(MEETING.slice(8)));
-    expect(shown(cell)).toEqual([`${date}3 events`, "Mostly #meeting and #exp", "1 note, 42 in a batch, 1 new, 1 task done", "+462−12"]);
+    expect(shown(cell)).toEqual([`${date}3 events`, "Mostly #meeting and #exp", "1\u00a0note, 42\u00a0in a batch, 1\u00a0new, 1\u00a0task done", "+462−12"]);
     expect(nameOf(h, cell)).toContain(`${longDate(MEETING)}, 3 events. `);
     expect(nameOf(h, cell)).toContain("+462 −12 words, 1 task done");
     hover(cell);
