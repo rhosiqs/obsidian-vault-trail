@@ -1,20 +1,20 @@
-w-light: cell 162x222, map 1161x246
-m-light: cell 162x150, map 1161x910
+w-light: cell 162x226, map 1161x250
+m-light: cell 162x154, map 1161x930
 q-light: cell 76x40, map 1161x328, hover box shown
-obs-m-light: cell 162x150, map 1161x910
+obs-m-light: cell 162x154, map 1161x930
 slim-m-light: cell 32x32, map 289x200, hover box shown
-w-dark: cell 162x222, map 1161x246
-m-dark: cell 162x150, map 1161x910
+w-dark: cell 162x226, map 1161x250
+m-dark: cell 162x154, map 1161x930
 q-dark: cell 76x40, map 1161x328, hover box shown
-obs-m-dark: cell 162x150, map 1161x910
+obs-m-dark: cell 162x154, map 1161x930
 slim-m-dark: cell 32x32, map 289x200, hover box shown
-m-sparse: cell 162x96, map 1161x682
-jan1: cell 162x150, map 1161x674
-words: cell 162x150, map 1161x910
-files-w: cell 162x222, map 1161x246
-w-hover: cell 162x222, map 1161x246, hover box not shown
-custom: cell 162x150, map 1161x990
-est: cell 162x96, map 1161x544
+m-sparse: cell 162x76, map 1161x654
+jan1: cell 162x154, map 1161x418
+words: cell 162x154, map 1161x930
+files-w: cell 162x226, map 1161x250
+w-hover: cell 162x226, map 1161x250, hover box not shown
+custom: cell 162x154, map 1161x990
+est: cell 162x76, map 1161x492
 y: cell 17x17, map 1161x167, hover box shown
 size-300-w: cell 27x27, map 257x51
 size-300-m: cell 27x27, map 257x175
@@ -40,19 +40,23 @@ size-860-w: cell 98x88, map 757x112
 size-860-m: cell 98x64, map 757x360
 size-860-q: cell 47x40, map 757x328
 size-860-ytd: cell 11x11, map 757x113
-size-900-w: cell 110x310, map 797x334
-size-900-m: cell 110x210, map 797x1310
+size-900-w: cell 104x88, map 797x112
+size-900-m: cell 104x64, map 797x360
 size-900-q: cell 50x40, map 797x328
 size-900-ytd: cell 11x11, map 797x119
-size-1000-w: cell 125x310, map 897x334
-size-1000-m: cell 125x190, map 897x1070
+size-1000-w: cell 125x314, map 897x338
+size-1000-m: cell 125x194, map 897x1090
 size-1000-q: cell 57x40, map 897x328
 size-1000-ytd: cell 13x13, map 897x133
-size-1100-w: cell 137x266, map 981x290
-size-1100-m: cell 137x170, map 981x970
+size-1100-w: cell 137x270, map 981x294
+size-1100-m: cell 137x174, map 981x990
 size-1100-q: cell 63x40, map 981x328
 size-1100-ytd: cell 15x15, map 981x147
-size-1768-w: cell 222x200, map 1576x224
-size-1768-m: cell 222x150, map 1576x790
+size-1768-w: cell 222x204, map 1576x228
+size-1768-m: cell 222x154, map 1576x810
 size-1768-q: cell 106x40, map 1576x328
 size-1768-ytd: cell 25x25, map 1576x223
+readme-week: cell 162x226, map 1161x250
+readme-month: cell 162x154, map 1161x930
+readme-90: cell 76x40, map 1161x328, hover box shown
+readme-year: cell 17x17, map 1161x167, hover box shown
