@@ -681,7 +681,9 @@ describe("tags", () => {
   it("leaves folders, and notes without a tag, as plain words", () => {
     const folders = harness({}, { source: "folders" });
     expect(folders.has(".at-pill")).toBe(false);
-    const none = harness().all(".at-topics").filter((el) => el.textContent === "No tag");
+    const records = sampleRecords(TODAY);
+    records.records.push({ id: "bare", t: Date.now(), kind: "edited", path: "Daily/bare.md", folder: "Daily", tags: [] });
+    const none = harness({}, { records }).all(".at-topics").filter((el) => el.textContent === "No tag");
     expect(none.length).toBeGreaterThan(0);
     expect(none.some((el) => el.querySelector(".at-pill"))).toBe(false);
   });

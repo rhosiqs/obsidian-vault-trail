@@ -120,7 +120,7 @@ const two = { scale: 2, params: full };
         }
         for (const [t, s] of Object.entries(cols)) if (s.size > 1) bad.push(`${t} has ${s.size} colours`);
         if (sc.scrollWidth > sc.clientWidth + 1) bad.push(`sideways ${sc.scrollWidth - sc.clientWidth}`);
-        sc.scrollTop = 260; await new Promise((f) => setTimeout(f, 60));
+        sc.scrollTop = 260; await new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(f, 30))));
         const held = document.querySelector(".at-axis, .at-wk-days");
         const pin = held ? `${held.classList.contains("is-pinned") ? "held" : "free"} ${firstText(held)}` : "";
         return { rest, pin, low: low === 99 ? "-" : low.toFixed(1), bad: [...new Set(bad)], colors: Object.keys(cols).length };

@@ -506,7 +506,7 @@
 .at-root .at-map.is-brief .at-cell-top { flex-wrap: nowrap; align-items: center; column-gap: 4px; }
 .at-root .at-map.is-brief .at-cell-top > * { flex: none; }
 .at-root .at-map.is-brief .at-cell :is(.at-cell-topic, .at-cell-facts) { margin: 0; }
-.at-root .at-map.is-brief .at-cell-topic { display: block; align-self: stretch; margin-right: -2px; line-height: 20px; }
+.at-root .at-map.is-brief .at-cell-topic { display: block; overflow: visible; align-self: stretch; margin-right: -2px; line-height: 20px; }
 .at-root .at-map.is-brief .at-cell-topic > .at-pill:first-child { margin-left: -6px; }
 .at-root .at-map.is-brief .at-cell .at-cell-words { margin-top: 0; padding-block: 0; }
 .at-root .at-map.is-brief .at-cell-top .at-cell-words { flex-wrap: nowrap; column-gap: 4px; margin: 0 0 0 auto; padding-inline: 4px; }
