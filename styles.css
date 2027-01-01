@@ -438,7 +438,7 @@
 /* cells that say what the day was about */
 .at-map.is-full { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .at-map.is-full > .at-label { position: static; padding: 0 10px; }
-.at-root .at-map.is-full :is(button.at-cell[type], .at-later) { position: static; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 2px; min-width: 0; min-height: 96px; padding: 7px 10px 9px; border-radius: 6px; overflow-wrap: anywhere; }
+.at-root .at-map.is-full :is(button.at-cell[type], .at-later) { position: static; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 2px; min-width: 0; min-height: 76px; padding: 7px 10px 9px; border-radius: 6px; overflow-wrap: anywhere; }
 .at-cell-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 8px; width: 100%; }
 .at-root .at-map.is-full b { font-size: 19px; line-height: 26px; }
 .at-cell-topic { display: -webkit-box; overflow: hidden; font-weight: 600; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
