@@ -158,7 +158,7 @@ const jobs2 = [
 ["readme-day", { ...plain, h: 560, state: { mode: "day", day: "2026-12-25" } }],
 ["readme-tl-light", { ...plain, h: 900, state: { mode: "timeline" } }],
 ["readme-tl-dark", { ...plain, h: 900, dark: true, state: { mode: "timeline" } }],
-["readme-cal-week", { ...plain, h: 800, dark: true, state: { mode: "week", day: "2026-12-25" } }],
+["readme-cal-week", { ...plain, h: 800, dark: true, state: { mode: "week", day: "2026-12-31" } }],
 ["readme-cal-month", { ...plain, h: 980, state: { mode: "month", day: "2026-12-25" } }],
 ["readme-jump", { ...plain, h: 560, state: { mode: "timeline" }, click: '[data-pop="jump"]' }],
 ["readme-sidebar", { ...plain, w: 360, h: 760, state: { mode: "timeline" } }],
