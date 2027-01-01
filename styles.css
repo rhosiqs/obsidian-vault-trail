@@ -30,7 +30,7 @@
   --at-raised: inset 0 1px 0 rgba(255, 255, 255, 1), inset 0 -1px 0 rgba(26, 27, 33, 0.05), 0 1px 2px rgba(26, 27, 33, 0.09), 0 3px 10px rgba(26, 27, 33, 0.07);
   --at-button: inset 0 1px 0 rgba(255, 255, 255, 0.8), inset 0 -1px 0 rgba(26, 27, 33, 0.05), 0 1px 2px rgba(26, 27, 33, 0.18);
   --at-button-color: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 1px 2px rgba(26, 27, 33, 0.22), 0 2px 5px rgba(26, 27, 33, 0.12);
-  --at-lifted: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 0 0 1px rgba(255, 255, 255, 0.45), 0 2px 4px rgba(26, 27, 33, 0.08), 0 4px 12px rgba(26, 27, 33, 0.12);
+  --at-lifted: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 0 0 1px rgba(255, 255, 255, 0.45), 0 2px 4px rgba(26, 27, 33, 0.08), 0 10px 24px rgba(26, 27, 33, 0.12);
   --at-floating: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 0 0 1px rgba(255, 255, 255, 0.45), 0 3px 8px rgba(26, 27, 33, 0.11), 0 20px 44px rgba(26, 27, 33, 0.2);
   color-scheme: light;
 }
@@ -51,7 +51,7 @@
   --at-raised: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 2px rgba(0, 0, 0, 0.5), 0 3px 10px rgba(0, 0, 0, 0.3);
   --at-button: inset 0 1px 0 rgba(255, 255, 255, 0.11), 0 1px 2px rgba(0, 0, 0, 0.55);
   --at-button-color: inset 0 1px 0 rgba(255, 255, 255, 0.38), 0 1px 2px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.3);
-  --at-lifted: inset 0 1px 0 rgba(255, 255, 255, 0.2), inset 0 0 0 1px rgba(255, 255, 255, 0.07), 0 2px 4px rgba(0, 0, 0, 0.5), 0 4px 12px rgba(0, 0, 0, 0.45);
+  --at-lifted: inset 0 1px 0 rgba(255, 255, 255, 0.2), inset 0 0 0 1px rgba(255, 255, 255, 0.07), 0 2px 4px rgba(0, 0, 0, 0.5), 0 12px 28px rgba(0, 0, 0, 0.45);
   --at-floating: inset 0 1px 0 rgba(255, 255, 255, 0.2), inset 0 0 0 1px rgba(255, 255, 255, 0.07), 0 4px 10px rgba(0, 0, 0, 0.5), 0 20px 48px rgba(0, 0, 0, 0.55);
   color-scheme: dark;
 }
@@ -68,7 +68,7 @@
   --at-veil: var(--background-modifier-hover); --at-glass: var(--background-primary); --at-dense: var(--background-primary); --at-band: var(--background-primary);
   --at-glass-blur: none; --at-dense-blur: none; --at-band-blur: none; --at-set-in: none; --at-held: none; --at-button: none; --at-button-color: none;
   --at-raised: 0 0 0 1px var(--background-modifier-border);
-  --at-lifted: 0 0 0 1px var(--background-modifier-border), 0 2px 8px rgba(0, 0, 0, 0.1);
+  --at-lifted: 0 0 0 1px var(--background-modifier-border), var(--shadow-s, 0 2px 8px rgba(0, 0, 0, 0.1));
   --at-floating: 0 0 0 1px var(--background-modifier-border), var(--shadow-l, 0 8px 30px rgba(0, 0, 0, 0.2));
 }
 .theme-dark .at-obsidian { --at-on-3: var(--text-on-accent); }
@@ -192,11 +192,12 @@
 /* ---------- floating bar ---------- */
 
 /*
- * The bar ends at 52. Its shadow (--at-lifted) ends at 68, sooner than loam's own, which reaches
- * 92 in the dark: the text of a row that stays in view starts at 72, where the band has faded out.
+ * loam's rule: what stays in view under the bar, its text and its controls, starts at 84 or lower,
+ * 32 below the bar, where the bar's shadow hardly shows any more. The first line of a page starts
+ * at 96; only the heatmap, which has to fit in the pane, and a sidebar start at 84 too.
  */
 /* a row that stays in view covers what passes between it and the bar */
-.is-pinned::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 36px; background: var(--at-surface); }
+.is-pinned::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 48px; background: var(--at-surface); }
 
 .at-band { position: absolute; inset: 0 0 auto; height: 72px; z-index: 4; pointer-events: none; background: var(--at-band); -webkit-backdrop-filter: var(--at-band-blur); backdrop-filter: var(--at-band-blur); -webkit-mask-image: linear-gradient(#000 52px, transparent 72px); mask-image: linear-gradient(#000 52px, transparent 72px); }
 .at-bar {
@@ -231,7 +232,7 @@
 .has-panel .at-page { grid-template-columns: minmax(0, 1fr) 232px; column-gap: 48px; }
 .from-1280.has-panel .at-page { column-gap: 64px; }
 .from-1600.has-panel .at-page { grid-template-columns: minmax(0, 1fr) 248px; column-gap: 80px; }
-.is-slim .at-page { padding-top: 80px; }
+.is-slim .at-page { padding-top: 84px; }
 .at-main { display: grid; gap: 24px; min-width: 0; }
 .at-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .at-root button.at-chip[type] { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 8px 0 12px; border-radius: 8px; font-size: 15px; line-height: 20px; font-weight: 600; }
@@ -290,7 +291,7 @@
 .at-days { display: grid; gap: 16px; min-width: 0; }
 .at-root .at-month:not(:first-child) { margin-top: 24px; }
 .at-day { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 16px; align-items: start; min-width: 0; }
-.at-root button.at-date[type] { position: sticky; top: 80px; display: grid; justify-items: center; padding: 12px 4px 8px; border-radius: 9px; transition: background 100ms; }
+.at-root button.at-date[type] { position: sticky; top: 84px; display: grid; justify-items: center; padding: 12px 4px 8px; border-radius: 9px; transition: background 100ms; }
 .at-date:hover { --at-bg: var(--at-veil); }
 .at-date b { font-size: 26px; line-height: 32px; }
 .at-date > span { font-size: 15px; line-height: 20px; font-weight: 500; color: var(--at-soft); }
@@ -332,7 +333,7 @@
 .is-mid .at-hours { --at-names: 220px; }
 .at-axis, .at-hour-row { display: grid; grid-template-columns: var(--at-names) minmax(0, 1fr) 116px; column-gap: 24px; }
 .at-root .at-hour-row { padding: 0 12px; }
-.at-axis { position: sticky; top: 72px; z-index: 2; padding: 0 12px; background: var(--at-surface); }
+.at-axis { position: sticky; top: 84px; z-index: 2; padding: 0 12px; background: var(--at-surface); }
 .at-ruler { position: relative; align-self: center; height: 24px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; cursor: ew-resize; touch-action: none; user-select: none; }
 .at-ruler::-webkit-scrollbar { display: none; }
 .at-ruler > div { position: relative; width: var(--at-w); height: 24px; }
@@ -384,7 +385,7 @@
 
 .at-wk { display: grid; grid-template-columns: 56px repeat(7, minmax(0, 1fr)); }
 .at-week > header { align-items: center; }
-.at-wk-days { position: sticky; top: 68px; z-index: 2; padding: 8px 0 4px; background: var(--at-surface); }
+.at-wk-days { position: sticky; top: 76px; z-index: 2; padding: 8px 0 4px; background: var(--at-surface); }
 .at-wk-days .at-dayno { justify-self: start; }
 .at-root .at-wk-days button.at-dayno[type] { margin-left: 0; }
 .at-wk-sums { padding-bottom: 10px; }
@@ -454,7 +455,7 @@
 /* ---------- heatmap ---------- */
 
 /* everything around the cells is kept low, so that the page fits in the pane */
-.at-root[data-mode="heatmap"] .at-page { padding-top: 80px; padding-bottom: 16px; }
+.at-root[data-mode="heatmap"] .at-page { padding-top: 84px; padding-bottom: 12px; }
 .at-root[data-mode="heatmap"] .at-main { gap: 12px; }
 .at-heathead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; }
 .at-heathead > div:first-child { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 16px; }
@@ -567,7 +568,7 @@
 .at-side .is-video { background: color-mix(in oklab, var(--at-s1) 50%, var(--at-surface)); }
 .at-side .is-canvas { background: var(--at-outline); }
 .at-side .is-other { background: var(--at-line); }
-.at-rail { position: sticky; top: 80px; display: grid; justify-items: center; }
+.at-rail { position: sticky; top: 84px; display: grid; justify-items: center; }
 
 /* ---------- popovers ---------- */
 
