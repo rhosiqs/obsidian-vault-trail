@@ -4,6 +4,13 @@ All notable changes to Vault Trail. Each release on GitHub carries its section o
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.4.1] - 2027-01-01
+
+### Changed
+
+- **The date stands out in the 7 days and Month cells of the heatmap.** The text below it is a softer tone of the cell's colour and no longer bold, and the date is bolder. The softer tone is set for each strength of the colour, in light and dark, so it stays readable on all of them.
+- The steps of the heatmap's colour are a little further apart, in every span.
+
 ## [1.4.0] - 2027-01-01
 
 ### Changed

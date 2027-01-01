@@ -14,7 +14,7 @@
   --at-band-blur: blur(20px);
 }
 .theme-light .at-loam:not(.is-dark), .at-loam.is-light {
-  --at-i1: 65%; --at-i2: 68%; --at-i3: 78%; --at-i4: 76%;
+  --at-l3: 64%; --at-i1: 69%; --at-i2: 73%; --at-i3: 77%; --at-i4: 79%;
   --at-name: #5a3422; --at-weekend: #b3264a; --at-on-3: #1a1b21; --at-on-4: #ffffff;
   --at-ground: #eff0f4; --at-surface: #fdfdfe; --at-float: #fdfdfe; --at-sunken: #e0e2e8; --at-sunken-hover: #d0d2d8;
   --at-sunken-pressed: #c8cad0; --at-line: #d1d3da; --at-outline: #7b7d83; --at-text: #1a1b21; --at-soft: #484a51; --at-disabled: #707176;
@@ -35,7 +35,7 @@
   color-scheme: light;
 }
 .theme-dark .at-loam:not(.is-light), .at-loam.is-dark {
-  --at-l3: 88%; --at-i1: 66%; --at-i2: 82%; --at-i3: 80%; --at-i4: 66%;
+  --at-l3: 94%; --at-i1: 72%; --at-i2: 84%; --at-i3: 78%; --at-i4: 72%;
   --at-name: #a3bcff; --at-weekend: #f08a9b; --at-on-3: #121315; --at-on-4: #121315;
   --at-ground: #121315; --at-surface: #1c1c1f; --at-float: #26272b; --at-sunken: #303136; --at-sunken-hover: #3f4045;
   --at-sunken-pressed: #46474c; --at-line: #38393d; --at-outline: #7f8085; --at-text: #e8e9ed; --at-soft: #bcbdc3; --at-disabled: #88898d;
@@ -444,13 +444,12 @@
 .at-cell-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 8px; width: 100%; }
 .at-root .at-map.is-full button.at-cell[type] { min-height: 76px; }
 .at-root .at-map.is-full b { font-size: 19px; line-height: 26px; }
-.at-cell-topic { display: -webkit-box; overflow: hidden; font-weight: 600; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
+.at-cell-topic { display: -webkit-box; margin-bottom: 2px; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
 /* the date is the strongest thing in a cell; the rest is softer, as much as its colour allows */
 .at-root .at-map.is-full b { font-weight: 700; }
 .at-map.is-full .at-cell { --at-body: var(--at-soft); }
 .at-map.is-full .at-cell:is(.lvl-1, .lvl-2, .lvl-3, .lvl-4) { --at-body: color-mix(in oklab, var(--at-ink, var(--at-text)) var(--at-part), var(--at-bg)); }
 .at-cell-top > span, .at-cell-topic, .at-cell-facts { color: var(--at-body); }
-.at-root .at-cell.is-quiet .at-cell-topic { font-weight: 500; }
 /* red and green can't be read on every strength of the colour, so they stand on the card's own */
 .at-cell-words, .at-root .at-cell:is(.lvl-1, .lvl-2, .lvl-3, .lvl-4).is-weekend b { border-radius: 5px; background: var(--at-surface); }
 .at-cell-facts { margin-bottom: 4px; }
