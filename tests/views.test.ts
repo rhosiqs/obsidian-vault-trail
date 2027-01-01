@@ -694,6 +694,7 @@ describe("heatmap", () => {
     expect(tip.hidden).toBe(false);
     expect(tip.textContent).toContain(longDate(MEETING));
     expect(tip.textContent).toContain("+462 −12 words");
+    expect(tip.textContent).toContain("3 events");
   });
 
   it("moves with the arrow keys, a week across and a day down", () => {

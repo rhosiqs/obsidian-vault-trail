@@ -311,6 +311,8 @@ export function renderHeatmap(ctx: ViewContext, root: HTMLElement, main: HTMLEle
     for (const el of [...map.children]) if (!el.classList.contains("at-sr")) el.remove();
   };
 
+  /** "5 events". Nothing for words and tasks, which a day's summary has already. */
+  const countOf = (v: number, est: boolean, bare = false): string => (v <= 0 || est || metric === "words" || metric === "tasks" ? "" : bare ? fmtNum(v) : plural(v, mdef.one, mdef.unit));
   /**
    * Cells that say what the day was about. They are as tall as the fullest day of their week,
    * or `rows` tall; `brief` ones leave out what doesn't fit.
@@ -335,8 +337,7 @@ export function renderHeatmap(ctx: ViewContext, root: HTMLElement, main: HTMLEle
         const cards = ctx.index.cards(day);
         const sum = daySum(cards, ...(est ? ["estimated"] : []));
         const date = h("b", { text: span !== "m" && dateOf(day) === "1" ? `${MONTHS_ABBR[parseDay(day).getMonth()]} 1` : dateOf(day) });
-        // words and tasks are in the cell already
-        const count = v > 0 && !est && metric !== "words" && metric !== "tasks" ? (metric === "structural" ? fmtNum(v) : plural(v, mdef.one, mdef.unit)) : "";
+        const count = countOf(v, est, metric === "structural");
         if (!cards.length) b.append(h("span", { cls: "at-cell-top" }, date), h("span", { cls: "at-cell-topic", text: "No activity" }));
         else if (brief) fits.push(tellBriefly(ctx, b, date, cards, sum, count, stats.get(day)?.files ?? 0));
         else tell(b, date, dayTopic(cards, ctx.source, ctx.nested), sum, count);
@@ -429,10 +430,13 @@ export function renderHeatmap(ctx: ViewContext, root: HTMLElement, main: HTMLEle
     const el = cells.get(day);
     if (!el || saysAll(el)) return tip.hide();
     const cards = ctx.index.cards(day);
+    const st = stats.get(day);
+    const count = st ? countOf(metricValue(st, metric), st.estimatedOnly) : "";
     tip.show(
       el,
       h("b", {}, ...dateEl(day)),
-      ...(cards.length ? [h("span", { text: dayTopic(cards, ctx.source, ctx.nested) }), h("span", {}, ...sumParts(daySum(cards, ...(stats.get(day)?.estimatedOnly ? ["estimated"] : []))))] : [h("span", { text: "No activity" })]),
+      count ? h("span", { text: count }) : null,
+      ...(cards.length ? [h("span", { text: dayTopic(cards, ctx.source, ctx.nested) }), h("span", {}, ...sumParts(daySum(cards, ...(st?.estimatedOnly ? ["estimated"] : []))))] : [h("span", { text: "No activity" })]),
     );
   };
   const dayOf = (ev: Event): string | undefined => (ev.target as HTMLElement).closest<HTMLElement>(".at-map [data-day]")?.dataset.day;
