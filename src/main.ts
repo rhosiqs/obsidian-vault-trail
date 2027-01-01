@@ -6,6 +6,7 @@ import { DayIndex } from "./model";
 import { clampHour, clampZoom, readSettings } from "./settings";
 import { SettingsTab } from "./settings-tab";
 import { computeStats, EMPTY_STATS, hashPath, normalizeTag, wordDiff } from "./stats";
+import { TagColors } from "./tagcolor";
 import { TextCache } from "./textcache";
 import { DEFAULT_SETTINGS, type ActivityRecord, type HourView, type PanelView, type Settings, type Theme, type TopicSource } from "./types";
 import { ActivityView, ICON, VIEW_TYPE } from "./view";
@@ -29,6 +30,7 @@ export default class ActivityTimelinePlugin extends Plugin {
   private bytes: VaultSize | null = null;
   private settingsTimer: number | null = null;
   private ready = false;
+  private tagColors = new TagColors();
   private renameWindow: { until: number; rec: ActivityRecord } | null = null;
   private recentRenames = new Map<string, number>();
   /** Text of up to 200 recently opened notes, in memory only, for word-level change counts. */
@@ -80,6 +82,10 @@ export default class ActivityTimelinePlugin extends Plugin {
 
   async loadSettings(): Promise<void> {
     this.settings = readSettings(await this.loadData());
+    this.tagColors = new TagColors(this.settings.tagColors, (all) => {
+      this.settings.tagColors = all;
+      this.saveSoon();
+    });
   }
 
   async saveSettings(): Promise<void> {
@@ -144,7 +150,11 @@ export default class ActivityTimelinePlugin extends Plugin {
   }
 
   getIndex(): DayIndex {
-    if (!this.index) this.index = new DayIndex(this.log.records);
+    if (!this.index) {
+      this.index = new DayIndex(this.log.records);
+      // the busiest tags come first, so they are the last to share a colour
+      this.tagColors.learn(this.index.topics("tags", false).keys());
+    }
     return this.index;
   }
 
@@ -316,6 +326,11 @@ export default class ActivityTimelinePlugin extends Plugin {
     let cur = path;
     for (const r of this.renameCache.list) if (r.t > t && r.from === cur) cur = r.to;
     return cur;
+  }
+
+  /** The colour of a tag: that of its main tag. */
+  tagColor(tag: string): number {
+    return this.tagColors.get(tag);
   }
 
   /** Size of the files in the vault by kind (what Obsidian indexes, not its config folder). */

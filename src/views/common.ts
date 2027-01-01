@@ -1,5 +1,5 @@
 import { dateOnly, isDayKey, weekday, WEEKDAYS } from "../dates";
-import { cardTopics, EVENT_GROUPS, eventGroups, topicLabel, type Card } from "../model";
+import { cardTopics, dayTopicParts, EVENT_GROUPS, eventGroups, topicLabel, type Card } from "../model";
 import type { TopicSource } from "../types";
 import { drawScale, h, icon, nameFor } from "../ui/dom";
 import { I } from "../ui/icons";
@@ -75,10 +75,10 @@ export function cardMatches(c: Card, f: Filters, nested = false): boolean {
 /** The filters in use, each removable, with Clear all. */
 export function filterChips(ctx: ViewContext): HTMLElement | null {
   const f = ctx.state.filters;
-  const chip = (name: string, off: Partial<Filters>): HTMLElement =>
-    h("button", { cls: "at-chip", attr: { type: "button", "aria-label": `Remove filter ${name}` }, on: { click: () => ctx.setFilters(off) } }, name, icon(I.close, 16));
+  const chip = (name: string, off: Partial<Filters>, tag = ""): HTMLElement =>
+    h("button", { cls: ["at-chip", !!tag && `is-tag is-c${ctx.tagColor(tag)}`], attr: { type: "button", "aria-label": `Remove filter ${name}` }, on: { click: () => ctx.setFilters(off) } }, tag ? tag.slice(1) : name, icon(I.close, 16));
   const chips = [
-    ...f.tags.map((t) => chip(topicLabel(t, "tags"), { tags: toggled(f.tags, t) })),
+    ...f.tags.map((t) => chip(topicLabel(t, "tags"), { tags: toggled(f.tags, t) }, t)),
     ...f.folders.map((x) => chip(topicLabel(x, "folders"), { folders: toggled(f.folders, x) })),
     ...f.types.map((x) => chip(EVENT_GROUPS.find((g) => g.key === x)?.label ?? x, { types: toggled(f.types, x) })),
     ...(f.hideEst ? [chip("Estimated hidden", { hideEst: false })] : []),
@@ -140,12 +140,37 @@ export function fileRow(ctx: ViewContext, cls: string, f: RowFile, build: (name:
   return li;
 }
 
-/** Tags or folder of a card, a few of them. */
-export function topicText(ctx: ViewContext, c: Card, most = 3): string {
-  if (ctx.source === "folders") return topicLabel(c.folder, "folders");
-  if (!c.tags.length) return topicLabel("", "tags");
+// ---------- tags ----------
+
+/** A tag as a capsule in the colour of its main tag. A nested one that is too long breaks after a slash; `short` leaves out all but its end. */
+export function tagPill(ctx: Pick<ViewContext, "tagColor">, tag: string, short = false): HTMLElement {
+  const parts = tag.replace(/^#/, "").split("/");
+  const shown = short && parts.length > 1 ? ["…", parts[parts.length - 1]] : parts;
+  return h("span", { cls: `at-pill is-c${ctx.tagColor(tag)}` }, ...shown.flatMap((p, i) => (i < shown.length - 1 ? [`${p}/`, h("wbr")] : [p])));
+}
+
+/** Capsules with a space between them, so they wrap, and are copied, as words are. */
+export function tagPills(ctx: ViewContext, tags: string[]): (Node | string)[] {
+  return tags.flatMap((t, i) => [...(i ? [" "] : []), tagPill(ctx, t)]);
+}
+
+/** A topic in a list: a tag as its capsule, and a folder, or "No tag", as plain words. */
+export function topicEl(ctx: ViewContext, key: string, source: TopicSource): HTMLElement {
+  return source === "tags" && key ? tagPill(ctx, key) : h("span", { cls: source === "tags" ? "at-untagged" : "", text: topicLabel(key, source) });
+}
+
+/** What a day was mostly about. */
+export function dayTopicEls(ctx: ViewContext, cards: Card[]): (Node | string)[] {
+  return dayTopicParts(cards, ctx.source, ctx.nested).map((p) => (typeof p === "string" ? p : ctx.source === "tags" ? tagPill(ctx, p.topic) : p.topic));
+}
+
+/** Tags or folder of a card, a few of them, and then facts about it. */
+export function topicsAnd(ctx: ViewContext, c: Card, facts: string[] = [], most = 3): (Node | string)[] {
+  const rest = facts.filter(Boolean);
+  if (ctx.source === "folders" || !c.tags.length) return [[topicLabel(ctx.source === "folders" ? c.folder : "", ctx.source), ...rest].join(", ")];
   const more = c.tags.length - most;
-  return c.tags.slice(0, most).join(" ") + (more > 0 ? ` and ${more} more` : "");
+  const text = [...(more > 0 ? [`and ${more} more`] : []), ...rest].join(", ");
+  return [...tagPills(ctx, c.tags.slice(0, most)), text && ` ${text}`];
 }
 
 /** ↑ and ↓ move between the rows of a list. */
@@ -163,6 +188,18 @@ export function rowKeys(container: HTMLElement, selector: string): void {
 }
 
 // ---------- page parts ----------
+
+/**
+ * Marks a row that stays in view below the floating bar while it does so. The row then also
+ * covers the space up to the bar, where the rest of the page would show as it passes.
+ */
+export function pinned(scroll: HTMLElement, root: HTMLElement, row: HTMLElement): void {
+  const check = (): void => {
+    const top = (row.getBoundingClientRect().top - scroll.getBoundingClientRect().top) / drawScale(root);
+    row.classList.toggle("is-pinned", scroll.scrollTop > 0 && top <= parseFloat(getComputedStyle(row).top) + 0.5);
+  };
+  scroll.addEventListener("scroll", check, { passive: true });
+}
 
 /** A day as text, with the weekday in a softer colour than the date. */
 export function dateEl(day: string): (Node | string)[] {

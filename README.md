@@ -31,7 +31,7 @@ Vault Trail is an Obsidian desktop plugin that keeps a record of what happens in
 One card per day, newest first; Saturdays and Sundays have a red date. The heading says what the day was mostly about, taken from the tags (or folders) of the notes you wrote most in, and the line beside it sums the day up: `2 notes, 1 new, +820 −14 words, 2 tasks done`. Below are the files you changed, the largest change first:
 
 - the note's name, with **New** when it was created that day,
-- its tags or its folder,
+- its tags, as coloured capsules, or its folder,
 - a bar for the amount of change, on the same scale for every day,
 - [word counts](#word-counts) as in a code diff: green for added, red for removed.
 
@@ -158,6 +158,8 @@ You can give any of them a hotkey in Settings → Hotkeys. The view itself has n
 
 What a day was about, and what the summary panel counts, comes from the tags of your notes or from their top-level folders. Switch in the summary panel, behind the filter button or **View options** in a narrower pane, or in Settings. Notes without a tag count as **No tag**, notes outside any folder as **Vault root**.
 
+A tag is shown as a capsule without its `#`, in the colour of its main tag: `#lab`, `#lab/mi` and `#lab/mi/2026` all have the same one. There are seven colours. A main tag gets its colour the first time it is seen, the busiest ones first, and keeps it. From the eighth main tag on, colours are used again. In a narrow heatmap cell a long nested tag is shortened to its end (`…/mi`).
+
 **Include nested tags** in Settings is off by default: `#test`, `#test/test1` and `#test/test2` are then three separate tags. With it on, `#test` also stands for the other two, in topics and in filters.
 
 ### Estimated history
@@ -216,7 +218,7 @@ Getting exact counts for every change would mean storing a second copy of every 
 Everything stays in your vault. Vault Trail makes no network requests.
 
 - `<vault>/.obsidian/plugins/vault-trail/activity-log.json`: the event records with their counts, plus per-note counts (words, tasks, links, tags) used to work out each change. Those counts are keyed by a hash of the path, so that part holds no file names. **Note text is never stored**; the text used for word counts lives only in memory (see [Word counts](#word-counts)).
-- `<vault>/.obsidian/plugins/vault-trail/data.json`: your settings.
+- `<vault>/.obsidian/plugins/vault-trail/data.json`: your settings, and which colour each main tag has.
 
 Clear history in Settings deletes the records. Privacy mode keeps names out of new records.
 

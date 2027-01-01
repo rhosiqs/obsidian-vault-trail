@@ -1,9 +1,9 @@
 import { addDays, dateRange, dayKey, daysBetween, isWeekend, longDate, monthKey, monthLabel, parseDay, plural, weekday, WEEKDAYS_SHORT } from "../dates";
-import { bySize, cardFacts, cardNote, daySum, dayTopic, isNote, isWritten, type Card } from "../model";
+import { bySize, cardFacts, cardNote, daySum, isNote, isWritten, type Card } from "../model";
 import { diffBar, diffEl, sumParts } from "../ui/diff";
 import { h, icon, nameFor } from "../ui/dom";
 import { I } from "../ui/icons";
-import { cardMatches, clearFilters, dateEl, emptyState, fileRow, filterChips, filtersActive, rowKeys, topicText } from "./common";
+import { cardMatches, clearFilters, dateEl, dayTopicEls, emptyState, fileRow, filterChips, filtersActive, rowKeys, topicsAnd } from "./common";
 import type { ViewContext } from "./context";
 
 /** Days added to the timeline when its end comes near. */
@@ -47,7 +47,7 @@ function cardRow(ctx: ViewContext, c: Card, full: number): HTMLLIElement {
     { title: c.title, path: c.path, t: c.t, deleted: c.kind === "deleted", isNew: c.kind === "created" && !c.est, onOpen: c.kind === "batch" ? () => ctx.openBatch(c) : undefined },
     (name) => {
       if (words && note) name.appendChild(h("span", { cls: "at-help", text: note }));
-      return [name, h("p", { cls: "at-topics at-help", text: topicText(ctx, c) }), ...(words ? [diffBar(words, full), diffEl(words)] : [h("p", { cls: "at-note at-help", text: note || wordless(c) })])];
+      return [name, h("p", { cls: "at-topics at-help" }, ...topicsAnd(ctx, c)), ...(words ? [diffBar(words, full), diffEl(words)] : [h("p", { cls: "at-note at-help", text: note || wordless(c) })])];
     },
   );
 }
@@ -83,7 +83,7 @@ function dayBlock(ctx: ViewContext, { day, cards }: DayEntry): HTMLElement {
     h(
       "div",
       { cls: "at-card" },
-      h("header", {}, h("h3", { text: dayTopic(cards, ctx.source, ctx.nested) }), h("p", { cls: "at-help" }, ...sumParts(daySum(cards)))),
+      h("header", {}, h("h3", {}, ...dayTopicEls(ctx, cards)), h("p", { cls: "at-help" }, ...sumParts(daySum(cards)))),
       h("ul", {}, ...(whole ? rows : rows.slice(0, SHORT_ROWS)).map((c) => cardRow(ctx, c, full))),
       more,
     ),
@@ -164,8 +164,8 @@ export function renderTimeline(ctx: ViewContext, main: HTMLElement, scroll: HTML
   }
 }
 
-/** Room the floating bar covers at the top of the scroll area, in the view's own pixels. */
-const UNDER_BAR = 72;
+/** Where a day stops below the top edge, clear of the floating bar, in the view's own pixels. */
+const UNDER_BAR = 96;
 
 /** Scrolls the timeline to a day, or to the nearest day with activity before it. */
 export function scrollToDay(scroll: HTMLElement, day: string, scale = 1): void {

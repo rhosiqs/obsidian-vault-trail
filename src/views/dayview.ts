@@ -1,10 +1,10 @@
 import { plural } from "../dates";
-import { cardFacts, cardNote, cardSpans, dayTopic, isWritten, type Card, type TimeSpan } from "../model";
+import { cardFacts, cardNote, cardSpans, isWritten, type Card, type TimeSpan } from "../model";
 import { diffEl } from "../ui/diff";
 import { drawScale, h } from "../ui/dom";
 import { HOUR_PX_MAX } from "../types";
 import { dayHead, noActivity } from "./calendar";
-import { fileRow, rowKeys, topicText } from "./common";
+import { dayTopicEls, fileRow, pinned, rowKeys, topicsAnd } from "./common";
 import type { ViewContext } from "./context";
 import { fitHourPx, hourControl, hourRange, hourTicks, nextHourPx, spanText, stepFor, tickText, wheelScale, type HourRange } from "./hours";
 
@@ -17,13 +17,13 @@ const left = (min: number, r: HourRange): string => `calc(${PAD}px + ${(min / 60
 
 function hourRow(ctx: ViewContext, c: Card, spans: TimeSpan[], range: HourRange): HTMLLIElement {
   const note = c.est ? "" : cardNote(c);
-  const facts = [topicText(ctx, c), note && note[0].toLowerCase() + note.slice(1), ...cardFacts(c)].filter(Boolean).join(", ");
+  const facts = topicsAnd(ctx, c, [note && note[0].toLowerCase() + note.slice(1), ...cardFacts(c)]);
   return fileRow(
     ctx,
     "at-hour-row",
     { title: c.title, path: c.path, t: c.t, deleted: c.kind === "deleted", isNew: c.kind === "created" && !c.est, onOpen: c.kind === "batch" ? () => ctx.openBatch(c) : undefined },
     (name) => [
-      h("div", { cls: "at-what" }, name, h("p", { cls: "at-help", text: c.est ? "Time not known" : spans.map(spanText).join(", ") }), h("p", { cls: "at-help", text: facts })),
+      h("div", { cls: "at-what" }, name, h("p", { cls: "at-help", text: c.est ? "Time not known" : spans.map(spanText).join(", ") }), h("p", { cls: "at-help" }, ...facts)),
       h("div", { cls: "at-track", attr: { "aria-hidden": "true" } }, h("div", {}, ...spans.map((s) => h("i", { cls: "at-span", style: { left: left(s.from, range), width: `calc(${((s.to - s.from) / 60).toFixed(4)} * var(--at-h))` } })))),
       diffEl(isWritten(c) ? c.diff : undefined),
     ],
@@ -34,7 +34,7 @@ function hourRow(ctx: ViewContext, c: Card, spans: TimeSpan[], range: HourRange)
  * A day by the hour: when each file was worked on. The hours fill the width until they are given
  * more space; the ruler then scrolls, and every row with it.
  */
-export function renderDayView(ctx: ViewContext, root: HTMLElement, main: HTMLElement): void {
+export function renderDayView(ctx: ViewContext, root: HTMLElement, main: HTMLElement, scroll: HTMLElement): void {
   const { day } = ctx.state;
   main.appendChild(dayHead(ctx));
   // the file worked on last is at the top
@@ -52,14 +52,16 @@ export function renderDayView(ctx: ViewContext, root: HTMLElement, main: HTMLEle
   const labels = h("div");
   const ruler = h("div", { cls: "at-ruler", attr: { "aria-hidden": "true", tabindex: "-1", title: "Drag to change the space between hours" } }, labels);
   const control = hourControl("Fit the hours to the width", (dir) => change(nextHourPx(px, GAP, dir)), () => change(0));
+  const axis = h("div", { cls: "at-axis" }, control.el, ruler);
   const card = h(
     "div",
     { cls: "at-card at-hours" },
-    h("header", {}, h("h3", { text: dayTopic(cards, ctx.source, ctx.nested) }), est ? h("p", { cls: "at-help", text: `${plural(cards.length, "file")} estimated from file dates` }) : null),
-    h("div", { cls: "at-axis" }, control.el, ruler),
+    h("header", {}, h("h3", {}, ...dayTopicEls(ctx, cards)), est ? h("p", { cls: "at-help", text: `${plural(cards.length, "file")} estimated from file dates` }) : null),
+    axis,
     list,
   );
   main.appendChild(card);
+  pinned(scroll, root, axis);
   rowKeys(list, ".at-title.is-link");
 
   const room = ruler.clientWidth || Math.max(240, ctx.width - (ctx.room === "slim" ? 80 : 620));

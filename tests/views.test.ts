@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { addDays, addMonths, dayKey, daysBetween, isWeekend, longDate, MONTHS, monthLabel, today, weekStart } from "../src/dates";
 import { DayIndex, type Card } from "../src/model";
 import { DEFAULT_SETTINGS, type HourView, type Look, type Theme, type TopicSource } from "../src/types";
+import { TagColors } from "../src/tagcolor";
 import { closePopovers, popoverIn } from "../src/ui/menu";
 import { formatSize, vaultSize } from "../src/vaultsize";
 import { ActivityView, initialState, markFocus, renderInto, restoreFocus, savedState } from "../src/view";
@@ -47,7 +48,9 @@ function harness(patch: Partial<UIState> = {}, o: Options = {}) {
   const dayPan = { day: "", at: 0 };
   const width = o.width ?? WIDE;
   const index = new DayIndex(records.records);
+  const colors = new TagColors();
   const context = (): ViewContext => ({
+    tagColor: (t) => colors.get(t),
     host: container, index, source, nested: false, zoom, today: TODAY, width, room: roomFor(width), state,
     vault: { total: 2_480_000_000, parts: [{ key: "images", label: "Images", bytes: 1_600_000_000, files: 900 }, { key: "notes", label: "Notes", bytes: 600_000_000, files: 1234 }, { key: "pdf", label: "PDF", bytes: 280_000_000, files: 40 }] },
     look: o.look ?? "loam", theme, dark: theme === "dark", setTheme: (t) => { theme = t; render(); },
@@ -131,7 +134,7 @@ describe("timeline", () => {
   it("puts one line about the day above its files", () => {
     const h = harness();
     const head = h.one(`.at-day[data-day="${TODAY}"] header`);
-    expect(head.querySelector("h3")?.textContent).toBe("Mostly #exp and #data");
+    expect(head.querySelector("h3")?.textContent).toBe("Mostly exp and data");
     expect(head.querySelector("p")?.textContent).toBe("2 notes, 1 new, +820 −14 words, 2 tasks done");
   });
 
@@ -221,7 +224,7 @@ describe("search and filters", () => {
     expect(h.state.filters.tags).toEqual(["#reading", "#thesis"]);
     expect(h.one('.at-pop [data-key="#thesis"]').getAttribute("aria-checked")).toBe("true");
     expect(h.one('[data-pop="tags"]').getAttribute("aria-expanded")).toBe("true");
-    expect(h.one(".at-chips").textContent).toContain("#reading");
+    expect(h.one(".at-chips").textContent).toContain("reading");
     h.press(".at-chip");
     expect(h.state.filters.tags).toEqual(["#thesis"]);
   });
@@ -639,6 +642,69 @@ describe("bar", () => {
   });
 });
 
+describe("tags", () => {
+  const color = (el: Element): string => [...el.classList].find((c) => /^is-c\d$/.test(c)) ?? "";
+
+  it("are capsules wherever they are shown, one colour for each", () => {
+    const seen = new Map<string, string>();
+    const look = (h: ReturnType<typeof harness>, q: string): void => {
+      const pills = h.all(`${q} .at-pill`);
+      expect(pills.length, q).toBeGreaterThan(0);
+      for (const p of pills) {
+        expect(p.textContent).not.toContain("#");
+        expect(color(p)).not.toBe("");
+      }
+    };
+    const t = harness();
+    for (const q of [".at-day h3", ".at-topics", ".at-topic"]) look(t, q);
+    t.press('[data-pop="tags"]');
+    look(t, ".at-pop");
+    for (const p of t.all(".at-pill")) {
+      expect(seen.get(p.textContent!) ?? color(p)).toBe(color(p));
+      seen.set(p.textContent!, color(p));
+    }
+    look(harness({ mode: "day", day: MEETING }), ".at-hour-row");
+    look(harness({ mode: "detail", day: MEETING }), ".at-event");
+    look(harness({ mode: "week", day: MEETING }), ".at-wk-topic");
+    const m = harness({ mode: "month", day: MEETING });
+    m.all(".at-ev").find((b) => b.textContent === "Lab meeting")!.dispatchEvent(new MouseEvent("mouseenter"));
+    look(m, ".at-tip");
+    const y = harness({ mode: "heatmap", span: "y" });
+    y.one(`.at-map [data-day="${MEETING}"]`).dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    look(y, ".at-tip");
+    look(harness({ mode: "heatmap", span: "m", heatMonth: MEETING.slice(0, 7) }), ".at-map");
+    const f = harness(filters({ tags: ["#exp"] }));
+    expect(f.one(".at-chip").textContent).toBe("exp");
+    expect(color(f.one(".at-chip"))).not.toBe("");
+  });
+
+  it("leaves folders, and notes without a tag, as plain words", () => {
+    const folders = harness({}, { source: "folders" });
+    expect(folders.has(".at-pill")).toBe(false);
+    const records = sampleRecords(TODAY);
+    records.records.push({ id: "bare", t: Date.now(), kind: "edited", path: "Daily/bare.md", folder: "Daily", tags: [] });
+    const none = harness({}, { records }).all(".at-topics").filter((el) => el.textContent === "No tag");
+    expect(none.length).toBeGreaterThan(0);
+    expect(none.some((el) => el.querySelector(".at-pill"))).toBe(false);
+  });
+
+  it("covers the space above the hours only while they are held below the bar", () => {
+    const h = harness({ mode: "day", day: MEETING });
+    const scroll = h.one(".at-scroll");
+    const axis = h.one(".at-axis");
+    axis.style.top = "72px";
+    let at = 200;
+    axis.getBoundingClientRect = () => ({ top: at }) as DOMRect;
+    const moved = (top: number, scrolled: number): boolean => {
+      at = top;
+      scroll.scrollTop = scrolled;
+      scroll.dispatchEvent(new Event("scroll"));
+      return axis.classList.contains("is-pinned");
+    };
+    expect([moved(200, 0), moved(120, 80), moved(72, 200), moved(200, 0)]).toEqual([false, false, true, false]);
+  });
+});
+
 describe("heatmap", () => {
   for (const span of ["w", "m", "q", "y", "ytd"] as const) {
     it(`draws the ${span} span`, () => {
@@ -734,7 +800,7 @@ describe("heatmap", () => {
   it("says in a wide cell what the day was about, with no box over it", () => {
     const { h, cell } = month();
     const date = String(Number(MEETING.slice(8)));
-    expect(shown(cell)).toEqual([`${date}3 events`, "Mostly #meeting and #exp", "1\u00a0note, 42\u00a0in a batch, 1\u00a0new, 1\u00a0task done", "+462−12"]);
+    expect(shown(cell)).toEqual([`${date}3 events`, "Mostly meeting and exp", "1\u00a0note, 42\u00a0in a batch, 1\u00a0new, 1\u00a0task done", "+462−12"]);
     expect(nameOf(h, cell)).toContain(`${longDate(MEETING)}, 3 events. `);
     expect(nameOf(h, cell)).toContain("+462 −12 words, 1 task done");
     hover(cell);
@@ -790,7 +856,7 @@ describe("heatmap", () => {
       expect(total).toBeLessThanOrEqual(650 - 180);
       expect(total).toBeGreaterThan(650 - 180 - weeks - 1);
       expect(cell.querySelector(".at-cell-top")!.textContent).toBe(`${Number(MEETING.slice(8))}+462−12`);
-      expect(cell.querySelector(".at-cell-topic")!.textContent).toBe("#meeting #exp");
+      expect(cell.querySelector(".at-cell-topic")!.textContent).toBe("meeting exp");
       hover(cell);
       expect(h.one(".at-tip").hidden).toBe(false);
       // nothing more to tell about a day without activity
@@ -920,7 +986,7 @@ describe("the view in Obsidian", () => {
     const records = sampleRecords(TODAY);
     const settings = { ...DEFAULT_SETTINGS };
     const plugin = {
-      settings, log: { data: records }, getIndex: () => new DayIndex(records.records), vaultSize: () => undefined, currentPath: (p: string) => p, openPath: () => {},
+      settings, log: { data: records }, getIndex: () => new DayIndex(records.records), vaultSize: () => undefined, currentPath: (p: string) => p, tagColor: () => 0, openPath: () => {},
       setPanelClosed: (view: "timeline" | "day", closed: boolean) => { settings.panelClosed = { ...settings.panelClosed, [view]: closed }; view1.refresh(); },
     };
     const view1 = new ActivityView({} as never, plugin as never);

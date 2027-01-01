@@ -89,6 +89,8 @@ export interface Settings {
   panelClosed: Record<PanelView, boolean>;
   /** Pixels per hour chosen in Day and Week view; 0 is the size that fits. */
   hourPx: Record<HourView, number>;
+  /** Colour of each main tag, chosen the first time it is seen. */
+  tagColors: Record<string, number>;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -105,6 +107,7 @@ export const DEFAULT_SETTINGS: Settings = {
   estimatedOffered: false,
   panelClosed: { timeline: false, day: false },
   hourPx: { day: 0, week: 0 },
+  tagColors: {},
 };
 
 export interface SnapshotEntry extends FileStats {

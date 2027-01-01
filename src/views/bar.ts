@@ -5,7 +5,7 @@ import { I } from "../ui/icons";
 import { menuButton, openChecklist, opener, Popover, type CheckGroup } from "../ui/menu";
 import { ZOOM_MAX, ZOOM_MIN, type TopicSource } from "../types";
 import { calMove } from "./calendar";
-import { filterCount, iconButton, segmented, sourceSwitch, toggled } from "./common";
+import { filterCount, iconButton, segmented, sourceSwitch, toggled, topicEl } from "./common";
 import { calSpan, NAMES_FROM, PANEL_FROM, TINY, type ViewContext } from "./context";
 import { filesOn } from "./panel";
 
@@ -40,7 +40,7 @@ export function filterGroups(ctx: ViewContext): Record<"tags" | "folders" | "eve
   const f = (): ViewContext["state"]["filters"] => ctx.live().state.filters;
   const topics = (source: TopicSource): CheckGroup => ({
     title: source === "tags" ? "Tags" : "Folders",
-    items: () => [...ctx.live().index.topics(source, ctx.nested)].map(([key, count]) => ({ key, label: topicLabel(key, source), count, checked: f()[source].includes(key) })),
+    items: () => [...ctx.live().index.topics(source, ctx.nested)].map(([key, count]) => ({ key, label: topicLabel(key, source), el: () => topicEl(ctx, key, source), count, checked: f()[source].includes(key) })),
     onToggle: (k) => ctx.setFilters({ [source]: toggled(f()[source], k) }),
     onClear: () => ctx.setFilters({ [source]: [] }),
   });
