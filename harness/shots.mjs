@@ -41,7 +41,7 @@ const shot = async (name, { w = 1280, h = 900, dark = false, params = {}, state 
     const scroll = document.querySelector(".at-scroll");
     if (scroll.scrollWidth > scroll.clientWidth + 1) bad.push(`scrolls sideways by ${scroll.scrollWidth - scroll.clientWidth}`);
     const size = (e) => (e ? `${Math.round(e.getBoundingClientRect().width)}x${Math.round(e.getBoundingClientRect().height)}` : "-");
-    return { bad, cell: size(boxes[0]), map: size(document.querySelector(".at-map")), tip: !document.querySelector(".at-tip").hidden };
+    return { bad, cell: size(boxes[0]), map: size(document.querySelector(".at-map")), tip: document.querySelector(".at-tip")?.hidden === false };
   });
   lines.push(`${name}: cell ${found.cell}, map ${found.map}${hover ? `, hover box ${found.tip ? "shown" : "not shown"}` : ""}${found.bad.map((b) => `\n    ${b}`).join("")}`);
   if (!name.startsWith("size-")) await page.screenshot({ path: `${out}/${name}.png` });
@@ -59,6 +59,8 @@ await shot("filters", { w: 360, h: 640, state: { mode: "timeline" }, params: ful
 await shot("wk", { w: 1280, h: 640, state: { mode: "week" }, params: full });
 await shot("tl", { w: 1280, h: 640, state: { mode: "timeline" }, params: full });
 await shot("prev", { h: 900, state: { span: "m" }, params: { ...full, today: "2027-01-01" }, click: '[aria-label="Month before"]' });
+await shot("readme-week", { ...two, h: 590, dark: true, state: { span: "w" } });
+await shot("readme-month", { ...two, h: 1270, state: { span: "m" } });
 await browser.close();
 writeFileSync(`${out}/report.txt`, lines.join("\n") + "\n");
 console.log(lines.join("\n"));
