@@ -158,7 +158,7 @@ You can give any of them a hotkey in Settings → Hotkeys. The view itself has n
 
 What a day was about, and what the summary panel counts, comes from the tags of your notes or from their top-level folders. Switch in the summary panel, behind the filter button or **View options** in a narrower pane, or in Settings. Notes without a tag count as **No tag**, notes outside any folder as **Vault root**.
 
-A tag is shown as a capsule without its `#`, in the colour of its main tag: `#lab`, `#lab/mi` and `#lab/mi/2026` all have the same one. There are seven colours. A main tag gets its colour the first time it is seen, the busiest ones first, and keeps it. From the eighth main tag on, colours are used again. In a narrow heatmap cell a long nested tag is shortened to its end (`…/mi`).
+A tag is shown as a capsule without its `#`, in the colour of its main tag: `#lab`, `#lab/mi` and `#lab/mi/2026` all have the same one. There are seven colours. A main tag gets its colour the first time it is seen, the busiest ones first, and keeps it. From the eighth main tag on, colours are used again. In the heatmap the capsules are smaller and softer, so that the colour of the day stays the strongest. In a narrow heatmap cell a long nested tag is shortened to its end (`…/mi`).
 
 **Include nested tags** in Settings is off by default: `#test`, `#test/test1` and `#test/test2` are then three separate tags. With it on, `#test` also stands for the other two, in topics and in filters.
 

@@ -4,20 +4,18 @@ import { chromium } from "playwright-core";
 mkdirSync("shots/opt", { recursive: true });
 const browser = await chromium.launch({ channel: "chrome" });
 const lines = [];
-await Promise.all([["5", "2026-12-31"], ["6", "2026-08-31"]].flatMap(([weeks, today]) => [true, false].map(async (dark) => {
-  const t = dark ? "dark" : "light";
-  const page = await browser.newPage({ viewport: { width: 1280, height: 650 } });
-  await page.addInitScript((d) => addEventListener("DOMContentLoaded", () => document.body.classList.add(d ? "theme-dark" : "theme-light")), dark);
-  await page.goto(`${pathToFileURL("harness/index.html").href}?${new URLSearchParams({ full: "1", today, w: "1280", h: "650", state: JSON.stringify({ mode: "heatmap", span: "m" }) })}`);
+const jobs = [];
+for (const look of ["loam", "obsidian"]) for (const dark of [true, false]) for (const [span, today] of [["m", "2026-12-31"], ["m", "2026-08-31"], ["w", "2026-12-31"], ["w", "2026-12-12"]]) for (const w of [1000, 1280, 1680]) jobs.push({ look, dark, span, today, w });
+await Promise.all([1, 2, 3, 4].map(async () => { for (let j; (j = jobs.shift()); ) {
+  const name = `${j.look}-${j.span}-${j.today.slice(5)}-${j.w}-${j.dark ? "dark" : "light"}`;
+  const page = await browser.newPage({ viewport: { width: j.w, height: 650 } });
+  await page.addInitScript((d) => addEventListener("DOMContentLoaded", () => document.body.classList.add(d ? "theme-dark" : "theme-light")), j.dark);
+  await page.goto(`${pathToFileURL("harness/index.html").href}?${new URLSearchParams({ full: "1", today: j.today, w: String(j.w), h: "650", ...(j.look === "obsidian" ? { look: "obsidian" } : {}), state: JSON.stringify({ mode: "heatmap", span: j.span }) })}`);
   await page.waitForFunction(() => window.ready);
-  await page.addStyleTag({ path: "harness/options.css" });
-  await page.evaluate(() => window.redraw());
-  writeFileSync(`shots/opt/${weeks}-${t}.html`, await page.evaluate(() => document.getElementById("app").outerHTML));
-  for (const o of ["now", "a", "b", "c", "d"]) {
-    await page.evaluate((o) => { document.getElementById("app").className = `opt-${o}`; }, o);
-    await page.waitForTimeout(120);
-    await page.screenshot({ path: `shots/opt/${weeks}-${t}-${o}.png` });
-    lines.push(`${weeks} ${t} ${o}: ` + await page.evaluate(() => {
+  await page.evaluate(() => window.redraw()); await page.waitForTimeout(120);
+  await page.screenshot({ path: `shots/opt/${name}.png` });
+  {
+    lines.push(`${name}: ` + await page.evaluate(() => {
       const cv = document.createElement("canvas"); cv.width = cv.height = 1; const g = cv.getContext("2d", { willReadFrequently: true });
       const lum = (stack) => { g.clearRect(0, 0, 1, 1); for (const c of stack) { g.fillStyle = c; g.fillRect(0, 0, 1, 1); } const [r, q, b] = [...g.getImageData(0, 0, 1, 1).data].map((v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * q + 0.0722 * b; };
       const least = {}, bad = [];
@@ -37,14 +35,7 @@ await Promise.all([["5", "2026-12-31"], ["6", "2026-08-31"]].flatMap(([weeks, to
       return `under 4.5: ${Object.entries(least).filter(([, v]) => v < 4.5).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(", ") || "none"}; least ${Math.min(...Object.values(least)).toFixed(1)}; outside: ${bad.join(", ") || "none"}`;
     }));
   }
-})));
-for (const [name, width, height, dark] of [["wide-dark", 1280, 900, true], ["wide-light", 1280, 900, false], ["pane", 720, 900, true], ["phone", 390, 800, false]]) {
-  const page = await browser.newPage({ viewport: { width, height }, colorScheme: dark ? "dark" : "light" });
-  page.on("pageerror", (e) => lines.push(`page ${name}: ${e.message}`));
-  await page.goto(pathToFileURL("harness/heatmap-tags.html").href); await page.waitForTimeout(600);
-  lines.push(`page ${name}: sideways ${await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)}`);
-  await page.screenshot({ path: `shots/opt/page-${name}.png`, fullPage: true });
-  if (name === "wide-dark") { await page.click("#v-now"); await page.click("#t-light"); await page.waitForTimeout(200); await page.screenshot({ path: "shots/opt/page-clicked.png" }); }
-}
+  await page.close();
+} }));
 writeFileSync("shots/opt/report.txt", lines.sort().join("\n"));
 await browser.close();

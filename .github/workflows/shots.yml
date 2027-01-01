@@ -23,7 +23,7 @@ jobs:
           </fontconfig>
           X
       - run: npm ci && npm run harness && npm i --no-save playwright-core
-      - run: node harness/options.mjs
+      - run: node harness/check.mjs && node harness/shots.mjs shots
       - if: always()
         run: |
           git config user.name "github-actions[bot]"
