@@ -4,6 +4,12 @@ All notable changes to Vault Trail. Each release on GitHub carries its section o
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.5.1] - 2027-01-01
+
+### Changed
+
+- The box over a day in the heatmap also has the number that gives the day its colour, such as `5 events`. In 1.5.0 a low cell could leave that number out, and the box didn't have it either.
+
 ## [1.5.0] - 2027-01-01
 
 ### Changed
