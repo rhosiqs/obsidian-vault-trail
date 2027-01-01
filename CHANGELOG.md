@@ -4,6 +4,12 @@ All notable changes to Vault Trail. Each release on GitHub carries its section o
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.6.2] - 2027-01-02
+
+### Changed
+
+- The tags in the heatmap's cells are smaller and softer: their colour lets that of the cell through. Tags under one main tag still have the same colour, and the other views are as they were.
+
 ## [1.6.1] - 2027-01-02
 
 ### Changed

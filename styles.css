@@ -262,7 +262,7 @@
 .is-gone .at-title { text-decoration: line-through; text-decoration-thickness: 1.5px; }
 .at-name > .at-help { display: block; }
 .at-tag { display: inline-block; height: 24px; margin-right: 8px; padding: 0 9px; border-radius: 7px; background: var(--at-tag); color: var(--at-text); font-size: 15px; line-height: 24px; font-weight: 500; }
-.at-pill { display: inline-block; max-width: 100%; padding: 0 8px; border-radius: 12px; background: oklch(var(--at-pill-bg) var(--at-hue)); color: oklch(var(--at-pill-ink) var(--at-hue)); font-size: 15px; line-height: 22px; font-weight: 500; overflow-wrap: anywhere; }
+.at-pill { display: inline-block; max-width: 100%; padding: 0 8px; border-radius: 12px; background: oklch(var(--at-pill-bg) var(--at-hue) / var(--at-pill-part, 1)); color: oklch(var(--at-pill-ink) var(--at-hue)); font-size: 15px; line-height: 22px; font-weight: 500; overflow-wrap: anywhere; }
 .at-root h3 .at-pill { padding: 0 9px; font-size: 16px; line-height: 24px; font-weight: 600; }
 .at-help:has(> .at-pill) { line-height: 26px; }
 .at-tag.is-plain { background: var(--at-sunken); }
@@ -486,7 +486,19 @@
 .at-map.is-full .at-cell { --at-body: var(--at-soft); }
 .at-map.is-full .at-cell:is(.lvl-1, .lvl-2, .lvl-3, .lvl-4) { --at-body: color-mix(in oklab, var(--at-ink, var(--at-text)) var(--at-part), var(--at-bg)); }
 .at-cell-top > span, .at-cell-topic, .at-cell-facts { color: var(--at-body); }
-.at-map .at-pill { padding: 0 6px; border-radius: 10px; line-height: 20px; }
+/*
+ * Tags in a cell are small, and their tint lets the cell's colour through: --at-pill-part is how
+ * much of the tint is left. Each strength has its own tint and text, which has a contrast of 4.5 or
+ * more on the two together.
+ */
+.at-map .at-cell { --at-pill-bg: 95% 0.045; --at-pill-part: .7; --at-pill-ink: 38% 0.125; }
+.at-map .at-cell.lvl-3 { --at-pill-bg: 91% 0.06; --at-pill-part: .6; --at-pill-ink: 32% 0.11; }
+.at-map .at-cell.lvl-4 { --at-pill-bg: 30% 0.07; --at-pill-part: .55; --at-pill-ink: 90% 0.075; }
+:is(.theme-dark .at-root:not(.is-light), .at-root.is-dark) .at-map .at-cell { --at-pill-bg: 28% 0.07; --at-pill-part: .6; --at-pill-ink: 86% 0.1; }
+:is(.theme-dark .at-loam:not(.is-light), .at-loam.is-dark) .at-map .at-cell.lvl-3 { --at-pill-bg: 88% 0.07; --at-pill-ink: 30% 0.1; }
+:is(.theme-dark .at-root:not(.is-light), .at-root.is-dark) .at-map .at-cell.lvl-4 { --at-pill-bg: 94% 0.05; --at-pill-part: .65; --at-pill-ink: 34% 0.115; }
+.at-map .at-pill { padding: 0 6px; border-radius: 9px; font-size: 13px; line-height: 17px; }
+.at-map .at-cell-topic { font-size: 14px; }
 .at-cell-topic:has(> .at-pill) { line-height: 23px; }
 /* red and green can't be read on every strength of the colour, so they stand on the card's own */
 .at-cell-words, .at-root .at-cell:is(.lvl-1, .lvl-2, .lvl-3, .lvl-4).is-weekend b { border-radius: 5px; background: var(--at-surface); }
@@ -498,6 +510,8 @@
 .at-root .at-map.is-full .at-cell.is-weekend b { margin-left: -6px; padding: 0 6px; }
 .at-later b { opacity: .7; }
 .at-root .at-map.is-full.is-week :is(button.at-cell[type], .at-later) { gap: 4px; min-height: 160px; padding: 10px 12px 12px; font-size: 16px; line-height: 22px; }
+.at-map.is-week .at-pill { padding: 0 7px; border-radius: 10px; font-size: 14px; line-height: 19px; }
+.at-map.is-week .at-cell-topic { font-size: 15px; }
 .at-root .at-map.is-full.is-week b { font-size: 26px; line-height: 32px; }
 /* weeks that share the height of the pane; what doesn't fit has been left out of the cell */
 .at-root .at-map.is-full.is-fixed :is(button.at-cell[type], .at-later) { min-height: 0; }
@@ -508,7 +522,7 @@
 .at-root .at-map.is-brief .at-cell-top > * { flex: none; }
 .at-root .at-map.is-brief .at-cell :is(.at-cell-topic, .at-cell-facts) { margin: 0; }
 .at-root .at-map.is-brief .at-cell-topic { display: block; overflow: visible; align-self: stretch; margin-right: -2px; line-height: 20px; }
-.at-root .at-map.is-brief .at-cell-topic > .at-pill:first-child { margin-left: -6px; }
+.at-root .at-map.is-brief .at-cell-topic > .at-pill:first-child { margin-left: -4px; }
 .at-root .at-map.is-brief .at-cell .at-cell-words { margin-top: 0; padding-block: 0; }
 .at-root .at-map.is-brief .at-cell-top .at-cell-words { flex-wrap: nowrap; column-gap: 4px; margin: 0 0 0 auto; padding-inline: 4px; }
 /*
