@@ -5,7 +5,7 @@ import { h, nameFor } from "../ui/dom";
 import { I } from "../ui/icons";
 import { menuButton, openChoice, opener, Popover } from "../ui/menu";
 import { calRange } from "./calendar";
-import { dateEl, dayTopicEls, iconButton, segmented, tooltip, topicEl } from "./common";
+import { dateEl, dayTopicEls, iconButton, segmented, tagPill, tooltip, topicEl } from "./common";
 import { TINY, type Span, type ViewContext } from "./context";
 
 type Preset = Exclude<Span, "custom">;
@@ -220,8 +220,9 @@ function tellBriefly(ctx: ViewContext, b: HTMLElement, date: HTMLElement, cards:
   const top = h("span", { cls: "at-cell-top" }, date, beside);
   const own = words ? [words.cloneNode(true) as HTMLElement] : [];
   const { top: names } = topTopics(cards, ctx.source, ctx.nested);
-  const topics = (keys: string[]): HTMLElement => h("span", { cls: "at-cell-topic" }, ...keys.flatMap((k, i) => [...(i ? [ctx.source === "tags" ? " " : ", "] : []), topicEl(ctx, k, ctx.source)]));
-  const topic = [names, ...(names.length > 1 ? [names.slice(0, 1)] : [])].filter((keys) => keys.length).map(topics);
+  const topics = (keys: string[], short = false): HTMLElement => h("span", { cls: "at-cell-topic" }, ...keys.flatMap((k, i) => [...(i ? [ctx.source === "tags" ? " " : ", "] : []), short ? tagPill(ctx, k, true) : topicEl(ctx, k, ctx.source)]));
+  const topic = [names, ...(names.length > 1 ? [names.slice(0, 1)] : [])].filter((keys) => keys.length).map((keys) => topics(keys));
+  if (ctx.source === "tags" && names[0]?.includes("/")) topic.push(topics(names.slice(0, 1), true));
   const facts = line("at-cell-facts", factsOf(sum), sum.after.includes("estimated") ? "Estimated" : files ? plural(files, "file").replace(" ", "\u00a0") : "");
   const total = words ? line("at-cell-facts", count) : [];
   // most important first; shown in the order topic, facts, count, words

@@ -142,9 +142,11 @@ export function fileRow(ctx: ViewContext, cls: string, f: RowFile, build: (name:
 
 // ---------- tags ----------
 
-/** A tag as a capsule in the colour of its main tag. */
-export function tagPill(ctx: Pick<ViewContext, "tagColor">, tag: string): HTMLElement {
-  return h("span", { cls: `at-pill is-c${ctx.tagColor(tag)}`, text: tag.replace(/^#/, "") });
+/** A tag as a capsule in the colour of its main tag. A nested one that is too long breaks after a slash; `short` leaves out all but its end. */
+export function tagPill(ctx: Pick<ViewContext, "tagColor">, tag: string, short = false): HTMLElement {
+  const parts = tag.replace(/^#/, "").split("/");
+  const shown = short && parts.length > 1 ? ["…", parts[parts.length - 1]] : parts;
+  return h("span", { cls: `at-pill is-c${ctx.tagColor(tag)}` }, ...shown.flatMap((p, i) => (i < shown.length - 1 ? [`${p}/`, h("wbr")] : [p])));
 }
 
 /** Capsules with a space between them, so they wrap, and are copied, as words are. */
