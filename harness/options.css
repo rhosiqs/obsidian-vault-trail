@@ -3,15 +3,14 @@
 :is(.opt-a, .opt-b, .opt-c) .at-map.is-brief .at-cell .at-cell-topic > .at-pill:first-child { margin-left: -4px; }
 :is(.opt-a, .opt-b, .opt-c, .opt-d) .at-map .at-cell-topic { font-size: 14px; }
 
-/* B, C: a tint of the tag's hue on the cell's own colour; ink by the strength of the cell */
-:is(.opt-b, .opt-c, .opt-d) .at-map .at-cell { --q-ink: 36% .11; --q-tint: 40% .12; --q-add: oklch(38% .1 147); --q-del: oklch(41% .16 27); --q-date: #a01545; }
-:is(.opt-b, .opt-c, .opt-d) .at-map .at-cell.lvl-3 { --q-ink: 27% .09; --q-tint: 97% .03; --q-add: oklch(29% .08 147); --q-del: oklch(33% .13 27); --q-date: oklch(33% .13 10); }
-:is(.opt-b, .opt-c, .opt-d) .at-map .at-cell.lvl-4 { --q-ink: 93% .055; --q-tint: 96% .05; --q-add: oklch(90% .12 147); --q-del: oklch(87% .075 27); --q-date: oklch(87% .07 5); }
-.theme-dark :is(.opt-b, .opt-c, .opt-d) .at-map .at-cell { --q-ink: 88% .08; --q-tint: 88% .1; --q-add: #7ade8b; --q-del: oklch(80% .11 27); --q-date: oklch(80% .11 5); }
-.theme-dark :is(.opt-b, .opt-c, .opt-d) .at-map .at-cell.lvl-3 { --q-ink: 24% .07; --q-tint: 97% .05; --q-add: oklch(27% .08 147); --q-del: oklch(31% .12 27); --q-date: oklch(31% .12 10); }
-.theme-dark :is(.opt-b, .opt-c, .opt-d) .at-map .at-cell.lvl-4 { --q-ink: 28% .08; --q-tint: 99% .04; --q-add: oklch(32% .09 147); --q-del: oklch(37% .14 27); --q-date: oklch(37% .14 10); }
-:is(.opt-b, .opt-c) .at-map .at-pill { background: oklch(var(--q-tint) var(--at-hue) / .16); color: oklch(var(--q-ink) var(--at-hue)); }
-:is(.opt-b, .opt-c) .at-map .lvl-3 .at-pill { background: oklch(var(--q-tint) var(--at-hue) / .3); }
+/* B, C: a soft, see-through fill in the tag's hue, as light or dark as the cell it is on */
+:is(.opt-b, .opt-c, .opt-d) .at-map .at-cell { --q-ink: 38% .125; --q-tint: 95% .045 var(--at-hue) / .7; --q-add: oklch(38% .1 147); --q-del: oklch(41% .16 27); --q-date: #a01545; }
+:is(.opt-b, .opt-c, .opt-d) .at-map .at-cell.lvl-3 { --q-ink: 32% .11; --q-tint: 91% .06 var(--at-hue) / .6; --q-add: oklch(29% .08 147); --q-del: oklch(33% .13 27); --q-date: oklch(33% .13 10); }
+:is(.opt-b, .opt-c, .opt-d) .at-map .at-cell.lvl-4 { --q-ink: 90% .075; --q-tint: 30% .07 var(--at-hue) / .55; --q-add: oklch(90% .12 147); --q-del: oklch(87% .075 27); --q-date: oklch(87% .07 5); }
+.theme-dark :is(.opt-b, .opt-c, .opt-d) .at-map .at-cell { --q-ink: 86% .1; --q-tint: 28% .07 var(--at-hue) / .6; --q-add: #7ade8b; --q-del: oklch(84% .09 27); --q-date: oklch(82% .1 5); }
+.theme-dark :is(.opt-b, .opt-c, .opt-d) .at-map .at-cell.lvl-3 { --q-ink: 30% .1; --q-tint: 88% .07 var(--at-hue) / .6; --q-add: oklch(27% .08 147); --q-del: oklch(31% .12 27); --q-date: oklch(31% .12 10); }
+.theme-dark :is(.opt-b, .opt-c, .opt-d) .at-map .at-cell.lvl-4 { --q-ink: 34% .115; --q-tint: 94% .05 var(--at-hue) / .65; --q-add: oklch(32% .09 147); --q-del: oklch(37% .14 27); --q-date: oklch(37% .14 10); }
+:is(.opt-b, .opt-c) .at-map .at-pill { background: oklch(var(--q-tint)); color: oklch(var(--q-ink) var(--at-hue)); }
 
 /* C, D: no boxes behind the counts and the dates */
 :is(.opt-c, .opt-d) .at-map .at-cell .at-cell-words, :is(.opt-c, .opt-d) .at-root .at-map .at-cell.at-cell.is-weekend b { background: none; }
@@ -25,3 +24,5 @@
 .opt-d .at-map .at-pill, .opt-d .at-map.is-brief .at-cell .at-cell-topic > .at-pill:first-child { margin: 0 4px 0 0; padding: 0; border-radius: 0; background: none; color: inherit; font-size: 14px; line-height: 20px; }
 .opt-d .at-map .at-pill::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 50%; background: oklch(62% .17 var(--at-hue)); box-shadow: 0 0 0 1.5px var(--at-surface); vertical-align: 1px; }
 .theme-dark .opt-d .at-map .at-pill::before { background: oklch(74% .15 var(--at-hue)); }
+.opt-d .at-map.is-full .at-cell .at-cell-topic > .at-pill:not(:first-child) { margin-left: 5px; }
+.opt-d .at-map.is-full .at-cell .at-cell-topic > .at-pill:first-child:not(:only-child) { margin-right: 2px; }
