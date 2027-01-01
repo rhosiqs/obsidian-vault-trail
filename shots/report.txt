@@ -1,4 +1,4 @@
-measured in 39 s
+measured in 32 s
 == w   (F all, B brief, p number; cell height; !px scrolled) at heights 360 400 440 480 520 560 600 660 740 800 860 920
   300: p27      p27      p27      p27      p27      p27      p27      p27      p27      p27      p27      p27      
   360: p32      p32      p32      p32      p32      p32      p32      p32      p32      p32      p32      p32      
