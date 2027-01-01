@@ -4,6 +4,12 @@ All notable changes to Vault Trail. Each release on GitHub carries its section o
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.6.1] - 2027-01-02
+
+### Changed
+
+- In line with version 1.1.1 of the loam design system: the hours of Day view, the days of Week view and the heatmap's controls start 32 px below the bar, and the bar has its full shadow again. The heatmap's cells are as high as before.
+
 ## [1.6.0] - 2027-01-01
 
 ### Added
