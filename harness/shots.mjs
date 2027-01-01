@@ -41,7 +41,7 @@ const shot = async (name, { w = 1280, h = 900, dark = false, params = {}, state 
     return { bad, cell: size(boxes[0]), map: size(document.querySelector(".at-map")), tip: !document.querySelector(".at-tip").hidden };
   });
   lines.push(`${name}: cell ${found.cell}, map ${found.map}${hover ? `, hover box ${found.tip ? "shown" : "not shown"}` : ""}${found.bad.map((b) => `\n    ${b}`).join("")}`);
-  await page.screenshot({ path: `${out}/${name}.png` });
+  if (!name.startsWith("size-")) await page.screenshot({ path: `${out}/${name}.png` });
   await page.close();
 };
 
