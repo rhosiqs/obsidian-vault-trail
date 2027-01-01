@@ -1,11 +1,44 @@
-mid-m: cell 90x64, map 697x360, hover box shown
-mid-w: cell 90x88, map 697x112
-tiny-q: cell 27x26, map 257x440
-pick: cell -, map -
-range: cell 162x154, map 1161x930
-filters: cell -, map -
-wk: cell -, map -
-tl: cell -, map -
-prev: cell 162x154, map 1161x930
+loam-m-light: cell 162x154, map 1161x930
+    lvl-0: date 13.3 body 6.8/-/-
+    lvl-1: date 12.3 body 5.2/5.2/5.2
+    lvl-2: date 9.7 body 4.9/4.9/4.9
+    lvl-3: date 6.8 body 4.8/4.8/4.8
+    lvl-4: date 7.0 body 4.7/4.7/4.7
+obsidian-m-light: cell 162x154, map 1161x930
+    lvl-0: date 1.3 body 3.1/-/-
+    lvl-1: date 11.5 body 5.2/5.2/5.2
+    lvl-2: date 9.1 body 5.8/5.8/5.8
+    lvl-3: date 6.4 body 4.8/4.8/4.8
+    lvl-4: date 6.8 body 5.3/5.3/5.3
+loam-m-dark: cell 162x154, map 1161x930
+    lvl-0: date 10.7 body 6.9/-/-
+    lvl-1: date 9.0 body 4.7/4.7/4.7
+    lvl-2: date 6.2 body 4.7/4.7/4.7
+    lvl-3: date 6.2 body 4.8/4.8/4.8
+    lvl-4: date 9.9 body 5.0/5.0/5.0
+obsidian-m-dark: cell 162x154, map 1161x930
+    lvl-0: date 1.4 body 2.1/-/-
+    lvl-1: date 8.8 body 4.8/4.8/4.8
+    lvl-2: date 6.9 body 4.8/4.8/4.8
+    lvl-3: date 6.8 body 5.1/5.1/5.1
+    lvl-4: date 6.0 body 4.8/4.8/4.8
+w-light: cell 162x226, map 1161x250
+    lvl-2: date 9.7 body 4.9/4.9/4.9
+    lvl-3: date 6.8 body 4.8/4.8/4.8
+    lvl-4: date 7.0 body 4.7/4.7/4.7
+est: cell 162x112, map 1161x334
+    is-est: date 16.9 body 8.7/8.7/-
+    lvl-0: date 13.3 body 6.8/-/-
+    lvl-1: date 12.3 body 5.2/5.2/5.2
 readme-week: cell 162x226, map 1161x250
+    lvl-2: date 6.2 body 4.7/4.7/4.7
+    lvl-3: date 6.2 body 4.8/4.8/4.8
+    lvl-4: date 9.9 body 5.0/5.0/5.0
 readme-month: cell 162x154, map 1161x930
+    lvl-0: date 13.3 body 6.8/-/-
+    lvl-1: date 12.3 body 5.2/5.2/5.2
+    lvl-2: date 9.7 body 4.9/4.9/4.9
+    lvl-3: date 6.8 body 4.8/4.8/4.8
+    lvl-4: date 7.0 body 4.7/4.7/4.7
+readme-90: cell 76x40, map 1161x328, hover box shown
+readme-year: cell 17x17, map 1161x167, hover box shown
