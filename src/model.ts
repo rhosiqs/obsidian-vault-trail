@@ -352,12 +352,11 @@ export function isWritten(c: Card): boolean {
 }
 
 /**
- * What a day was mostly about: the topic whose files changed by the most words, and a close
- * second. Without word counts every file weighs the same.
+ * The topic whose files changed by the most words on a day, with a close second, and whether
+ * there were others. Without word counts every file weighs the same.
  */
-export function dayTopic(cards: Card[], source: TopicSource, nested: boolean): string {
+export function topTopics(cards: Card[], source: TopicSource, nested: boolean): { top: string[]; more: boolean } {
   const written = cards.filter(isWritten);
-  if (!written.length) return "Nothing written by hand";
   const known = written.some((c) => diffSize(c.diff));
   const sum = new Map<string, number>();
   for (const c of written) {
@@ -366,8 +365,15 @@ export function dayTopic(cards: Card[], source: TopicSource, nested: boolean): s
     for (const k of keys) sum.set(k, (sum.get(k) ?? 0) + (known ? diffSize(c.diff) : 1));
   }
   const all = [...sum].sort((a, b) => b[1] - a[1]);
-  const top = all.filter((e, i) => i === 0 || (i === 1 && e[1] >= all[0][1] * 0.6)).map((e) => (e[0] !== "" ? e[0] : source === "tags" ? "notes without a tag" : "the vault root"));
-  const text = (all.length > top.length ? "Mostly " : "") + top.join(" and ");
+  const top = all.filter((e, i) => i === 0 || (i === 1 && e[1] >= all[0][1] * 0.6)).map((e) => e[0]);
+  return { top, more: all.length > top.length };
+}
+
+/** What a day was mostly about, in words. */
+export function dayTopic(cards: Card[], source: TopicSource, nested: boolean): string {
+  const { top, more } = topTopics(cards, source, nested);
+  if (!top.length) return "Nothing written by hand";
+  const text = (more ? "Mostly " : "") + top.map((k) => k || (source === "tags" ? "notes without a tag" : "the vault root")).join(" and ");
   return text[0].toUpperCase() + text.slice(1);
 }
 
@@ -397,10 +403,10 @@ export function daySum(cards: Card[], ...more: string[]): DaySum {
   };
 }
 
-/** A day's cards, what was written first and the largest change at the top. */
+/** A day's cards, what was written first and the largest change at the top; changes without a size run from the newest. */
 export function bySize(cards: Card[]): Card[] {
   const rank = (c: Card): number => (isWritten(c) ? 0 : 1);
-  return [...cards].sort((a, b) => rank(a) - rank(b) || (rank(a) ? 0 : diffSize(b.diff) - diffSize(a.diff)) || a.t - b.t);
+  return [...cards].sort((a, b) => rank(a) - rank(b) || (rank(a) ? 0 : diffSize(b.diff) - diffSize(a.diff)) || b.t - a.t);
 }
 
 /** Records indexed by local day, with units and cards built on demand. */

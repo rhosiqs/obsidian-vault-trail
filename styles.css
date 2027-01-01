@@ -422,13 +422,17 @@
 
 /* ---------- heatmap ---------- */
 
-.at-heathead { display: grid; gap: 16px; }
+/* everything around the cells is kept low, so that the page fits in the pane */
+.at-root[data-mode="heatmap"] .at-page { padding-top: 64px; padding-bottom: 16px; }
+.at-root[data-mode="heatmap"] .at-main { gap: 12px; }
+.at-heathead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; }
+.at-heathead > div:first-child { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 16px; }
 .at-heatmonth { display: flex; align-items: center; margin-left: -7px; }
 .at-heatmonth .at-help { margin-left: 4px; }
 .at-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .at-btn[aria-pressed="true"] { --at-bg: var(--at-picked); --at-ink: var(--at-on-picked); --at-shade: var(--at-button-color); }
-.at-heat { display: grid; gap: 20px; padding: 20px; }
-.is-slim .at-heat { padding: 12px; }
+.at-heat { display: grid; gap: 10px; padding: 12px 20px; }
+.is-slim .at-heat { padding: 10px 12px; }
 .at-map { position: relative; }
 .at-label { position: absolute; font-size: 15px; line-height: 20px; font-weight: 500; color: var(--at-soft); white-space: nowrap; }
 .at-cell { --at-bg: var(--at-sunken); display: block; border-radius: min(4px, 25%); background: var(--at-bg); }
@@ -461,6 +465,16 @@
 .at-later b { opacity: .7; }
 .at-root .at-map.is-full.is-week :is(button.at-cell[type], .at-later) { gap: 4px; min-height: 160px; padding: 10px 12px 12px; font-size: 16px; line-height: 22px; }
 .at-root .at-map.is-full.is-week b { font-size: 26px; line-height: 32px; }
+/* weeks that share the height of the pane; what doesn't fit has been left out of the cell */
+.at-root .at-map.is-full.is-fixed :is(button.at-cell[type], .at-later) { min-height: 0; }
+.at-root .at-map.is-full.is-fixed .at-later.is-low { justify-content: center; padding-block: 0; }
+.at-root .at-map.is-full.is-brief button.at-cell[type] { gap: 0; padding: 4px 8px 4px 10px; overflow: hidden; }
+.at-root .at-map.is-brief .at-cell > * { flex: none; }
+.at-root .at-map.is-brief .at-cell-top { flex-wrap: nowrap; align-items: center; }
+.at-root .at-map.is-brief .at-cell-top > * { flex: none; }
+.at-root .at-map.is-brief .at-cell :is(.at-cell-topic, .at-cell-facts) { margin: 0; }
+.at-root .at-map.is-brief .at-cell .at-cell-words { margin-top: 0; padding-block: 0; }
+.at-root .at-map.is-brief .at-cell-top .at-cell-words { flex-wrap: nowrap; margin: 0 -3px 0 auto; padding-inline: 5px; }
 /*
  * --at-l3 is the strength of the third colour and --at-i1 to --at-i4 how much of the ink is in the
  * text below the date. Both are measured: that text has a contrast of 4.5 or more on its colour,
@@ -475,7 +489,7 @@
 .at-root .at-cell.is-today { outline: 2px solid var(--at-text); outline-offset: 1px; }
 .at-map .at-cell:hover { --at-shade: 0 0 0 2px var(--at-surface), 0 0 0 3.5px var(--at-outline); }
 .at-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; }
-.is-tiny .at-heat { padding: 12px 6px; }
+.is-tiny .at-heat { padding: 10px 6px; }
 .is-tiny .at-legend .at-key { gap: 4px; }
 .at-root.is-tiny .at-tools button.at-btn[type] { height: auto; min-height: 32px; white-space: normal; }
 .at-key { display: inline-flex; align-items: center; gap: 6px; }

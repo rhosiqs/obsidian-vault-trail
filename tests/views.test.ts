@@ -277,7 +277,7 @@ describe("day view", () => {
       const h = harness({ mode: "day", day: MEETING }, { width });
       expect(h.one("h2").textContent).toBe(longDate(MEETING));
       expect(h.one("h2 .at-wd").textContent).toBe(longDate(MEETING).split(" ")[0]);
-      expect(h.all(".at-hour-row .at-title").map((x) => x.textContent)).toEqual(["Lab meeting", "42 notes moved"]);
+      expect(h.all(".at-hour-row .at-title").map((x) => x.textContent)).toEqual(["42 notes moved", "Lab meeting"]);
       expect(h.row("Lab meeting").textContent).toContain("08:55, 09:40~10:05");
       expect(h.row("Lab meeting").querySelectorAll(".at-span")).toHaveLength(2);
       expect(h.row("Lab meeting").textContent).toContain("+462−12");
@@ -486,11 +486,11 @@ describe("going through the calendar", () => {
 });
 
 describe("day detail", () => {
-  it("has eight figures and every event, oldest first", () => {
+  it("has eight figures and every event, newest first", () => {
     const h = harness({ mode: "detail", day: MEETING });
     expect(h.all(".at-figs > div")).toHaveLength(8);
-    expect(h.text()).toContain("3 events, oldest first");
-    expect(h.all(".at-event .at-title").map((x) => x.textContent)).toEqual(["Lab meeting", "Lab meeting", "42 notes moved"]);
+    expect(h.text()).toContain("3 events, newest first");
+    expect(h.all(".at-event .at-title").map((x) => x.textContent)).toEqual(["42 notes moved", "Lab meeting", "Lab meeting"]);
     expect(h.all(".at-event")[1].textContent).toContain("Edited4 saves, 1 task done");
   });
 
