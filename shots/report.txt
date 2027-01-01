@@ -1,0 +1,160 @@
+measured in 52 s
+== w   (F all, B brief, p number; cell height; !px scrolled) at heights 360 400 440 480 520 560 600 660 740 800 860 920
+  300: p27      p27      p27      p27      p27      p27      p27      p27      p27      p27      p27      p27      
+  360: p32      p32      p32      p32      p32      p32      p32      p32      p32      p32      p32      p32      
+  560: p40      p40      p40      p40      p40      p40      p40      p40      p40      p40      p40      p40      
+  700: p76      p76      p76      p76      p76      p76      p76      p76      p76      p76      p76      p76      
+  860: p88      p88      p88      p88      p88      p88      p88      p88      p88      p88      p88      p88      
+ 1000: B111     B151     B191     B231     B271     B311     F316     F316     F316     F316     F316     F316     
+ 1100: B153     B193     B233     F272     F272     F272     F272     F272     F272     F272     F272     F272     
+ 1280: B153     B193     F228     F228     F228     F228     F228     F228     F228     F228     F228     F228     
+ 1490: B153     B193     F206     F206     F206     F206     F206     F206     F206     F206     F206     F206     
+ 1680: B153     B193     F206     F206     F206     F206     F206     F206     F206     F206     F206     F206     
+== m5   (F all, B brief, p number; cell height; !px scrolled) at heights 360 400 440 480 520 560 600 660 740 800 860 920
+  300: p27!125  p27!85   p27!45   p25      p27      p27      p27      p27      p27      p27      p27      p27      
+  360: p32!124  p32!84   p23      p31      p32      p32      p32      p32      p32      p32      p32      p32      
+  560: p22      p28      p36      p36      p36      p36      p36      p36      p36      p36      p36      p36      
+  700: p64!224  p27      p35      p43      p51      p59      p64      p64      p64      p64      p64      p64      
+  860: p64!224  p27      p35      p43      p51      p59      p64      p64      p64      p64      p64      p64      
+ 1000: p64!224  p27      p35      p43      p51      B59      B67      B79      B95      B107     B119     B131     
+ 1100: p27      p35      p43      p51      B59      B67      B75      B87      B103     B115     B127     B139     
+ 1280: p27      p35      p43      p51      B59      B67      B75      B87      B103     B115     B127     B139     
+ 1490: p27      p35      p43      p51      B59      B67      B75      B87      B103     B115     B127     B139     
+ 1680: p27      p35      p43      p51      B59      B67      B75      B87      B103     B115     B127     B139     
+== m6   (F all, B brief, p number; cell height; !px scrolled) at heights 360 400 440 480 520 560 600 660 740 800 860 920
+  300: p27!156  p27!116  p27!76   p22      p27      p27      p27      p27      p27      p27      p27      p27      
+  360: p32!160  p32!120  p32!80   p25      p31      p32      p32      p32      p32      p32      p32      p32      
+  560: p36!116  p23      p29      p36      p36      p36      p36      p36      p36      p36      p36      p36      
+  700: p64!292  p23      p28      p35      p41      p48      p55      p64      p64      p64      p64      p64      
+  860: p64!292  p23      p28      p35      p41      p48      p55      p64      p64      p64      p64      p64      
+ 1000: p22      p28      p35      p42      p48      B55      B62      B72      B85      B95      B105     B115     
+ 1100: p22      p28      p35      p42      p48      B55      B62      B72      B85      B95      B105     B115     
+ 1280: p22      p28      p35      p42      p48      B55      B62      B72      B85      B95      B105     B115     
+ 1490: p22      p28      p35      p42      p48      B55      B62      B72      B85      B95      B105     B115     
+ 1680: p22      p28      p35      p42      p48      B55      B62      B72      B85      B95      B105     B115     
+== jan1   (F all, B brief, p number; cell height; !px scrolled) at heights 360 400 440 480 520 560 600 660 740 800 860 920
+  300: p27!130  p27!90   p27!50   p25      p27      p27      p27      p27      p27      p27      p27      p27      
+  360: p32!160  p32!120  p32!80   p25      p31      p32      p32      p32      p32      p32      p32      p32      
+  560: p36!116  p23      p29      p36      p36      p36      p36      p36      p36      p36      p36      p36      
+  700: p64!292  p23      p28      p35      p41      p48      p55      p64      p64      p64      p64      p64      
+  860: p64!292  p23      p28      p35      p41      p48      p55      p64      p64      p64      p64      p64      
+ 1000: p22      p28      B73      B113     B153     F176     F176     F176     F176     F176     F176     F176     
+ 1100: p22      p28      B73      B113     B153     F156     F156     F156     F156     F156     F156     F156     
+ 1280: p22      p28      B73      B113     B153     F156     F156     F156     F156     F156     F156     F156     
+ 1490: p22      p28      B73      B113     F136     F136     F136     F136     F136     F136     F136     F136     
+ 1680: p22      p28      B73      B113     F136     F136     F136     F136     F136     F136     F136     F136     
+== q   (F all, B brief, p number; cell height; !px scrolled) at heights 360 400 440 480 520 560 600 660 740 800 860 920
+  300: p26!358  p26!318  p7       p8       p11      p14      p17      p21      p26      p26      p26      p26      
+  360: p26!358  p26!318  p7       p8       p11      p14      p17      p21      p26      p26      p26      p26      
+  560: p7       p8       p10      p13      p16      p19      p22      p26      p26      p26      p26      p26      
+  700: p12      p18      p23      p29      p35      p36      p36      p36      p36      p36      p36      p36      
+  860: p12      p18      p23      p29      p35      p40      p40      p40      p40      p40      p40      p40      
+ 1000: p18      p24      p29      p35      p40      p40      p40      p40      p40      p40      p40      p40      
+ 1100: p18      p24      p29      p35      p40      p40      p40      p40      p40      p40      p40      p40      
+ 1280: p18      p24      p29      p35      p40      p40      p40      p40      p40      p40      p40      p40      
+ 1490: p18      p24      p29      p35      p40      p40      p40      p40      p40      p40      p40      p40      
+ 1680: p18      p24      p29      p35      p40      p40      p40      p40      p40      p40      p40      p40      
+== y   (F all, B brief, p number; cell height; !px scrolled) at heights 360 400 440 480 520 560 600 660 740 800 860 920
+  300: p17!1105 p17!1065 p17!1025 p17!985  p17!945  p17!905  p17!865  p17!805  p17!725  p17!665  p7       p8       
+  360: p17!1105 p17!1065 p17!1025 p17!985  p17!945  p17!905  p17!865  p17!805  p17!725  p17!665  p7       p8       
+  560: p17!1015 p17!975  p17!935  p17!895  p17!855  p17!815  p17!775  p17!715  p17!635  p8       p7       p8       
+  700: p8       p8       p8       p8       p8       p8       p8       p8       p8       p8       p8       p8       
+  860: p9       p11      p11      p11      p11      p11      p11      p11      p11      p11      p11      p11      
+ 1000: p13      p13      p13      p13      p13      p13      p13      p13      p13      p13      p13      p13      
+ 1100: p14      p15      p15      p15      p15      p15      p15      p15      p15      p15      p15      p15      
+ 1280: p13      p17      p17      p17      p17      p17      p17      p17      p17      p17      p17      p17      
+ 1490: p13      p19      p21      p21      p21      p21      p21      p21      p21      p21      p21      p21      
+ 1680: p13      p19      p25      p25      p25      p25      p25      p25      p25      p25      p25      p25      
+== ytd   (F all, B brief, p number; cell height; !px scrolled) at heights 360 400 440 480 520 560 600 660 740 800 860 920
+  300: p17!1127 p17!1087 p17!1047 p17!1007 p17!967  p17!927  p17!887  p17!827  p17!747  p17!687  p7       p8       
+  360: p17!1127 p17!1087 p17!1047 p17!1007 p17!967  p17!927  p17!887  p17!827  p17!747  p17!687  p7       p8       
+  560: p17!1015 p17!975  p17!935  p17!895  p17!855  p17!815  p17!775  p17!715  p17!635  p8       p7       p8       
+  700: p8       p8       p8       p8       p8       p8       p8       p8       p8       p8       p8       p8       
+  860: p9       p11      p11      p11      p11      p11      p11      p11      p11      p11      p11      p11      
+ 1000: p8       p13      p13      p13      p13      p13      p13      p13      p13      p13      p13      p13      
+ 1100: p14      p15      p15      p15      p15      p15      p15      p15      p15      p15      p15      p15      
+ 1280: p13      p17      p17      p17      p17      p17      p17      p17      p17      p17      p17      p17      
+ 1490: p13      p19      p21      p21      p21      p21      p21      p21      p21      p21      p21      p21      
+ 1680: p13      p19      p25      p25      p25      p25      p25      p25      p25      p25      p25      p25      
+== custom   (F all, B brief, p number; cell height; !px scrolled) at heights 360 400 440 480 520 560 600 660 740 800 860 920
+  300: p26!210  p26!170  p7       p13      p18      p24      p26      p26      p26      p26      p26      p26      
+  360: p26!210  p26!170  p7       p13      p18      p24      p26      p26      p26      p26      p26      p26      
+  560: p14      p20      p25      p26      p26      p26      p26      p26      p26      p26      p26      p26      
+  700: p8       p12      p18      p23      p29      p35      p40      p40      p40      p40      p40      p40      
+  860: p12      p18      p23      p29      p35      p40      p40      p40      p40      p40      p40      p40      
+ 1000: p12      p18      p23      p29      p35      p40      p40      p40      p40      p40      p40      p40      
+ 1100: p12      p18      p23      p29      p35      p40      p40      p40      p40      p40      p40      p40      
+ 1280: p18      p24      p29      p35      p40      p40      p40      p40      p40      p40      p40      p40      
+ 1490: p18      p24      p29      p35      p40      p40      p40      p40      p40      p40      p40      p40      
+ 1680: p18      p24      p29      p35      p40      p40      p40      p40      p40      p40      p40      p40      
+m-1280-650: cell 162x85, map 1161x465
+    lvl-0: date 13.3 body 6.8/-/-
+    lvl-1: date 12.3 body 5.8/5.8/5.8
+    lvl-2: date 9.7 body 5.6/5.6/5.6
+    lvl-3: date 7.3 body 5.0/5.0/5.0
+    lvl-4: date 7.0 body 5.0/5.0/5.0
+m-1280-650-dark: cell 162x85, map 1161x465
+    lvl-0: date 10.7 body 6.9/-/-
+    lvl-1: date 9.0 body 5.3/5.3/5.3
+    lvl-2: date 6.2 body 4.8/4.8/4.8
+    lvl-3: date 6.9 body 5.1/5.1/5.1
+    lvl-4: date 9.9 body 5.8/5.8/5.8
+m6-1280-650: cell 162x70, map 1161x464, hover box shown
+    lvl-0: date 13.3 body 6.8/-/-
+    lvl-1: date 12.3 body 5.8/-/5.8
+    lvl-2: date 9.7 body 5.6/-/5.6
+    lvl-3: date 7.3 body 5.0/-/5.0
+    lvl-4: date 7.0 body 5.0/-/5.0
+m6-1490-740-dark: cell 192x85, map 1371x554
+    lvl-0: date 10.7 body 6.9/-/-
+    lvl-1: date 9.0 body 5.3/5.3/5.3
+    lvl-2: date 6.2 body 4.8/4.8/4.8
+    lvl-3: date 6.9 body 5.1/5.1/5.1
+    lvl-4: date 9.9 body 5.8/5.8/5.8
+m-1000-650: cell 125x77, map 897x425
+    lvl-0: date 13.3 body 6.8/-/-
+    lvl-1: date 12.3 body 5.8/5.8/5.8
+    lvl-2: date 9.7 body 5.6/5.6/5.6
+    lvl-3: date 7.3 body 5.0/5.0/5.0
+    lvl-4: date 7.0 body 5.0/-/-
+m-700-600: cell 76x64, map 597x360
+jan1-1280-650: cell 162x156, map 1161x420
+    lvl-2: date 9.7 body 5.6/5.6/5.6
+w-1280-650-dark: cell 162x228, map 1161x252
+    lvl-2: date 6.2 body 4.8/4.8/4.8
+    lvl-3: date 6.9 body 5.1/5.1/5.1
+    lvl-4: date 9.9 body 5.8/5.8/5.8
+w-1280-420: cell 162x213, map 1161x237
+    lvl-2: date 9.7 body 5.6/5.6/5.6
+    lvl-3: date 7.3 body 5.0/5.0/5.0
+    lvl-4: date 7.0 body 5.0/5.0/5.0
+q-1280-650: cell 76x40, map 1161x328
+y-360-860: cell 32x7, map 289x499
+obs-m-dark: cell 162x85, map 1161x465
+    lvl-0: date 1.4 body 2.1/-/-
+    lvl-1: date 8.8 body 4.8/4.8/4.8
+    lvl-2: date 6.9 body 4.8/4.8/4.8
+    lvl-3: date 6.8 body 5.1/5.1/5.1
+    lvl-4: date 6.0 body 4.8/4.8/4.8
+m-1100-620: cell 137x79, map 981x435
+    lvl-0: date 13.3 body 6.8/-/-
+    lvl-1: date 12.3 body 5.8/5.8/5.8
+    lvl-2: date 9.7 body 5.6/5.6/5.6
+    lvl-3: date 7.3 body 5.0/5.0/5.0
+    lvl-4: date 7.0 body 5.0/-/-
+readme-month: cell 162x95, map 1161x515
+    lvl-0: date 13.3 body 6.8/-/-
+    lvl-1: date 12.3 body 5.8/5.8/5.8
+    lvl-2: date 9.7 body 5.6/5.6/5.6
+    lvl-3: date 7.3 body 5.0/5.0/5.0
+    lvl-4: date 7.0 body 5.0/5.0/5.0
+readme-week: cell 162x228, map 1161x252
+    lvl-2: date 6.2 body 4.8/4.8/4.8
+    lvl-3: date 6.9 body 5.1/5.1/5.1
+    lvl-4: date 9.9 body 5.8/5.8/5.8
+readme-90: cell 76x40, map 1161x328, hover box shown
+readme-year: cell 17x17, map 1161x167, hover box shown
+readme-detail: cell -, map -
+readme-day: cell -, map -
+detail: cell -, map -
+hours: cell -, map -
