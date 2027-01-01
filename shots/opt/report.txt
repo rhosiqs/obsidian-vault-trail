@@ -1,0 +1,24 @@
+5 dark a: under 4.5: none; least 4.8; outside: none
+5 dark b: under 4.5: none; least 4.8; outside: none
+5 dark c: under 4.5: none; least 4.5; outside: none
+5 dark d: under 4.5: none; least 4.5; outside: none
+5 dark now: under 4.5: none; least 4.8; outside: none
+5 light a: under 4.5: none; least 4.9; outside: none
+5 light b: under 4.5: none; least 4.9; outside: none
+5 light c: under 4.5: none; least 4.6; outside: none
+5 light d: under 4.5: none; least 4.6; outside: none
+5 light now: under 4.5: none; least 4.9; outside: none
+6 dark a: under 4.5: none; least 4.8; outside: none
+6 dark b: under 4.5: none; least 4.8; outside: none
+6 dark c: under 4.5: none; least 4.5; outside: none
+6 dark d: under 4.5: none; least 4.5; outside: none
+6 dark now: under 4.5: none; least 4.8; outside: none
+6 light a: under 4.5: none; least 4.9; outside: none
+6 light b: under 4.5: none; least 4.9; outside: none
+6 light c: under 4.5: none; least 4.6; outside: none
+6 light d: under 4.5: none; least 4.6; outside: none
+6 light now: under 4.5: none; least 4.9; outside: none
+page pane: sideways 0
+page phone: sideways 0
+page wide-dark: sideways 0
+page wide-light: sideways 0
