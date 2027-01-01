@@ -501,7 +501,7 @@
 /* weeks that share the height of the pane; what doesn't fit has been left out of the cell */
 .at-root .at-map.is-full.is-fixed :is(button.at-cell[type], .at-later) { min-height: 0; }
 .at-root .at-map.is-full.is-fixed .at-later.is-low { justify-content: center; padding-block: 0; }
-.at-root .at-map.is-full.is-brief button.at-cell[type] { gap: 0; padding: 4px 5px 4px 10px; overflow: hidden; }
+.at-root .at-map.is-full.is-brief button.at-cell[type] { gap: 0; padding: 4px 5px 3px 10px; overflow: hidden; }
 .at-root .at-map.is-brief .at-cell > * { flex: none; }
 .at-root .at-map.is-brief .at-cell-top { flex-wrap: nowrap; align-items: center; column-gap: 4px; }
 .at-root .at-map.is-brief .at-cell-top > * { flex: none; }
