@@ -1,4 +1,4 @@
-measured in 38 s
+measured in 39 s
 == w   (F all, B brief, p number; cell height; !px scrolled) at heights 360 400 440 480 520 560 600 660 740 800 860 920
   300: p27      p27      p27      p27      p27      p27      p27      p27      p27      p27      p27      p27      
   360: p32      p32      p32      p32      p32      p32      p32      p32      p32      p32      p32      p32      
@@ -117,14 +117,6 @@ m-1000-650: cell 125x77, map 897x425
     lvl-2: date 9.7 body 5.6/5.6/5.6
     lvl-3: date 7.3 body 5.0/5.0/5.0
     lvl-4: date 7.0 body 5.0/-/-
-    2026-12-07: "7+1,347−61" is cut
-    2026-12-10: "10+277−91" is cut
-    2026-12-17: "17+498−14" is cut
-    2026-12-21: "21+431−77" is cut
-    2026-12-24: "24+719−77" is cut
-    2026-12-25: "25+606−12" is cut
-    2026-12-29: "29+284−62" is cut
-    2026-12-31: "31+860−14" is cut
 m-700-600: cell 76x64, map 597x360
 jan1-1280-650: cell 162x156, map 1161x420
     lvl-2: date 9.7 body 5.6/5.6/5.6
@@ -136,7 +128,6 @@ w-1280-420: cell 162x213, map 1161x237
     lvl-2: date 9.7 body 5.6/5.6/5.6
     lvl-3: date 7.3 body 5.0/5.0/5.0
     lvl-4: date 7.0 body 5.0/5.0/5.0
-    2026-12-30: "30+2,152−162" is cut
 q-1280-650: cell 76x40, map 1161x328
 y-360-860: cell 32x7, map 289x499
 obs-m-dark: cell 162x85, map 1161x465
@@ -151,11 +142,6 @@ m-1100-620: cell 137x79, map 981x435
     lvl-2: date 9.7 body 5.6/5.6/5.6
     lvl-3: date 7.3 body 5.0/5.0/5.0
     lvl-4: date 7.0 body 5.0/-/-
-    2026-12-01: "1+2,266−198" is cut
-    2026-12-02: "2+1,191−131" is cut
-    2026-12-04: "4+1,410−168" is cut
-    2026-12-08: "8+1,779−111" is cut
-    2026-12-09: "9+1,221−239" is cut
 readme-month: cell 162x95, map 1161x515
     lvl-0: date 13.3 body 6.8/-/-
     lvl-1: date 12.3 body 5.8/5.8/5.8
