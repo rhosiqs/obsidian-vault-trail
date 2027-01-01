@@ -14,6 +14,7 @@
   --at-band-blur: blur(20px);
 }
 .theme-light .at-loam:not(.is-dark), .at-loam.is-light {
+  --at-i1: 65%; --at-i2: 68%; --at-i3: 78%; --at-i4: 76%;
   --at-name: #5a3422; --at-weekend: #b3264a; --at-on-3: #1a1b21; --at-on-4: #ffffff;
   --at-ground: #eff0f4; --at-surface: #fdfdfe; --at-float: #fdfdfe; --at-sunken: #e0e2e8; --at-sunken-hover: #d0d2d8;
   --at-sunken-pressed: #c8cad0; --at-line: #d1d3da; --at-outline: #7b7d83; --at-text: #1a1b21; --at-soft: #484a51; --at-disabled: #707176;
@@ -34,6 +35,7 @@
   color-scheme: light;
 }
 .theme-dark .at-loam:not(.is-light), .at-loam.is-dark {
+  --at-l3: 88%; --at-i1: 66%; --at-i2: 82%; --at-i3: 80%; --at-i4: 66%;
   --at-name: #a3bcff; --at-weekend: #f08a9b; --at-on-3: #121315; --at-on-4: #121315;
   --at-ground: #121315; --at-surface: #1c1c1f; --at-float: #26272b; --at-sunken: #303136; --at-sunken-hover: #3f4045;
   --at-sunken-pressed: #46474c; --at-line: #38393d; --at-outline: #7f8085; --at-text: #e8e9ed; --at-soft: #bcbdc3; --at-disabled: #88898d;
@@ -443,7 +445,12 @@
 .at-root .at-map.is-full button.at-cell[type] { min-height: 76px; }
 .at-root .at-map.is-full b { font-size: 19px; line-height: 26px; }
 .at-cell-topic { display: -webkit-box; overflow: hidden; font-weight: 600; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
-.at-root .at-cell.is-quiet .at-cell-topic { color: var(--at-soft); font-weight: 500; }
+/* the date is the strongest thing in a cell; the rest is softer, as much as its colour allows */
+.at-root .at-map.is-full b { font-weight: 700; }
+.at-map.is-full .at-cell { --at-body: var(--at-soft); }
+.at-map.is-full .at-cell:is(.lvl-1, .lvl-2, .lvl-3, .lvl-4) { --at-body: color-mix(in oklab, var(--at-ink, var(--at-text)) var(--at-part), var(--at-bg)); }
+.at-cell-top > span, .at-cell-topic, .at-cell-facts { color: var(--at-body); }
+.at-root .at-cell.is-quiet .at-cell-topic { font-weight: 500; }
 /* red and green can't be read on every strength of the colour, so they stand on the card's own */
 .at-cell-words, .at-root .at-cell:is(.lvl-1, .lvl-2, .lvl-3, .lvl-4).is-weekend b { border-radius: 5px; background: var(--at-surface); }
 .at-cell-facts { margin-bottom: 4px; }
@@ -455,10 +462,15 @@
 .at-later b { opacity: .7; }
 .at-root .at-map.is-full.is-week :is(button.at-cell[type], .at-later) { gap: 4px; min-height: 160px; padding: 10px 12px 12px; font-size: 16px; line-height: 22px; }
 .at-root .at-map.is-full.is-week b { font-size: 26px; line-height: 32px; }
-.at-cell.lvl-1 { --at-bg: color-mix(in oklab, var(--at-s1) 28%, var(--at-surface)); }
-.at-cell.lvl-2 { --at-bg: color-mix(in oklab, var(--at-s1) 52%, var(--at-surface)); }
-.at-cell.lvl-3 { --at-ink: var(--at-on-3); --at-bg: color-mix(in oklab, var(--at-s1) 78%, var(--at-surface)); }
-.at-cell.lvl-4 { --at-ink: var(--at-on-4); --at-bg: color-mix(in oklab, var(--at-s1) 72%, var(--at-text)); }
+/*
+ * --at-l3 is the strength of the third colour and --at-i1 to --at-i4 how much of the ink is in the
+ * text below the date. Both are measured: that text has a contrast of 4.5 or more on its colour,
+ * and clearly less than the date.
+ */
+.at-cell.lvl-1 { --at-part: var(--at-i1, 68%); --at-bg: color-mix(in oklab, var(--at-s1) 26%, var(--at-surface)); }
+.at-cell.lvl-2 { --at-part: var(--at-i2, 78%); --at-bg: color-mix(in oklab, var(--at-s1) 44%, var(--at-surface)); }
+.at-cell.lvl-3 { --at-ink: var(--at-on-3); --at-part: var(--at-i3, 82%); --at-bg: color-mix(in oklab, var(--at-s1) var(--at-l3, 68%), var(--at-surface)); }
+.at-cell.lvl-4 { --at-ink: var(--at-on-4); --at-part: var(--at-i4, 84%); --at-bg: color-mix(in oklab, var(--at-s1) 66%, var(--at-text)); }
 .at-cell.is-est { --at-bg: none; border: 1.5px dashed var(--at-s1); }
 .at-root .at-map button.at-cell.is-est[type] { border: 1.5px dashed var(--at-s1); }
 .at-root .at-cell.is-today { outline: 2px solid var(--at-text); outline-offset: 1px; }
