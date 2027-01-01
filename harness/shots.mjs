@@ -28,7 +28,7 @@ const shot = async (name, { w = 1280, h = 900, dark = false, params = {}, state 
     const boxes = [...document.querySelectorAll(".at-map > .at-cell, .at-map > .at-later")];
     for (const b of boxes) {
       const r = b.getBoundingClientRect();
-      for (const t of b.querySelectorAll("*:not(.at-sr)")) {
+      for (const t of b.querySelectorAll("*:not(.at-sr):not(wbr)")) {
         const c = t.getBoundingClientRect();
         if (c.left < r.left - 0.5 || c.right > r.right + 0.5 || c.top < r.top - 0.5 || c.bottom > r.bottom + 0.5) bad.push(`${b.dataset.day ?? "later"}: "${t.textContent}" leaves its cell`);
         if (t.scrollWidth > t.clientWidth + 1 && !t.classList.contains("at-cell-words") && getComputedStyle(t).display !== "inline") bad.push(`${b.dataset.day}: "${t.textContent}" is cut`);
@@ -80,7 +80,7 @@ const two = { scale: 2, params: full };
         const map = document.querySelector(".at-map");
         const cell = map.querySelector(".at-cell");
         let cut = 0;
-        for (const c of map.querySelectorAll(".at-cell")) { const r0 = c.getBoundingClientRect(); for (const t of c.querySelectorAll("*:not(.at-sr)")) { const q = t.getBoundingClientRect(); if (q.bottom > r0.bottom + 0.5 || q.right > r0.right + 0.5 || q.left < r0.left - 0.5) cut++; } }
+        for (const c of map.querySelectorAll(".at-cell")) { const r0 = c.getBoundingClientRect(); for (const t of c.querySelectorAll("*:not(.at-sr):not(wbr)")) { const q = t.getBoundingClientRect(); if (q.bottom > r0.bottom + 0.5 || q.right > r0.right + 0.5 || q.left < r0.left - 0.5) cut++; } }
         const kind = map.classList.contains("is-brief") ? "B" : map.classList.contains("is-full") ? "F" : "p";
         return `${kind}${cell.offsetHeight}${over > 0 ? `!${over}` : ""}${cut ? ` CUT${cut}` : ""}`;
       });

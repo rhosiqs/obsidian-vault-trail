@@ -12,7 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
-- **Nothing stands in the shadow of the bar any more.** The heatmap's title and controls start lower, and the hours of Day view and the days of Week view stay in view further down, with nothing showing between them and the bar. The bar's shadow is shorter. Jumping to a day in the timeline also stops clear of it.
+- **Nothing stands in the shadow of the bar any more.** The heatmap's title and controls start lower, and the hours of Day view and the days of Week view stay in view further down, with nothing showing between them and the bar. The bar's shadow is shorter. Jumping to a day in the timeline also stops clear of it. The heatmap still fits without scrolling; its cells are 2 to 3 px lower.
 
 ### Changed
 
