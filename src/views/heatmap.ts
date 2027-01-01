@@ -1,9 +1,11 @@
-import { addDays, dateRange, dayKey, daysBetween, fmtNum, isDayKey, longDate, MONTHS_ABBR, parseDay, plural, weekday, WEEKDAYS_SHORT } from "../dates";
+import { addDays, addMonths, dateRange, dayKey, daysBetween, fmtNum, isDayKey, isWeekend, longDate, MONTHS_ABBR, monthKey, monthLabel, parseDay, plural, weekday, WEEKDAYS_SHORT } from "../dates";
 import { dayStats, daySum, dayTopic, heatLevel, METRICS, metricValue, quartiles, type MetricId } from "../model";
 import { sumParts } from "../ui/diff";
-import { h } from "../ui/dom";
+import { h, nameFor } from "../ui/dom";
+import { I } from "../ui/icons";
 import { menuButton, openChoice, opener, Popover } from "../ui/menu";
-import { dateEl, segmented, tooltip } from "./common";
+import { calRange } from "./calendar";
+import { dateEl, iconButton, segmented, tooltip } from "./common";
 import { TINY, type Span, type ViewContext } from "./context";
 
 type Preset = Exclude<Span, "custom">;
@@ -11,7 +13,7 @@ type Preset = Exclude<Span, "custom">;
 /** Spans, with the height of a cell in a sidebar, where weeks run downwards. */
 const SPANS: { key: Preset; label: string; days?: number; low: number }[] = [
   { key: "w", label: "7 days", days: 7, low: 40 },
-  { key: "m", label: "30 days", days: 30, low: 36 },
+  { key: "m", label: "Month", low: 36 },
   { key: "q", label: "90 days", days: 90, low: 26 },
   { key: "y", label: "Year", low: 17 },
   { key: "ytd", label: "YTD", low: 17 },
@@ -22,6 +24,8 @@ const MIN_CELL = 7;
 const LABELS_TOP = 24;
 /** Up to this many weeks are drawn below one another, like a calendar. */
 const CALENDAR_WEEKS = 6;
+/** Cells of a calendar at least this wide say in full what the day was about. */
+const FULL_CELL = 104;
 
 /** Places `n` cells side by side so that they fill `room` px: where each starts, and its width. */
 export function spread(room: number, n: number, gap: number): { at: number; size: number }[] {
@@ -32,20 +36,27 @@ export function spread(room: number, n: number, gap: number): { at: number; size
 export interface HeatRange {
   first: string;
   last: string;
+  /** Last day drawn: that of the month, or `last`. */
+  end: string;
   /** First day of the first week shown: a Sunday, or the first of the last seven days. */
   gridStart: string;
   weeks: number;
 }
 
-/** Days covered by a span, with weeks starting on Sunday; seven days are one row by themselves. A custom range runs from `from` to `to`. */
-export function heatRange(span: Span, today: string, from?: string, to?: string): HeatRange {
+/** Days covered by a span, with weeks starting on Sunday; seven days are one row by themselves. A month is a calendar month, this one unless `month` says another. A custom range runs from `from` to `to`. */
+export function heatRange(span: Span, today: string, { from, to, month }: { from?: string; to?: string; month?: string } = {}): HeatRange {
   let first: string;
   let last = today;
+  let end: string | null = null;
   if (span === "custom" && from && to && isDayKey(from) && isDayKey(to)) {
     first = from <= to ? from : to;
     last = from <= to ? to : from;
   } else if (span === "custom") {
     first = addDays(today, -29);
+  } else if (span === "m") {
+    const shown = month && month < monthKey(today) ? `${month}-01` : today;
+    ({ first, last: end } = calRange("month", shown));
+    last = end < today ? end : today;
   } else if (span === "y") {
     const sundayThisWeek = addDays(today, -parseDay(today).getDay());
     first = addDays(sundayThisWeek, -52 * 7);
@@ -55,8 +66,9 @@ export function heatRange(span: Span, today: string, from?: string, to?: string)
     first = addDays(today, -((SPANS.find((s) => s.key === span)?.days ?? 7) - 1));
   }
   const gridStart = span === "w" ? first : addDays(first, -weekday(first));
-  const weeks = Math.floor(daysBetween(gridStart, last) / 7) + 1;
-  return { first, last, gridStart, weeks };
+  end ??= last;
+  const weeks = Math.floor(daysBetween(gridStart, end) / 7) + 1;
+  return { first, last, end, gridStart, weeks };
 }
 
 /** Height of a cell in a sidebar. A custom range takes that of the preset closest to its length. */
@@ -111,7 +123,7 @@ function tools(ctx: ViewContext, root: HTMLElement, R: HeatRange): HTMLElement {
   const { span, metric } = ctx.state;
   const custom = span === "custom";
   const spans = SPANS.map((s) => ({ key: s.key as string, label: s.label }));
-  const pickSpan = (k: string): void => ctx.set({ span: k as Span });
+  const pickSpan = (k: string): void => ctx.set({ span: k as Span, heatMonth: undefined });
   const rangeBtn = opener(
     h("button", { cls: "at-btn", attr: { type: "button", "data-pop": "range", "aria-pressed": String(custom), "aria-haspopup": "dialog", "aria-expanded": "false" }, text: custom ? dateRange(R.first, R.last) : "Custom" }),
     (b) => openRange(ctx, root, b, R),
@@ -131,10 +143,23 @@ function tools(ctx: ViewContext, root: HTMLElement, R: HeatRange): HTMLElement {
   );
 }
 
+/** ‹ › December 2026 */
+function monthSteps(ctx: ViewContext, R: HeatRange): HTMLElement {
+  const start = ctx.index.first();
+  const go = (n: 1 | -1): void => ctx.set({ heatMonth: monthKey(addMonths(R.first, n)) });
+  return h(
+    "div",
+    { cls: "at-heatmonth" },
+    iconButton("Month before", I.left, () => go(-1), { disabled: !start || R.first <= start }),
+    iconButton("Month after", I.right, () => go(1), { disabled: R.end >= ctx.today }),
+    h("p", { cls: "at-help", text: monthLabel(R.first) }),
+  );
+}
+
 export function renderHeatmap(ctx: ViewContext, root: HTMLElement, main: HTMLElement, scroll: HTMLElement): void {
   const { span, metric } = ctx.state;
   const mdef = METRICS.find((m) => m.id === metric) ?? METRICS[0];
-  const R = heatRange(span, ctx.today, ctx.state.rangeFrom, ctx.state.rangeTo);
+  const R = heatRange(span, ctx.today, { from: ctx.state.rangeFrom, to: ctx.state.rangeTo, month: ctx.state.heatMonth });
 
   // colour steps come from all recorded days, so a colour means the same in every span
   const stats = new Map(ctx.index.days.map((d) => [d, dayStats(ctx.index.units(d))]));
@@ -143,7 +168,7 @@ export function renderHeatmap(ctx: ViewContext, root: HTMLElement, main: HTMLEle
   const total = live.reduce((n, [d, st]) => (d >= R.first && d <= R.last ? n + metricValue(st, metric) : n), 0);
   const days = daysBetween(R.first, R.last) + 1;
   const spanText = span === "custom" ? `${dateRange(R.first, R.last)}, ${plural(days, "day")}` : span === "y" ? "Last 53 weeks" : span === "ytd" ? `Since ${longDate(R.first)}` : `Last ${days} days`;
-  main.appendChild(h("header", { cls: "at-heathead" }, h("div", {}, h("h2", { text: plural(total, mdef.one, mdef.unit) }), h("p", { cls: "at-help", text: spanText })), tools(ctx, root, R)));
+  main.appendChild(h("header", { cls: "at-heathead" }, h("div", {}, h("h2", { text: plural(total, mdef.one, mdef.unit) }), span === "m" ? monthSteps(ctx, R) : h("p", { cls: "at-help", text: spanText })), tools(ctx, root, R)));
 
   // ---- cells ----
   // they always fill the card from side to side
@@ -153,25 +178,46 @@ export function renderHeatmap(ctx: ViewContext, root: HTMLElement, main: HTMLEle
   // weeks run downwards in a sidebar, when there are few of them, and when more than fit side by side
   const perWeek = (inside - 44) / R.weeks;
   const upright = slim || R.weeks <= CALENDAR_WEEKS || perWeek < MIN_CELL + 2;
-  const left = 44;
   const gap = upright || perWeek >= 18 ? 4 : perWeek >= 14 ? 3 : 2;
-  const cols = spread(inside - left, upright ? 7 : R.weeks, gap);
+  const across = spread(inside, 7, gap);
+  // wide cells say what the day was about, and each week is as tall as its fullest day
+  const full = upright && !slim && R.weeks <= CALENDAR_WEEKS && across[0].size >= FULL_CELL;
+  const left = full ? 0 : 44;
+  const cols = full ? across : spread(inside - left, upright ? 7 : R.weeks, gap);
   const wide = cols[0].size;
   const tall = Math.min(wide, !upright ? 40 : slim || R.weeks > CALENDAR_WEEKS ? lowCell(span, R) : R.weeks === 1 ? 88 : 64);
   const step = tall + gap;
-  const numbers = wide >= 30 && tall >= 26;
-  const values = wide >= 110 && tall >= 56;
-  const map = h("div", { cls: ["at-map", values && "has-values"], attr: { role: "grid", "aria-label": `${mdef.label} per day` }, style: { width: left + cols[cols.length - 1].at + cols[cols.length - 1].size, height: LABELS_TOP + (upright ? R.weeks : 7) * step - gap } });
-  const label = (text: string, x: number, y: number): HTMLElement => h("span", { cls: "at-label", attr: { "aria-hidden": "true" }, text, style: { left: x, top: y } });
-  for (let i = 0; i < 7; i++) {
-    const name = WEEKDAYS_SHORT[weekday(addDays(R.gridStart, i))];
-    if (upright) {
-      // above the numbers: in the middle of a cell, or at its start when the cell also says how much
-      const top = label(wide >= 34 ? name : name[0], left + cols[i].at + (values ? 8 : 0), 0);
-      if (!values) Object.assign(top.style, { width: `${wide}px`, textAlign: "center" });
-      map.appendChild(top);
+  const numbers = full || (wide >= 30 && tall >= 26);
+  const width = left + cols[cols.length - 1].at + cols[cols.length - 1].size;
+  const map = nameFor(
+    h("div", {
+      cls: ["at-map", full && "is-full", R.weeks === 1 && "is-week", !full && wide >= 56 && tall >= 56 && "is-large"],
+      attr: { role: "grid" },
+      style: full ? { width } : { width, height: LABELS_TOP + (upright ? R.weeks : 7) * step - gap },
+    }),
+    `${mdef.label} per day`,
+  );
+  /** Puts a cell in its week and on its weekday. */
+  const place = (el: HTMLElement, week: number, d: number): void => {
+    if (full) {
+      el.style.gridArea = `${week + 2} / ${d + 1}`;
+      return;
     }
-    else if (i % 2 || tall >= 22) map.appendChild(label(name, 0, LABELS_TOP + i * step + tall / 2 - 10));
+    const col = cols[upright ? d : week];
+    Object.assign(el.style, { left: `${left + col.at}px`, top: `${LABELS_TOP + (upright ? week : d) * step}px`, width: `${col.size}px`, height: `${tall}px` });
+  };
+  const label = (text: string, x: number, y: number, cls = ""): HTMLElement => h("span", { cls: ["at-label", cls], attr: { "aria-hidden": "true" }, text, style: { left: x, top: y } });
+  for (let i = 0; i < 7; i++) {
+    const day = addDays(R.gridStart, i);
+    const name = WEEKDAYS_SHORT[weekday(day)];
+    const cls = isWeekend(day) ? "is-weekend" : "";
+    if (upright) {
+      const top = label(full || wide >= 34 ? name : name[0], full ? 0 : left + cols[i].at, 0, cls);
+      if (full) top.style.gridArea = `1 / ${i + 1}`;
+      // above the numbers, which stand in the middle of their cells
+      else Object.assign(top.style, { width: `${wide}px`, textAlign: "center" });
+      map.appendChild(top);
+    } else if (i % 2 || tall >= 22) map.appendChild(label(name, 0, LABELS_TOP + i * step + tall / 2 - 10, cls));
   }
 
   const cells = new Map<string, HTMLElement>();
@@ -181,9 +227,17 @@ export function renderHeatmap(ctx: ViewContext, root: HTMLElement, main: HTMLEle
   for (let w = 0; w < R.weeks; w++) {
     for (let d = 0; d < 7; d++) {
       const day = addDays(R.gridStart, w * 7 + d);
-      if (day < R.first || day > R.last) continue;
+      if (day < R.first || day > R.end) continue;
       const m = parseDay(day).getMonth();
-      if (m !== month && (d === 0 || day === R.first)) {
+      const date = String(parseDay(day).getDate());
+      if (day > R.last) {
+        // the rest of this month
+        const later = h("span", { cls: ["at-later", isWeekend(day) && "is-weekend"], attr: { "aria-hidden": "true" } }, numbers ? h("b", { text: date }) : null);
+        place(later, w, d);
+        map.appendChild(later);
+        continue;
+      }
+      if (!full && m !== month && (d === 0 || day === R.first)) {
         month = m;
         const at = upright ? w * step : cols[w].at;
         // a short first month whose name would run into the next one goes without
@@ -195,17 +249,29 @@ export function renderHeatmap(ctx: ViewContext, root: HTMLElement, main: HTMLEle
       const st = stats.get(day);
       const v = st ? metricValue(st, metric) : 0;
       const est = !!st?.estimatedOnly;
-      const col = cols[upright ? d : w];
-      const b = h(
-        "button",
-        {
-          cls: ["at-cell", est ? "is-est" : `lvl-${heatLevel(v, th)}`, day === ctx.today && "is-today"],
-          attr: { type: "button", role: "gridcell", "data-day": day, tabindex: "-1", "aria-label": `${longDate(day)}, ${est ? "estimated" : plural(v, mdef.one, mdef.unit)}` },
-          style: { left: left + col.at, top: LABELS_TOP + (upright ? w : d) * step, width: col.size, height: tall },
-        },
-        numbers ? h("b", { text: String(parseDay(day).getDate()) }) : null,
-        values && v > 0 && !est ? h("span", { cls: "at-ell", text: metric === "structural" ? fmtNum(v) : plural(v, mdef.one, mdef.unit) }) : null,
-      );
+      const count = plural(v, mdef.one, mdef.unit);
+      const b = h("button", {
+        cls: ["at-cell", est ? "is-est" : `lvl-${heatLevel(v, th)}`, day === ctx.today && "is-today", isWeekend(day) && "is-weekend"],
+        attr: { type: "button", role: "gridcell", "data-day": day, tabindex: "-1" },
+      });
+      let name = `${longDate(day)}, ${est ? "estimated" : count}`;
+      if (full) {
+        const cards = ctx.index.cards(day);
+        const sum = daySum(cards, ...(est ? ["estimated"] : []));
+        const topic = cards.length ? dayTopic(cards, ctx.source, ctx.nested) : "No activity";
+        const words = sumParts({ ...sum, before: "", after: "" });
+        // the month is above the cells of a month; elsewhere the first day of each has it
+        const withMonth = span !== "m" && (day === R.first || date === "1");
+        b.append(
+          h("span", { cls: "at-cell-top" }, h("b", { text: withMonth ? `${MONTHS_ABBR[m]} ${date}` : date }), v > 0 && !est ? h("span", { text: metric === "structural" ? fmtNum(v) : count }) : null),
+          h("span", { cls: "at-cell-topic", text: topic }),
+          ...[[sum.before], words, [sum.after]].filter((p) => p.length && p[0]).map((p) => h("span", { cls: p === words ? "at-cell-words" : "" }, ...p)),
+        );
+        if (!cards.length) b.classList.add("is-quiet");
+        else name += `. ${topic}. ${h("span", {}, ...sumParts(sum)).textContent}`;
+      } else if (numbers) b.append(h("b", { text: date }));
+      nameFor(b, name);
+      place(b, w, d);
       cells.set(day, b);
       map.appendChild(b);
     }
@@ -226,9 +292,14 @@ export function renderHeatmap(ctx: ViewContext, root: HTMLElement, main: HTMLEle
 
   // ---- pointer, keyboard and tooltip ----
   const tip = tooltip(root, scroll);
+  /** Whether a cell says all there is to say itself. Only a very long topic is cut. */
+  const saysAll = (el: HTMLElement): boolean => {
+    const topic = el.querySelector(".at-cell-topic");
+    return !!topic && topic.scrollHeight <= topic.clientHeight + 1;
+  };
   const showTip = (day: string): void => {
     const el = cells.get(day);
-    if (!el) return;
+    if (!el || saysAll(el)) return tip.hide();
     const cards = ctx.index.cards(day);
     tip.show(
       el,

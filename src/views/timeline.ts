@@ -1,7 +1,7 @@
 import { addDays, dateRange, dayKey, daysBetween, isWeekend, longDate, monthKey, monthLabel, parseDay, plural, weekday, WEEKDAYS_SHORT } from "../dates";
 import { bySize, cardFacts, cardNote, daySum, dayTopic, isNote, isWritten, type Card } from "../model";
 import { diffBar, diffEl, sumParts } from "../ui/diff";
-import { h, icon } from "../ui/dom";
+import { h, icon, nameFor } from "../ui/dom";
 import { I } from "../ui/icons";
 import { cardMatches, clearFilters, dateEl, emptyState, fileRow, filterChips, filtersActive, rowKeys, topicText } from "./common";
 import type { ViewContext } from "./context";
@@ -57,7 +57,7 @@ function dayBlock(ctx: ViewContext, { day, cards }: DayEntry): HTMLElement {
   const now = day === ctx.today;
   const open = h(
     "button",
-    { cls: ["at-date", now && "is-today", isWeekend(day) && "is-weekend"], attr: { type: "button", title: "Open this day", "aria-label": `Open ${longDate(day)}` } },
+    { cls: ["at-date", now && "is-today", isWeekend(day) && "is-weekend"], attr: { type: "button", "aria-label": `Open ${longDate(day)}` } },
     slim ? h("b", {}, ...dateEl(day)) : h("b", { text: String(parseDay(day).getDate()) }),
     slim && !now ? null : h("span", { text: now ? "Today" : WEEKDAYS_SHORT[weekday(day)] }),
   );
@@ -76,9 +76,9 @@ function dayBlock(ctx: ViewContext, { day, cards }: DayEntry): HTMLElement {
         on: { click: () => ctx.set({ openDays: { ...ctx.state.openDays, [day]: !whole } }) },
       })
     : null;
-  return h(
+  const block = h(
     "section",
-    { cls: "at-day", attr: { "data-day": day, "aria-label": longDate(day) } },
+    { cls: "at-day", attr: { "data-day": day } },
     open,
     h(
       "div",
@@ -88,6 +88,7 @@ function dayBlock(ctx: ViewContext, { day, cards }: DayEntry): HTMLElement {
       more,
     ),
   );
+  return nameFor(block, longDate(day));
 }
 
 function gapLine(from: string, to: string): HTMLElement {

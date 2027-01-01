@@ -1,4 +1,4 @@
-import { h } from "../ui/dom";
+import { h, nameFor } from "../ui/dom";
 import { I } from "../ui/icons";
 import type { TimeSpan } from "../model";
 import { HOUR_PX_MAX } from "../types";
@@ -71,9 +71,9 @@ export interface HourControl {
 export function hourControl(reset: string, onStep: (dir: 1 | -1) => void, onReset: () => void): HourControl {
   const less = iconButton("Less space between hours", I.minus, () => onStep(-1));
   const more = iconButton("More space between hours", I.plus, () => onStep(1));
-  const now = h("button", { cls: "at-zoom-pct at-step", attr: { type: "button", title: reset }, on: { click: onReset } });
+  const now = h("button", { cls: "at-zoom-pct at-step", attr: { type: "button" }, on: { click: onReset } });
   return {
-    el: h("div", { cls: "at-grp at-hour-size", attr: { role: "group", "aria-label": "Space between hours" } }, less, now, more),
+    el: nameFor(h("div", { cls: "at-grp at-hour-size", attr: { role: "group" } }, less, now, more), "Space between hours"),
     update(step, canShrink) {
       now.textContent = stepText(step);
       now.setAttribute("aria-label", `A line every ${stepText(step)}. ${reset}`);

@@ -1,5 +1,5 @@
 import { addDays, dayKey, isDayKey, isWeekend, longDate, monthLabel, parseDay, plural } from "../dates";
-import { h, icon } from "./dom";
+import { h, icon, nameFor } from "./dom";
 import { I } from "./icons";
 import { Popover } from "./menu";
 
@@ -26,7 +26,7 @@ export function openDatePicker(host: HTMLElement, anchor: HTMLElement, o: DatePi
   let pop: Popover | null = null;
   const input = h("input", { cls: "at-field", attr: { "aria-label": "Day, written as year-month-day", value: sel, type: "text", spellcheck: "false" } });
   const title = h("b", { attr: { "aria-live": "polite" } });
-  const grid = h("div", { cls: "at-cal-grid", attr: { role: "group", "aria-label": "Days" } });
+  const grid = h("div", { cls: "at-cal-grid" });
 
   const pick = (d: string): void => {
     if (d > o.today) d = o.today;
@@ -39,8 +39,8 @@ export function openDatePicker(host: HTMLElement, anchor: HTMLElement, o: DatePi
     month = dayKey(new Date(d.getFullYear(), d.getMonth() + n, 1)).slice(0, 7);
     render();
   };
-  const prev = h("button", { cls: "at-icon-btn", attr: { type: "button", "aria-label": "Previous month", title: "Previous month" }, on: { click: () => shiftMonth(-1) } }, icon(I.left));
-  const next = h("button", { cls: "at-icon-btn", attr: { type: "button", "aria-label": "Next month", title: "Next month" }, on: { click: () => shiftMonth(1) } }, icon(I.right));
+  const prev = h("button", { cls: "at-icon-btn", attr: { type: "button", "aria-label": "Previous month" }, on: { click: () => shiftMonth(-1) } }, icon(I.left));
+  const next = h("button", { cls: "at-icon-btn", attr: { type: "button", "aria-label": "Next month" }, on: { click: () => shiftMonth(1) } }, icon(I.right));
 
   const render = (focusDay?: string): void => {
     title.textContent = monthLabel(month);
@@ -61,7 +61,7 @@ export function openDatePicker(host: HTMLElement, anchor: HTMLElement, o: DatePi
         "button",
         {
           cls: ["at-cal-day", key === o.today && "is-today", !n && "is-quiet", isWeekend(key) && "is-weekend"],
-          attr: { type: "button", "data-day": key, tabindex: key === stop ? "0" : "-1", disabled: key > o.today, "aria-pressed": String(key === sel), "aria-label": `${longDate(key)}, ${label}`, title: n ? label : null },
+          attr: { type: "button", "data-day": key, tabindex: key === stop ? "0" : "-1", disabled: key > o.today, "aria-pressed": String(key === sel), "aria-label": `${longDate(key)}, ${label}` },
         },
         String(d),
         dot ? h("i", { attr: { "aria-hidden": "true" }, style: { width: dot, height: dot } }) : null,
@@ -106,7 +106,7 @@ export function openDatePicker(host: HTMLElement, anchor: HTMLElement, o: DatePi
     "div",
     { cls: "at-cal" },
     h("div", { cls: "at-cal-head" }, title, prev, next),
-    grid,
+    nameFor(h("div", { attr: { role: "group" } }, grid), "Days"),
     h("p", { cls: "at-help", text: "A larger dot means more files changed." }),
     h("div", { cls: "at-cal-foot" }, input, h("button", { cls: "at-btn", attr: { type: "button" }, text: "Today", on: { click: () => pick(o.today) } })),
   );

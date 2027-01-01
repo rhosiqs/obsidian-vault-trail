@@ -1,6 +1,6 @@
 import { EVENT_GROUPS, eventGroups, topicLabel, type EventGroup } from "../model";
 import { openDatePicker } from "../ui/datepicker";
-import { h, icon } from "../ui/dom";
+import { h, icon, nameFor } from "../ui/dom";
 import { I } from "../ui/icons";
 import { menuButton, openChecklist, opener, Popover, type CheckGroup } from "../ui/menu";
 import { ZOOM_MAX, ZOOM_MIN, type TopicSource } from "../types";
@@ -13,13 +13,14 @@ import { filesOn } from "./panel";
 export function zoomControl(ctx: ViewContext): HTMLElement {
   const z = ctx.zoom;
   const pct = `${Math.round(z * 100)}%`;
-  return h(
+  const group = h(
     "div",
-    { cls: "at-grp at-zoom", attr: { role: "group", "aria-label": "Zoom" } },
+    { cls: "at-grp at-zoom", attr: { role: "group" } },
     iconButton("Zoom out", I.minus, () => ctx.setZoom(z - 0.1), { disabled: z <= ZOOM_MIN }),
-    h("button", { cls: "at-zoom-pct", attr: { type: "button", "aria-label": `Zoom ${pct}, back to 100%`, title: "Back to 100%" }, text: pct, on: { click: () => ctx.setZoom(1) } }),
+    h("button", { cls: "at-zoom-pct", attr: { type: "button", "aria-label": `Zoom ${pct}, back to 100%` }, text: pct, on: { click: () => ctx.setZoom(1) } }),
     iconButton("Zoom in", I.plus, () => ctx.setZoom(z + 0.1), { disabled: z >= ZOOM_MAX }),
   );
+  return nameFor(group, "Zoom");
 }
 
 /** A sun in the dark and a moon in the light. Null in the look that belongs to the installed theme. */
@@ -88,7 +89,7 @@ function searchField(ctx: ViewContext, inBar: boolean): HTMLElement {
     leave();
   });
   const label = inBar ? "Close search" : "Clear search";
-  return h("div", { cls: ["at-search", inBar && "is-open"] }, icon(I.search), input, q || inBar ? h("button", { cls: "at-icon-btn", attr: { type: "button", "aria-label": label, title: label }, on: { click: leave } }, icon(I.close, 16)) : null);
+  return h("div", { cls: ["at-search", inBar && "is-open"] }, icon(I.search), input, q || inBar ? h("button", { cls: "at-icon-btn", attr: { type: "button", "aria-label": label }, on: { click: leave } }, icon(I.close, 16)) : null);
 }
 
 function viewSwitch(ctx: ViewContext): HTMLElement {
@@ -148,7 +149,7 @@ export function renderBar(ctx: ViewContext, root: HTMLElement): HTMLElement {
   if (slim && onTimeline && (ctx.state.searchOpen || filters.q)) return h("header", { cls: "at-bar" }, searchField(ctx, true));
 
   const popButton = (label: string, ic: string, key: string, onOpen: (b: HTMLElement) => void): HTMLButtonElement =>
-    opener(h("button", { cls: "at-icon-btn", attr: { type: "button", "aria-label": label, title: label, "data-pop": key, "aria-expanded": "false" } }, icon(ic)), onOpen);
+    opener(h("button", { cls: "at-icon-btn", attr: { type: "button", "aria-label": label, "data-pop": key, "aria-expanded": "false" } }, icon(ic)), onOpen);
   const groups = filterGroups(ctx);
   const filterMenu = (key: "tags" | "folders" | "events", n: number): HTMLElement => {
     const b = menuButton(groups[key].title, key, (a) => openChecklist(root, a, { label: groups[key].title, key, groups: [groups[key]] }));

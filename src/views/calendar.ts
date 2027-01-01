@@ -1,7 +1,7 @@
 import { addDays, addMonths, dateRange, isWeekend, longDate, monthLabel, parseDay, plural, weekday, weekStart, WEEKDAYS, WEEKDAYS_SHORT } from "../dates";
 import { bySize, cardFacts, cardNote, cardSpans, daySum, dayTopic, isWritten, type Card, type TimeSpan } from "../model";
 import { diffEl, sumParts } from "../ui/diff";
-import { drawScale, h, icon } from "../ui/dom";
+import { drawScale, h, icon, nameFor } from "../ui/dom";
 import { I } from "../ui/icons";
 import { cardOpener, dateEl, emptyState, segmented, tooltip, topicText, type Tip } from "./common";
 import { calSpan, type CalSpan, type ViewContext } from "./context";
@@ -99,7 +99,8 @@ function fileBlock(ctx: ViewContext, day: string, given: Card[], withName: boole
   const cards = bySize([...new Set(given)]);
   const open = withName && cards.length === 1 ? cardOpener(ctx, cards[0]) : null;
   const name = `${cards[0].title}${cards.length > 1 ? ` +${cards.length - 1}` : ""}`;
-  const b = h("button", { cls: `at-ev ${kindOf(cards[0])}`, attr: { type: "button", "aria-label": withName ? null : cards.map((c) => c.title).join(", ") } }, withName ? h("span", { cls: "at-ell", text: name }) : null);
+  const b = h("button", { cls: `at-ev ${kindOf(cards[0])}`, attr: { type: "button" } }, withName ? h("span", { cls: "at-ell", text: name }) : null);
+  if (!withName) nameFor(b, cards.map((c) => c.title).join(", "));
   b.addEventListener("click", (ev) => {
     ev.stopPropagation();
     if (open) open(ev.ctrlKey || ev.metaKey || ev.shiftKey);
@@ -117,7 +118,7 @@ function dayButton(ctx: ViewContext, day: string, n: number, withName: boolean):
     "button",
     {
       cls: ["at-dayno", day === ctx.today && "is-today", isWeekend(day) && "is-weekend"],
-      attr: { type: "button", "data-day": day, disabled: day > ctx.today, "aria-label": `Open ${longDate(day)}, ${n ? plural(n, "file") : "no activity"}`, title: longDate(day) },
+      attr: { type: "button", "data-day": day, disabled: day > ctx.today, "aria-label": `Open ${longDate(day)}, ${n ? plural(n, "file") : "no activity"}` },
     },
     withName ? h("span", { cls: "at-wd", text: ctx.room === "slim" ? name[0] : name }) : null,
     h("b", { text: String(parseDay(day).getDate()) }),

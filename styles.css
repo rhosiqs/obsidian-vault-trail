@@ -69,6 +69,7 @@
   --at-lifted: 0 0 0 1px var(--background-modifier-border), var(--shadow-s, 0 2px 8px rgba(0, 0, 0, 0.1));
   --at-floating: 0 0 0 1px var(--background-modifier-border), var(--shadow-l, 0 8px 30px rgba(0, 0, 0, 0.2));
 }
+.theme-dark .at-obsidian { --at-on-3: var(--text-on-accent); }
 
 /* ---------- base ---------- */
 
@@ -103,6 +104,7 @@
 .at-root h3 { font-size: 19px; line-height: 26px; }
 .at-root.is-slim h2 { font-size: 19px; line-height: 26px; }
 .at-root [tabindex="-1"]:focus { outline: none; }
+.at-sr[hidden] { display: none !important; }
 .at-help { font-size: 15px; line-height: 22px; font-weight: 500; color: var(--at-soft); }
 .at-root .at-help { color: var(--at-soft); }
 .at-error { font-size: 15px; line-height: 22px; font-weight: 500; color: var(--at-del); }
@@ -419,6 +421,8 @@
 /* ---------- heatmap ---------- */
 
 .at-heathead { display: grid; gap: 16px; }
+.at-heatmonth { display: flex; align-items: center; margin-left: -7px; }
+.at-heatmonth .at-help { margin-left: 4px; }
 .at-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .at-btn[aria-pressed="true"] { --at-bg: var(--at-picked); --at-ink: var(--at-on-picked); --at-shade: var(--at-button-color); }
 .at-heat { display: grid; gap: 20px; padding: 20px; }
@@ -426,10 +430,28 @@
 .at-map { position: relative; }
 .at-label { position: absolute; font-size: 15px; line-height: 20px; font-weight: 500; color: var(--at-soft); white-space: nowrap; }
 .at-cell { --at-bg: var(--at-sunken); display: block; border-radius: min(4px, 25%); background: var(--at-bg); }
-.at-root .at-map button.at-cell[type] { position: absolute; display: grid; align-content: space-between; justify-content: stretch; justify-items: start; padding: 4px 8px; border-radius: min(4px, 25%); overflow: hidden; font-size: 15px; line-height: 20px; font-weight: 500; }
-.at-map .at-cell > * { max-width: 100%; pointer-events: none; }
 /* a number by itself stands in the middle */
-.at-root .at-map:not(.has-values) button.at-cell[type] { place-content: center; padding: 0; }
+.at-root .at-map button.at-cell[type], .at-later { position: absolute; display: grid; place-content: center; border-radius: min(4px, 25%); font-size: 15px; line-height: 20px; font-weight: 500; }
+.at-map .at-cell > * { pointer-events: none; }
+.at-later { box-shadow: inset 0 0 0 1px var(--at-line); color: var(--at-disabled); }
+.at-root .at-map.is-large :is(.at-cell, .at-later) > b { font-size: 19px; line-height: 26px; }
+/* cells that say what the day was about */
+.at-map.is-full { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.at-map.is-full > .at-label { position: static; padding: 0 10px; }
+.at-root .at-map.is-full :is(button.at-cell[type], .at-later) { position: static; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 2px; min-width: 0; min-height: 96px; padding: 7px 10px 9px; border-radius: 6px; overflow-wrap: anywhere; }
+.at-cell-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 8px; width: 100%; }
+.at-root .at-map.is-full b { font-size: 19px; line-height: 26px; }
+.at-cell-topic { display: -webkit-box; overflow: hidden; font-weight: 600; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
+.at-root .at-cell.is-quiet .at-cell-topic { color: var(--at-soft); font-weight: 500; }
+/* red and green can't be read on every strength of the colour, so they stand on the card's own */
+.at-cell-words, .at-root .at-cell:is(.lvl-1, .lvl-2, .lvl-3, .lvl-4).is-weekend b { border-radius: 5px; background: var(--at-surface); }
+.at-cell-words { margin: 2px 0 2px -6px; padding: 0 6px; color: var(--at-text); }
+.at-cell-words > * { font-weight: 600; white-space: nowrap; }
+.at-root .at-label.is-weekend, .at-root :is(.at-cell, .at-later).is-weekend b { color: var(--at-weekend); }
+.at-root .at-map .at-cell.is-weekend b { padding: 0 6px; }
+.at-root .at-map.is-full .at-cell.is-weekend b { margin-left: -6px; }
+.at-root .at-map.is-full.is-week :is(button.at-cell[type], .at-later) { gap: 4px; min-height: 176px; padding: 10px 12px 12px; font-size: 16px; line-height: 22px; }
+.at-root .at-map.is-full.is-week b { font-size: 26px; line-height: 32px; }
 .at-cell.lvl-1 { --at-bg: color-mix(in oklab, var(--at-s1) 28%, var(--at-surface)); }
 .at-cell.lvl-2 { --at-bg: color-mix(in oklab, var(--at-s1) 52%, var(--at-surface)); }
 .at-cell.lvl-3 { --at-ink: var(--at-on-3); --at-bg: color-mix(in oklab, var(--at-s1) 78%, var(--at-surface)); }
