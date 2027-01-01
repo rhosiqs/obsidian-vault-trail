@@ -1,0 +1,252 @@
+measured in 31 s
+== w   (F all, B brief, p number; cell height; !px scrolled) at heights 360 400 440 480 520 560 600 660 740 800 860 920
+  300: p27!7    p27      p27      p27      p27      p27      p27      p27      p27      p27      p27      p27      
+  360: p32!12   p32      p32      p32      p32      p32      p32      p32      p32      p32      p32      p32      
+  560: p40      p40      p40      p40      p40      p40      p40      p40      p40      p40      p40      p40      
+  700: p76      p76      p76      p76      p76      p76      p76      p76      p76      p76      p76      p76      
+  860: p88      p88      p88      p88      p88      p88      p88      p88      p88      p88      p88      p88      
+ 1000: B95 CUT3 B135 CUT4B175 CUT6B215 CUT6B255 CUT6B295 CUT6F319 CUT6F319 CUT6F319 CUT6F319 CUT6F319 CUT6F319 CUT6
+ 1100: B137 CUT5B177 CUT6B217 CUT6B257 CUT6F275 CUT6F275 CUT6F275 CUT6F275 CUT6F275 CUT6F275 CUT6F275 CUT6F275 CUT6
+ 1280: B137 CUT5B177 CUT6B217 CUT6F230 CUT6F230 CUT6F230 CUT6F230 CUT6F230 CUT6F230 CUT6F230 CUT6F230 CUT6F230 CUT6
+ 1490: B137 CUT6B177 CUT6F208 CUT6F208 CUT6F208 CUT6F208 CUT6F208 CUT6F208 CUT6F208 CUT6F208 CUT6F208 CUT6F208 CUT6
+ 1680: B137 CUT6B177 CUT6F208 CUT6F208 CUT6F208 CUT6F208 CUT6F208 CUT6F208 CUT6F208 CUT6F208 CUT6F208 CUT6F208 CUT6
+== m5   (F all, B brief, p number; cell height; !px scrolled) at heights 360 400 440 480 520 560 600 660 740 800 860 920
+  300: p27!141  p27!101  p27!61   p22      p27      p27      p27      p27      p27      p27      p27      p27      
+  360: p32!140  p32!100  p32!60   p27      p32      p32      p32      p32      p32      p32      p32      p32      
+  560: p36!92   p25      p33      p36      p36      p36      p36      p36      p36      p36      p36      p36      
+  700: p64!240  p23      p31      p39      p47      p55      p63      p64      p64      p64      p64      p64      
+  860: p64!240  p23      p31      p39      p47      p55      p63      p64      p64      p64      p64      p64      
+ 1000: p64!240  p23      p31      p39      p47      B55 CUT7 B63 CUT7 B75 CUT7 B91 CUT7 B103 CUT7B115 CUT9B127 CUT9
+ 1100: p24      p32      p40      p48      B56 CUT9 B64 CUT9 B72 CUT9 B84 CUT9 B100 CUT9B112 CUT9B124 CUT13B136 CUT16
+ 1280: p24      p32      p40      p48      B56 CUT15B64 CUT15B72 CUT15B84 CUT15B100 CUT15B112 CUT15B124 CUT16B136 CUT16
+ 1490: p24      p32      p40      p48      B56 CUT16B64 CUT16B72 CUT16B84 CUT16B100 CUT16B112 CUT16B124 CUT16B136 CUT16
+ 1680: p24      p32      p40      p48      B56 CUT16B64 CUT16B72 CUT16B84 CUT16B100 CUT16B112 CUT16B124 CUT16B136 CUT16
+== m6   (F all, B brief, p number; cell height; !px scrolled) at heights 360 400 440 480 520 560 600 660 740 800 860 920
+  300: p27!172  p27!132  p27!92   p27!52   p24      p27      p27      p27      p27      p27      p27      p27      
+  360: p32!176  p32!136  p32!96   p22      p29      p32      p32      p32      p32      p32      p32      p32      
+  560: p36!132  p22      p27      p33      p36      p36      p36      p36      p36      p36      p36      p36      
+  700: p64!308  p64!268  p25      p32      p39      p45      p52      p62      p64      p64      p64      p64      
+  860: p64!308  p64!268  p25      p32      p39      p45      p52      p62      p64      p64      p64      p64      
+ 1000: p64!266  p26      p32      p39      p46      p52      B59 CUT5 B69 CUT5 B82 CUT5 B92 CUT5 B102 CUT5B112 CUT5
+ 1100: p64!266  p26      p32      p39      p46      p52      B59 CUT7 B69 CUT7 B82 CUT7 B92 CUT7 B102 CUT7B112 CUT7
+ 1280: p64!266  p26      p32      p39      p46      p52      B59 CUT11B69 CUT11B82 CUT11B92 CUT11B102 CUT11B112 CUT11
+ 1490: p64!266  p26      p32      p39      p46      p52      B59 CUT12B69 CUT12B82 CUT12B92 CUT12B102 CUT12B112 CUT12
+ 1680: p64!266  p26      p32      p39      p46      p52      B59 CUT12B69 CUT12B82 CUT12B92 CUT12B102 CUT12B112 CUT12
+== jan1   (F all, B brief, p number; cell height; !px scrolled) at heights 360 400 440 480 520 560 600 660 740 800 860 920
+  300: p27!146  p27!106  p27!66   p22      p27      p27      p27      p27      p27      p27      p27      p27      
+  360: p32!176  p32!136  p32!96   p22      p29      p32      p32      p32      p32      p32      p32      p32      
+  560: p36!132  p22      p27      p33      p36      p36      p36      p36      p36      p36      p36      p36      
+  700: p64!308  p64!268  p25      p32      p39      p45      p52      p62      p64      p64      p64      p64      
+  860: p64!308  p64!268  p25      p32      p39      p45      p52      p62      p64      p64      p64      p64      
+ 1000: p64!266  p26      B57 CUT1 B97 CUT1 B137 CUT2B177 CUT2F205 CUT2F205 CUT2F205 CUT2F205 CUT2F205 CUT2F205 CUT2
+ 1100: p64!266  p26      B57 CUT1 B97 CUT1 B137 CUT2B177 CUT2F185 CUT2F185 CUT2F185 CUT2F185 CUT2F185 CUT2F185 CUT2
+ 1280: p64!266  p26      B57 CUT2 B97 CUT2 B137 CUT2F162 CUT2F162 CUT2F162 CUT2F162 CUT2F162 CUT2F162 CUT2F162 CUT2
+ 1490: p64!266  p26      B57 CUT2 B97 CUT2 B137 CUT2F162 CUT2F162 CUT2F162 CUT2F162 CUT2F162 CUT2F162 CUT2F162 CUT2
+ 1680: p64!266  p26      B57 CUT2 B97 CUT2 B137 CUT2F162 CUT2F162 CUT2F162 CUT2F162 CUT2F162 CUT2F162 CUT2F162 CUT2
+== q   (F all, B brief, p number; cell height; !px scrolled) at heights 360 400 440 480 520 560 600 660 740 800 860 920
+  300: p26!374  p26!334  p26!294  p7       p10      p13      p16      p20      p26      p26      p26      p26      
+  360: p26!374  p26!334  p26!294  p7       p10      p13      p16      p20      p26      p26      p26      p26      
+  560: p26!306  p8       p9       p12      p15      p18      p21      p25      p26      p26      p26      p26      
+  700: p10      p15      p21      p27      p33      p36      p36      p36      p36      p36      p36      p36      
+  860: p10      p15      p21      p27      p33      p38      p40      p40      p40      p40      p40      p40      
+ 1000: p16      p21      p27      p33      p39      p40      p40      p40      p40      p40      p40      p40      
+ 1100: p16      p21      p27      p33      p39      p40      p40      p40      p40      p40      p40      p40      
+ 1280: p16      p21      p27      p33      p39      p40      p40      p40      p40      p40      p40      p40      
+ 1490: p16      p21      p27      p33      p39      p40      p40      p40      p40      p40      p40      p40      
+ 1680: p16      p21      p27      p33      p39      p40      p40      p40      p40      p40      p40      p40      
+== y   (F all, B brief, p number; cell height; !px scrolled) at heights 360 400 440 480 520 560 600 660 740 800 860 920
+  300: p17!1121 p17!1081 p17!1041 p17!1001 p17!961  p17!921  p17!881  p17!821  p17!741  p17!681  p7       p8       
+  360: p17!1121 p17!1081 p17!1041 p17!1001 p17!961  p17!921  p17!881  p17!821  p17!741  p17!681  p7       p8       
+  560: p17!1031 p17!991  p17!951  p17!911  p17!871  p17!831  p17!791  p17!731  p17!651  p7       p8       p8       
+  700: p7       p8       p8       p8       p8       p8       p8       p8       p8       p8       p8       p8       
+  860: p7       p11      p11      p11      p11      p11      p11      p11      p11      p11      p11      p11      
+ 1000: p12      p13      p13      p13      p13      p13      p13      p13      p13      p13      p13      p13      
+ 1100: p12      p15      p15      p15      p15      p15      p15      p15      p15      p15      p15      p15      
+ 1280: p11      p17      p17      p17      p17      p17      p17      p17      p17      p17      p17      p17      
+ 1490: p11      p17      p21      p21      p21      p21      p21      p21      p21      p21      p21      p21      
+ 1680: p11      p17      p23      p24      p24      p24      p24      p24      p24      p24      p24      p24      
+== ytd   (F all, B brief, p number; cell height; !px scrolled) at heights 360 400 440 480 520 560 600 660 740 800 860 920
+  300: p17!1143 p17!1103 p17!1063 p17!1023 p17!983  p17!943  p17!903  p17!843  p17!763  p17!703  p17!643  p7       
+  360: p17!1143 p17!1103 p17!1063 p17!1023 p17!983  p17!943  p17!903  p17!843  p17!763  p17!703  p17!643  p7       
+  560: p17!1031 p17!991  p17!951  p17!911  p17!871  p17!831  p17!791  p17!731  p17!651  p7       p8       p8       
+  700: p7       p8       p8       p8       p8       p8       p8       p8       p8       p8       p8       p8       
+  860: p7       p11      p11      p11      p11      p11      p11      p11      p11      p11      p11      p11      
+ 1000: p7       p12      p13      p13      p13      p13      p13      p13      p13      p13      p13      p13      
+ 1100: p12      p15      p15      p15      p15      p15      p15      p15      p15      p15      p15      p15      
+ 1280: p11      p17      p17      p17      p17      p17      p17      p17      p17      p17      p17      p17      
+ 1490: p11      p17      p21      p21      p21      p21      p21      p21      p21      p21      p21      p21      
+ 1680: p11      p17      p23      p24      p24      p24      p24      p24      p24      p24      p24      p24      
+== first text below the top edge at rest, text of a held row after scrolling, least contrast of a pill
+day 1280: Dl0.9: rest 96 held 77 c7.6 | Dl1: rest 97 held 76 c7.6 | Do0.9: rest 96 held 77 c7.6 | Do1: rest 97 held 76 c7.6 | Ll0.9: rest 96 held 77 c6.0 | Ll1: rest 97 held 76 c6.0 | Lo0.9: rest 96 held 77 c6.0 | Lo1: rest 97 held 76 c6.0
+day 1680: Dl0.9: rest 96 held 77 c7.6 | Dl1: rest 97 held 76 c7.6 | Do0.9: rest 96 held 77 c7.6 | Do1: rest 97 held 76 c7.6 | Ll0.9: rest 96 held 77 c6.0 | Ll1: rest 97 held 76 c6.0 | Lo0.9: rest 96 held 77 c6.0 | Lo1: rest 97 held 76 c6.0
+day 360: Dl0.9: rest 81 held 79 c7.6 | Dl1: rest 81 held 78 c7.6 | Do0.9: rest 81 held 79 c7.6 | Do1: rest 81 held 78 c7.6 | Ll0.9: rest 81 held 79 c6.8 | Ll1: rest 81 held 78 c6.8 | Lo0.9: rest 81 held 79 c6.8 | Lo1: rest 81 held 78 c6.8
+day 760: Dl0.9: rest 96 held 77 c7.6 | Dl1: rest 97 held 76 c7.6 | Do0.9: rest 96 held 77 c7.6 | Do1: rest 97 held 76 c7.6 | Ll0.9: rest 96 held 77 c6.8 | Ll1: rest 97 held 76 c6.8 | Lo0.9: rest 96 held 77 c6.8 | Lo1: rest 97 held 76 c6.8
+detail 1280: Dl0.9: rest 96 c7.6 | Dl1: rest 97 c7.6 | Do0.9: rest 96 c7.6 | Do1: rest 97 c7.6 | Ll0.9: rest 96 c6.0 | Ll1: rest 97 c6.0 | Lo0.9: rest 96 c6.0 | Lo1: rest 97 c6.0
+detail 1680: Dl0.9: rest 96 c7.6 | Dl1: rest 97 c7.6 | Do0.9: rest 96 c7.6 | Do1: rest 97 c7.6 | Ll0.9: rest 96 c6.0 | Ll1: rest 97 c6.0 | Lo0.9: rest 96 c6.0 | Lo1: rest 97 c6.0
+detail 360: Dl0.9: rest 81 c7.6 | Dl1: rest 81 c7.6 | Do0.9: rest 81 c7.6 | Do1: rest 81 c7.6 | Ll0.9: rest 81 c6.8 | Ll1: rest 81 c6.8 | Lo0.9: rest 81 c6.8 | Lo1: rest 81 c6.8
+detail 760: Dl0.9: rest 96 c7.6 | Dl1: rest 97 c7.6 | Do0.9: rest 96 c7.6 | Do1: rest 97 c7.6 | Ll0.9: rest 96 c6.8 | Ll1: rest 97 c6.8 | Lo0.9: rest 96 c6.8 | Lo1: rest 97 c6.8
+heatmap 1280: Dl0.9: rest 80 c7.6 | Dl1: rest 81 c7.6 | Do0.9: rest 80 c7.6 | Do1: rest 81 c7.6 | Ll0.9: rest 80 c6.7 | Ll1: rest 81 c6.7 | Lo0.9: rest 80 c6.7 | Lo1: rest 81 c6.7
+heatmap 1680: Dl0.9: rest 80 c7.6 | Dl1: rest 81 c7.6 | Do0.9: rest 80 c7.6 | Do1: rest 81 c7.6 | Ll0.9: rest 80 c6.7 | Ll1: rest 81 c6.7 | Lo0.9: rest 80 c6.7 | Lo1: rest 81 c6.7
+heatmap 360: Dl0.9: rest 86 c- | Dl1: rest 86 c- | Do0.9: rest 86 c- | Do1: rest 86 c- | Ll0.9: rest 86 c- | Ll1: rest 86 c- | Lo0.9: rest 86 c- | Lo1: rest 86 c-
+heatmap 760: Dl0.9: rest 80 c- | Dl1: rest 81 c- | Do0.9: rest 80 c- | Do1: rest 81 c- | Ll0.9: rest 80 c- | Ll1: rest 81 c- | Lo0.9: rest 80 c- | Lo1: rest 81 c-
+month 1280: Dl0.9: rest 96 c- | Dl1: rest 97 c- | Do0.9: rest 96 c- | Do1: rest 97 c- | Ll0.9: rest 96 c- | Ll1: rest 97 c- | Lo0.9: rest 96 c- | Lo1: rest 97 c-
+month 1680: Dl0.9: rest 96 c- | Dl1: rest 97 c- | Do0.9: rest 96 c- | Do1: rest 97 c- | Ll0.9: rest 96 c- | Ll1: rest 97 c- | Lo0.9: rest 96 c- | Lo1: rest 97 c-
+month 360: Dl0.9: rest 81 c- | Dl1: rest 81 c- | Do0.9: rest 81 c- | Do1: rest 81 c- | Ll0.9: rest 81 c- | Ll1: rest 81 c- | Lo0.9: rest 81 c- | Lo1: rest 81 c-
+month 760: Dl0.9: rest 96 c- | Dl1: rest 97 c- | Do0.9: rest 96 c- | Do1: rest 97 c- | Ll0.9: rest 96 c- | Ll1: rest 97 c- | Lo0.9: rest 96 c- | Lo1: rest 97 c-
+timeline 1280: Dl0.9: rest 96 c7.6 | Dl1: rest 97 c7.6 | Do0.9: rest 96 c7.6 | Do1: rest 97 c7.6 | Ll0.9: rest 96 c6.0 | Ll1: rest 97 c6.0 | Lo0.9: rest 96 c6.0 | Lo1: rest 97 c6.0
+timeline 1680: Dl0.9: rest 96 c7.6 | Dl1: rest 97 c7.6 | Do0.9: rest 96 c7.6 | Do1: rest 97 c7.6 | Ll0.9: rest 96 c6.0 | Ll1: rest 97 c6.0 | Lo0.9: rest 96 c6.0 | Lo1: rest 97 c6.0
+timeline 360: Dl0.9: rest 81 c7.6 | Dl1: rest 81 c7.6 | Do0.9: rest 81 c7.6 | Do1: rest 81 c7.6 | Ll0.9: rest 81 c6.0 | Ll1: rest 81 c6.0 | Lo0.9: rest 81 c6.0 | Lo1: rest 81 c6.0
+timeline 760: Dl0.9: rest 96 c7.6 | Dl1: rest 97 c7.6 | Do0.9: rest 96 c7.6 | Do1: rest 97 c7.6 | Ll0.9: rest 96 c6.0 | Ll1: rest 97 c6.0 | Lo0.9: rest 96 c6.0 | Lo1: rest 97 c6.0
+week 1280: Dl0.9: rest 96 held 79 c7.6 | Dl1: rest 97 held 79 c7.6 | Do0.9: rest 96 held 79 c7.6 | Do1: rest 97 held 79 c7.6 | Ll0.9: rest 96 held 79 c6.7 | Ll1: rest 97 held 79 c6.7 | Lo0.9: rest 96 held 79 c6.7 | Lo1: rest 97 held 79 c6.7
+week 1680: Dl0.9: rest 96 held 79 c7.6 | Dl1: rest 97 held 79 c7.6 | Do0.9: rest 96 held 79 c7.6 | Do1: rest 97 held 79 c7.6 | Ll0.9: rest 96 held 79 c6.7 | Ll1: rest 97 held 79 c6.7 | Lo0.9: rest 96 held 79 c6.7 | Lo1: rest 97 held 79 c6.7
+week 360: Dl0.9: rest 81 held 79 c7.6 | Dl1: rest 81 held 78 c7.6 | Do0.9: rest 81 held 79 c7.6 | Do1: rest 81 held 78 c7.6 | Ll0.9: rest 81 held 79 c6.7 | Ll1: rest 81 held 78 c6.7 | Lo0.9: rest 81 held 79 c6.7 | Lo1: rest 81 held 78 c6.7
+week 760: Dl0.9: rest 96 held 79 c7.6 | Dl1: rest 97 held 78 c7.6 | Do0.9: rest 96 held 79 c7.6 | Do1: rest 97 held 78 c7.6 | Ll0.9: rest 96 held 79 c6.7 | Ll1: rest 97 held 78 c6.7 | Lo0.9: rest 96 held 79 c6.7 | Lo1: rest 97 held 78 c6.7
+m-1280-650: cell 162x82, map 1161x450
+    lvl-0: date 13.3 body 6.8/-/-
+    lvl-1: date 12.3 body 5.8/5.8/5.8
+    lvl-2: date 9.7 body 5.6/5.6/5.6
+    lvl-3: date 7.3 body 5.0/5.0/5.0
+    lvl-4: date 7.0 body 5.0/5.0/5.0
+    2026-12-01: "" leaves its cell
+    2026-12-02: "" leaves its cell
+    2026-12-02: "" leaves its cell
+    2026-12-06: "" leaves its cell
+    2026-12-07: "" leaves its cell
+    2026-12-08: "" leaves its cell
+    2026-12-10: "" leaves its cell
+    2026-12-12: "" leaves its cell
+    2026-12-16: "" leaves its cell
+    2026-12-18: "" leaves its cell
+    2026-12-25: "" leaves its cell
+    2026-12-28: "" leaves its cell
+    2026-12-28: "" leaves its cell
+    2026-12-31: "" leaves its cell
+    2026-12-31: "" leaves its cell
+m-1280-650-dark: cell 162x82, map 1161x450
+    lvl-0: date 10.7 body 6.9/-/-
+    lvl-1: date 9.0 body 5.3/5.3/5.3
+    lvl-2: date 6.2 body 4.8/4.8/4.8
+    lvl-3: date 6.9 body 5.1/5.1/5.1
+    lvl-4: date 9.9 body 5.8/5.8/5.8
+    2026-12-01: "" leaves its cell
+    2026-12-02: "" leaves its cell
+    2026-12-02: "" leaves its cell
+    2026-12-06: "" leaves its cell
+    2026-12-07: "" leaves its cell
+    2026-12-08: "" leaves its cell
+    2026-12-10: "" leaves its cell
+    2026-12-12: "" leaves its cell
+    2026-12-16: "" leaves its cell
+    2026-12-18: "" leaves its cell
+    2026-12-25: "" leaves its cell
+    2026-12-28: "" leaves its cell
+    2026-12-28: "" leaves its cell
+    2026-12-31: "" leaves its cell
+    2026-12-31: "" leaves its cell
+tl-dark: cell -, map -
+m6-1280-650: cell 162x67, map 1161x446, hover box shown
+    lvl-0: date 13.3 body 6.8/-/-
+    lvl-1: date 12.3 body 5.8/-/5.8
+    lvl-2: date 9.7 body 5.6/-/5.6
+    lvl-3: date 7.3 body 5.0/-/5.0
+    lvl-4: date 7.0 body 5.0/-/5.0
+    2026-08-06: "" leaves its cell
+    2026-08-07: "" leaves its cell
+    2026-08-10: "" leaves its cell
+    2026-08-12: "" leaves its cell
+    2026-08-18: "" leaves its cell
+    2026-08-19: "" leaves its cell
+    2026-08-25: "" leaves its cell
+    2026-08-28: "" leaves its cell
+    2026-08-28: "" leaves its cell
+    2026-08-31: "" leaves its cell
+    2026-08-31: "" leaves its cell
+m-1000-650-dark: cell 125x73, map 897x405
+    lvl-0: date 10.7 body 6.9/-/-
+    lvl-1: date 9.0 body 5.3/5.3/5.3
+    lvl-2: date 6.2 body 4.8/4.8/4.8
+    lvl-3: date 6.9 body 5.1/5.1/5.1
+    lvl-4: date 9.9 body 5.8/-/-
+    2026-12-01: "" leaves its cell
+    2026-12-02: "" leaves its cell
+    2026-12-07: "" leaves its cell
+    2026-12-10: "" leaves its cell
+    2026-12-25: "" leaves its cell
+    2026-12-28: "" leaves its cell
+    2026-12-31: "" leaves its cell
+obs-m-dark: cell 162x82, map 1161x450
+    lvl-0: date 1.4 body 2.1/-/-
+    lvl-1: date 8.8 body 4.8/4.8/4.8
+    lvl-2: date 6.9 body 4.8/4.8/4.8
+    lvl-3: date 6.8 body 5.1/5.1/5.1
+    lvl-4: date 6.0 body 4.8/4.8/4.8
+    2026-12-01: "" leaves its cell
+    2026-12-02: "" leaves its cell
+    2026-12-02: "" leaves its cell
+    2026-12-06: "" leaves its cell
+    2026-12-07: "" leaves its cell
+    2026-12-08: "" leaves its cell
+    2026-12-10: "" leaves its cell
+    2026-12-12: "" leaves its cell
+    2026-12-16: "" leaves its cell
+    2026-12-18: "" leaves its cell
+    2026-12-25: "" leaves its cell
+    2026-12-28: "" leaves its cell
+    2026-12-28: "" leaves its cell
+    2026-12-31: "" leaves its cell
+    2026-12-31: "" leaves its cell
+ytd-90-dark: cell 164x167, map 1172x189
+    lvl-2: date 6.2 body 4.8/4.8/4.8
+    2027-01-01: "" leaves its cell
+    2027-01-01: "" leaves its cell
+obs-tl-light: cell -, map -
+day-scrolled-dark: cell -, map -
+day-scrolled-light: cell -, map -
+week-scrolled-dark: cell -, map -
+week-scrolled-light: cell -, map -
+tl-scrolled-dark: cell -, map -
+menu-dark: cell -, map -
+side-dark: cell -, map -
+side-detail: cell -, map -
+readme-month: cell 162x92, map 1161x500
+    lvl-0: date 13.3 body 6.8/-/-
+    lvl-1: date 12.3 body 5.8/5.8/5.8
+    lvl-2: date 9.7 body 5.6/5.6/5.6
+    lvl-3: date 7.3 body 5.0/5.0/5.0
+    lvl-4: date 7.0 body 5.0/5.0/5.0
+    2026-12-01: "" leaves its cell
+    2026-12-02: "" leaves its cell
+    2026-12-02: "" leaves its cell
+    2026-12-06: "" leaves its cell
+    2026-12-07: "" leaves its cell
+    2026-12-08: "" leaves its cell
+    2026-12-10: "" leaves its cell
+    2026-12-12: "" leaves its cell
+    2026-12-16: "" leaves its cell
+    2026-12-18: "" leaves its cell
+    2026-12-25: "" leaves its cell
+    2026-12-28: "" leaves its cell
+    2026-12-28: "" leaves its cell
+    2026-12-31: "" leaves its cell
+    2026-12-31: "" leaves its cell
+readme-week: cell 162x230, map 1161x254
+    lvl-2: date 6.2 body 4.8/4.8/4.8
+    lvl-3: date 6.9 body 5.1/5.1/5.1
+    lvl-4: date 9.9 body 5.8/5.8/5.8
+    2026-12-25: "" leaves its cell
+    2026-12-26: "" leaves its cell
+    2026-12-28: "" leaves its cell
+    2026-12-28: "" leaves its cell
+    2026-12-31: "" leaves its cell
+    2026-12-31: "" leaves its cell
+readme-90: cell 76x40, map 1161x328, hover box shown
+readme-year: cell 17x17, map 1161x167, hover box shown
+readme-day: cell -, map -
+readme-detail: cell -, map -
+readme-tl-light: cell -, map -
+readme-tl-dark: cell -, map -
+readme-cal-week: cell -, map -
+readme-cal-month: cell -, map -
+readme-sidebar: cell -, map -
+readme-settings: cell -, map -
+readme-jump: cell -, map -
