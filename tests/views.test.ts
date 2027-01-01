@@ -793,7 +793,7 @@ describe("heatmap", () => {
       hover(cell);
       expect(h.one(".at-tip").hidden).toBe(false);
       // nothing more to tell about a day without activity
-      hover(h.all(".at-map .is-quiet")[0]);
+      hover(h.all(".at-map .at-cell").find((c) => c.textContent!.includes("No activity"))!);
       expect(h.one(".at-tip").hidden).toBe(true);
     });
     inPane(1300, () => expect(month().h.one(".at-map").className).toBe("at-map is-full"));

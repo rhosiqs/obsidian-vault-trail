@@ -306,7 +306,7 @@ export function renderHeatmap(ctx: ViewContext, root: HTMLElement, main: HTMLEle
   const low = (week: number): boolean => addDays(R.gridStart, week * 7) > R.last;
   const clear = (...cls: string[]): void => {
     cells.clear();
-    map.className = ["at-map", ...cls].join(" ");
+    map.className = ["at-map", ...cls.filter(Boolean)].join(" ");
     map.removeAttribute("style");
     for (const el of [...map.children]) if (!el.classList.contains("at-sr")) el.remove();
   };
