@@ -4,6 +4,20 @@ All notable changes to Vault Trail. Each release on GitHub carries its section o
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.6.0] - 2027-01-01
+
+### Added
+
+- **Tags are capsules in colour**, in every place they show: the timeline, the calendar, the heatmap, the summary, the filters and the excluded tags in Settings. Tags under one main tag (`#lab`, `#lab/mi`) have the same colour. A main tag keeps its colour from the first time it is seen. There are seven colours, none of them the red or green of word counts; with more main tags than that, colours are used again. Notes without a tag, and folders, stay plain words.
+
+### Fixed
+
+- **Nothing stands in the shadow of the bar any more.** The heatmap's title and controls start lower, and the hours of Day view and the days of Week view stay in view further down, with nothing showing between them and the bar. The bar's shadow is shorter. Jumping to a day in the timeline also stops clear of it.
+
+### Changed
+
+- In line with version 1.1.0 of the loam design system: in the dark, neutral buttons on a popover are lighter; a button sinks in a little while it is pressed; menus open closer to their button; margins are wider from 1440 px, and so is the space beside the summary from 1280 px.
+
 ## [1.5.1] - 2027-01-01
 
 ### Changed

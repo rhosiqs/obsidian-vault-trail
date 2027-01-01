@@ -1,9 +1,9 @@
 import { addDays, addMonths, dateRange, isWeekend, longDate, monthLabel, parseDay, plural, weekday, weekStart, WEEKDAYS, WEEKDAYS_SHORT } from "../dates";
-import { bySize, cardFacts, cardNote, cardSpans, daySum, dayTopic, isWritten, type Card, type TimeSpan } from "../model";
+import { bySize, cardFacts, cardNote, cardSpans, daySum, isWritten, type Card, type TimeSpan } from "../model";
 import { diffEl, sumParts } from "../ui/diff";
 import { drawScale, h, icon, nameFor } from "../ui/dom";
 import { I } from "../ui/icons";
-import { cardOpener, dateEl, emptyState, segmented, tooltip, topicText, type Tip } from "./common";
+import { cardOpener, dateEl, dayTopicEls, emptyState, pinned, segmented, tooltip, topicsAnd, type Tip } from "./common";
 import { calSpan, type CalSpan, type ViewContext } from "./context";
 import { hourControl, hourRange, hourTicks, nextHourPx, spanText, stepFor, tickText, wheelScale } from "./hours";
 
@@ -90,8 +90,8 @@ function about(ctx: ViewContext, cards: Card[]): (Node | null)[] {
   }
   const [c] = cards;
   const note = c.est ? "" : cardNote(c);
-  const facts = [c.kind === "created" && !c.est ? "New" : "", topicText(ctx, c), note && note[0].toLowerCase() + note.slice(1), ...cardFacts(c)].filter(Boolean).join(", ");
-  return [h("b", { text: c.title }), h("span", { text: times(c) }), h("span", { text: facts }), isWritten(c) && c.diff ? diffEl(c.diff) : null];
+  const facts = topicsAnd(ctx, c, [c.kind === "created" && !c.est ? "new" : "", note && note[0].toLowerCase() + note.slice(1), ...cardFacts(c)]);
+  return [h("b", { text: c.title }), h("span", { text: times(c) }), h("span", {}, ...facts), isWritten(c) && c.diff ? diffEl(c.diff) : null];
 }
 
 /** One file, or several that share a place, as a block that opens the note or else the day. */
@@ -220,20 +220,22 @@ export function renderWeek(ctx: ViewContext, root: HTMLElement, main: HTMLElemen
   const gutter = h("div", { cls: "at-wk-hours", attr: { "aria-hidden": "true", title: "Drag to change the space between hours" } });
   const grid = h("div", { cls: "at-wk at-wk-grid" }, gutter, ...cols);
   const control = hourControl("Back to the usual space", (dir) => change(nextHourPx(px, WEEK_GAP, dir)), () => change(WEEK_PX));
+  const names = h("div", { cls: "at-wk at-wk-days" }, h("span"), ...days.map((d, i) => dayButton(ctx, d, filesIn(byDay[i]), true)));
   const card = h(
     "div",
     { cls: "at-card at-week" },
     h("header", {}, control.el, legend(all)),
-    h("div", { cls: "at-wk at-wk-days" }, h("span"), ...days.map((d, i) => dayButton(ctx, d, filesIn(byDay[i]), true))),
+    names,
     h(
       "div",
       { cls: "at-wk at-wk-sums" },
       h("span"),
-      ...byDay.map((cards) => h("div", {}, cards.length ? h("p", { cls: "at-wk-topic", text: cards.every((c) => c.est) ? "Estimated" : dayTopic(cards, ctx.source, ctx.nested) }) : null, dayFigures(cards))),
+      ...byDay.map((cards) => h("div", {}, cards.length ? h("p", { cls: "at-wk-topic" }, ...(cards.every((c) => c.est) ? ["Estimated"] : dayTopicEls(ctx, cards))) : null, dayFigures(cards))),
     ),
     grid,
   );
   main.appendChild(card);
+  pinned(scroll, root, names);
 
   const colWidth = cols[0].clientWidth || (ctx.width - 120) / 7;
   const named = colWidth >= 64;

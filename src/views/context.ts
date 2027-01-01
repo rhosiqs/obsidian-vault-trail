@@ -75,8 +75,10 @@ export const TINY = 360;
 export const PANEL_FROM = 900;
 /** The bar names the three views from this width up, and has icons for them below it. */
 export const NAMES_FROM = 800;
+/** Widths from which the margins and the space beside the summary grow. */
+export const ROOMY = [1280, 1440, 1600];
 /** Widths at which the view is laid out anew. */
-export const BREAKS = [TINY, MID_FROM, NAMES_FROM, PANEL_FROM, WIDE_FROM];
+export const BREAKS = [TINY, MID_FROM, NAMES_FROM, PANEL_FROM, WIDE_FROM, ...ROOMY];
 
 export function roomFor(width: number): Room {
   return width >= WIDE_FROM ? "wide" : width >= MID_FROM ? "mid" : "slim";
@@ -91,6 +93,8 @@ export interface ViewContext {
   source: TopicSource;
   /** #a also stands for #a/b. */
   nested: boolean;
+  /** Number of a tag's colour; tags under one main tag have the same. */
+  tagColor(tag: string): number;
   /** Size of the vault's files, in total and by kind, when known. */
   vault?: VaultSize;
   look: Look;

@@ -6,7 +6,7 @@ import { closePopovers, popoverIn } from "./ui/menu";
 import { openJump, renderBar } from "./views/bar";
 import { dayOr } from "./views/common";
 import { renderMonth, renderWeek, calKeys } from "./views/calendar";
-import { BREAKS, calSpan, EMPTY_FILTERS, nextState, roomFor, TINY, type Filters, type Mode, type UIState, type ViewContext } from "./views/context";
+import { BREAKS, calSpan, EMPTY_FILTERS, nextState, roomFor, ROOMY, TINY, type Filters, type Mode, type UIState, type ViewContext } from "./views/context";
 import { FIRST_FILES, renderDayDetail } from "./views/daydetail";
 import { renderDayView } from "./views/dayview";
 import { renderHeatmap } from "./views/heatmap";
@@ -49,6 +49,7 @@ export function renderInto(container: HTMLElement, given: ViewContext): { root: 
   root.className = `at-root at-${ctx.look} is-${ctx.room}`;
   if (ctx.theme !== "auto") root.classList.add(`is-${ctx.theme}`);
   root.classList.toggle("is-tiny", ctx.width < TINY);
+  for (const from of ROOMY) root.classList.toggle(`from-${from}`, ctx.width >= from);
   if (panel) root.classList.add(ctx.panelClosed ? "has-rail" : "has-panel");
   // zoom scales the whole view; ctx.width is already the width after zoom
   if (ctx.zoom !== 1) root.style.setProperty("zoom", String(ctx.zoom));
@@ -80,7 +81,7 @@ export function renderInto(container: HTMLElement, given: ViewContext): { root: 
     renderHeatmap(ctx, root, main, scroll);
   } else {
     if (panel) cards = ctx.index.cards(ctx.state.day);
-    if (mode === "day") renderDayView(ctx, root, main);
+    if (mode === "day") renderDayView(ctx, root, main, scroll);
     else if (mode === "week") renderWeek(ctx, root, main, scroll);
     else if (mode === "month") renderMonth(ctx, root, main, scroll);
     else renderDayDetail(ctx, main);
@@ -251,6 +252,7 @@ export class ActivityView extends ItemView {
       index: p.getIndex(),
       source: topics,
       nested: nestedTags,
+      tagColor: (tag) => p.tagColor(tag),
       vault: p.vaultSize(),
       zoom,
       setZoom: (z) => p.setZoom(z),

@@ -1,11 +1,11 @@
 import { addDays, addMonths, dateRange, dayKey, daysBetween, fmtNum, isDayKey, isWeekend, longDate, MONTHS_ABBR, monthKey, monthLabel, parseDay, plural, weekday, WEEKDAYS_SHORT } from "../dates";
-import { dayStats, daySum, dayTopic, heatLevel, METRICS, metricValue, quartiles, topicLabel, topTopics, type Card, type DaySum, type MetricId } from "../model";
+import { dayStats, daySum, dayTopic, heatLevel, METRICS, metricValue, quartiles, topTopics, type Card, type DaySum, type MetricId } from "../model";
 import { sumParts } from "../ui/diff";
 import { h, nameFor } from "../ui/dom";
 import { I } from "../ui/icons";
 import { menuButton, openChoice, opener, Popover } from "../ui/menu";
 import { calRange } from "./calendar";
-import { dateEl, iconButton, segmented, tooltip } from "./common";
+import { dateEl, dayTopicEls, iconButton, segmented, tooltip, topicEl } from "./common";
 import { TINY, type Span, type ViewContext } from "./context";
 
 type Preset = Exclude<Span, "custom">;
@@ -202,10 +202,10 @@ function wordPatch(sum: DaySum, num: (n: number) => string): HTMLElement | null 
 const factsOf = (sum: DaySum): string => [sum.before, sum.after].filter(Boolean).join(", ").replace(/(\d) /g, "$1\u00a0");
 
 /** Puts a whole day into its cell. */
-function tell(b: HTMLElement, date: HTMLElement, topic: string, sum: DaySum, count: string): void {
+function tell(b: HTMLElement, date: HTMLElement, topic: (Node | string)[], sum: DaySum, count: string): void {
   const facts = factsOf(sum);
   const words = wordPatch(sum, fmtNum);
-  b.append(h("span", { cls: "at-cell-top" }, date, count ? h("span", { text: count }) : null), h("span", { cls: "at-cell-topic", text: topic }), ...(facts ? [h("span", { cls: "at-cell-facts", text: facts })] : []), ...(words ? [words] : []));
+  b.append(h("span", { cls: "at-cell-top" }, date, count ? h("span", { text: count }) : null), h("span", { cls: "at-cell-topic" }, ...topic), ...(facts ? [h("span", { cls: "at-cell-facts", text: facts })] : []), ...(words ? [words] : []));
 }
 
 /**
@@ -219,8 +219,9 @@ function tellBriefly(ctx: ViewContext, b: HTMLElement, date: HTMLElement, cards:
   const beside = words ?? (count ? h("span", { text: count }) : null);
   const top = h("span", { cls: "at-cell-top" }, date, beside);
   const own = words ? [words.cloneNode(true) as HTMLElement] : [];
-  const names = topTopics(cards, ctx.source, ctx.nested).top.map((k) => topicLabel(k, ctx.source));
-  const topic = line("at-cell-topic", names.join(ctx.source === "tags" && !names.includes("No tag") ? " " : ", "), names[0] ?? "");
+  const { top: names } = topTopics(cards, ctx.source, ctx.nested);
+  const topics = (keys: string[]): HTMLElement => h("span", { cls: "at-cell-topic" }, ...keys.flatMap((k, i) => [...(i ? [ctx.source === "tags" ? " " : ", "] : []), topicEl(ctx, k, ctx.source)]));
+  const topic = [names, ...(names.length > 1 ? [names.slice(0, 1)] : [])].filter((keys) => keys.length).map(topics);
   const facts = line("at-cell-facts", factsOf(sum), sum.after.includes("estimated") ? "Estimated" : files ? plural(files, "file").replace(" ", "\u00a0") : "");
   const total = words ? line("at-cell-facts", count) : [];
   // most important first; shown in the order topic, facts, count, words
@@ -340,7 +341,7 @@ export function renderHeatmap(ctx: ViewContext, root: HTMLElement, main: HTMLEle
         const count = countOf(v, est, metric === "structural");
         if (!cards.length) b.append(h("span", { cls: "at-cell-top" }, date), h("span", { cls: "at-cell-topic", text: "No activity" }));
         else if (brief) fits.push(tellBriefly(ctx, b, date, cards, sum, count, stats.get(day)?.files ?? 0));
-        else tell(b, date, dayTopic(cards, ctx.source, ctx.nested), sum, count);
+        else tell(b, date, dayTopicEls(ctx, cards), sum, count);
         nameFor(b, cards.length ? `${name}. ${dayTopic(cards, ctx.source, ctx.nested)}. ${h("span", {}, ...sumParts(sum)).textContent}` : name);
       }
       el.style.gridArea = `${w + 2} / ${d + 1}`;
@@ -436,7 +437,7 @@ export function renderHeatmap(ctx: ViewContext, root: HTMLElement, main: HTMLEle
       el,
       h("b", {}, ...dateEl(day)),
       count ? h("span", { text: count }) : null,
-      ...(cards.length ? [h("span", { text: dayTopic(cards, ctx.source, ctx.nested) }), h("span", {}, ...sumParts(daySum(cards, ...(st?.estimatedOnly ? ["estimated"] : []))))] : [h("span", { text: "No activity" })]),
+      ...(cards.length ? [h("span", {}, ...dayTopicEls(ctx, cards)), h("span", {}, ...sumParts(daySum(cards, ...(st?.estimatedOnly ? ["estimated"] : []))))] : [h("span", { text: "No activity" })]),
     );
   };
   const dayOf = (ev: Event): string | undefined => (ev.target as HTMLElement).closest<HTMLElement>(".at-map [data-day]")?.dataset.day;

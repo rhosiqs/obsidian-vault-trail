@@ -1,9 +1,9 @@
 import { fmtNum } from "../dates";
-import { cardTopics, dayStats, EVENT_GROUPS, eventGroups, topicLabel, type Card, type EventGroup } from "../model";
+import { cardTopics, dayStats, EVENT_GROUPS, eventGroups, type Card, type EventGroup } from "../model";
 import { h, nameFor } from "../ui/dom";
 import { I } from "../ui/icons";
 import { formatSize } from "../vaultsize";
-import { iconButton, sourceSwitch, toggled } from "./common";
+import { iconButton, sourceSwitch, toggled, topicEl } from "./common";
 import { EMPTY_FILTERS, PANEL_FROM, type Mode, type VaultSize, type ViewContext } from "./context";
 
 /** Topics listed before "Show all". */
@@ -44,7 +44,7 @@ function topics(ctx: ViewContext, cards: Card[]): HTMLElement {
   // the order is that of the whole history, so rows stay where they are while filters change
   const all = [...ctx.index.topics(key, ctx.nested).keys()];
   const row = (k: string): HTMLElement =>
-    h("li", {}, h("button", { cls: "at-topic", attr: { type: "button", "data-key": k, "aria-pressed": String(picked.includes(k)) }, on: { click: () => pick(k) } }, h("span", { text: topicLabel(k, key) }), h("b", { text: n.get(k) ? fmtNum(n.get(k) ?? 0) : "" })));
+    h("li", {}, h("button", { cls: "at-topic", attr: { type: "button", "data-key": k, "aria-pressed": String(picked.includes(k)) }, on: { click: () => pick(k) } }, topicEl(ctx, k, key), h("b", { text: n.get(k) ? fmtNum(n.get(k) ?? 0) : "" })));
   const list = h("ul", {}, ...all.filter((k, i) => i < TOPICS_SHOWN || picked.includes(k)).map(row));
   const rest =
     all.length > TOPICS_SHOWN

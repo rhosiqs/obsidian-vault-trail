@@ -1,3 +1,4 @@
+import { TAG_COLORS } from "./tagcolor";
 import { DEFAULT_SETTINGS, HOUR_PX_MAX, ZOOM_MAX, ZOOM_MIN, type Settings } from "./types";
 
 export function clampZoom(z: number): number {
@@ -21,6 +22,7 @@ export function readSettings(raw: unknown): Settings {
   const d = DEFAULT_SETTINGS;
   const hours = (r.hourPx && typeof r.hourPx === "object" ? r.hourPx : {}) as Record<string, unknown>;
   const closed = (r.panelClosed ?? (r.collapsed as Record<string, unknown> | undefined)?.panel ?? {}) as Record<string, unknown>;
+  const colors = Object.entries((r.tagColors && typeof r.tagColors === "object" ? r.tagColors : {}) as Record<string, unknown>);
   return {
     look: r.look === "obsidian" ? "obsidian" : "loam",
     theme: r.theme === "light" || r.theme === "dark" ? r.theme : "auto",
@@ -35,5 +37,6 @@ export function readSettings(raw: unknown): Settings {
     estimatedOffered: r.estimatedOffered === true,
     panelClosed: { timeline: closed.timeline === true, day: closed.day === true },
     hourPx: { day: clampHour(hours.day), week: clampHour(hours.week) },
+    tagColors: Object.fromEntries(colors.filter((e): e is [string, number] => Number.isInteger(e[1]) && (e[1] as number) >= 0 && (e[1] as number) < TAG_COLORS)),
   };
 }

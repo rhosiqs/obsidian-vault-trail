@@ -116,16 +116,15 @@ export function batchSummary(u: Extract<Unit, { type: "batch" }>): string {
 }
 
 /** What else changed besides words: "2 tasks done", "3 links added". */
-export function deltaParts(d: Delta | undefined, withTagNames = false): string[] {
+export function deltaParts(d: Delta | undefined): string[] {
   if (!d) return [];
   const out: string[] = [];
-  const names = (tags: string[]): string => (withTagNames ? `: ${tags.join(" ")}` : "");
   if (d.tasksDone) out.push(`${plural(d.tasksDone, "task")} done`);
   if (d.tasksAdded) out.push(`${plural(d.tasksAdded, "task")} added`);
   if (d.linksAdded) out.push(`${plural(d.linksAdded, "link")} added`);
   if (d.linksRemoved) out.push(`${plural(d.linksRemoved, "link")} removed`);
-  if (d.tagsAdded.length) out.push(`${plural(d.tagsAdded.length, "tag")} added${names(d.tagsAdded)}`);
-  if (d.tagsRemoved.length) out.push(`${plural(d.tagsRemoved.length, "tag")} removed${names(d.tagsRemoved)}`);
+  if (d.tagsAdded.length) out.push(`${plural(d.tagsAdded.length, "tag")} added`);
+  if (d.tagsRemoved.length) out.push(`${plural(d.tagsRemoved.length, "tag")} removed`);
   return out;
 }
 
@@ -369,12 +368,19 @@ export function topTopics(cards: Card[], source: TopicSource, nested: boolean): 
   return { top, more: all.length > top.length };
 }
 
-/** What a day was mostly about, in words. */
-export function dayTopic(cards: Card[], source: TopicSource, nested: boolean): string {
+/** What a day was mostly about, as words and tags or folders. */
+export function dayTopicParts(cards: Card[], source: TopicSource, nested: boolean): (string | { topic: string })[] {
   const { top, more } = topTopics(cards, source, nested);
-  if (!top.length) return "Nothing written by hand";
-  const text = (more ? "Mostly " : "") + top.map((k) => k || (source === "tags" ? "notes without a tag" : "the vault root")).join(" and ");
-  return text[0].toUpperCase() + text.slice(1);
+  if (!top.length) return ["Nothing written by hand"];
+  const none = source === "tags" ? "notes without a tag" : "the vault root";
+  const out = top.flatMap((k, i) => [...(i ? [" and "] : []), k ? { topic: k } : none]);
+  if (more) out.unshift("Mostly ");
+  return out.map((p, i) => (i === 0 && typeof p === "string" ? p[0].toUpperCase() + p.slice(1) : p));
+}
+
+/** The same as one text. */
+export function dayTopic(cards: Card[], source: TopicSource, nested: boolean): string {
+  return dayTopicParts(cards, source, nested).map((p) => (typeof p === "string" ? p : p.topic)).join("");
 }
 
 /** Days in one line. Words are kept apart so they can be drawn in green and red. */

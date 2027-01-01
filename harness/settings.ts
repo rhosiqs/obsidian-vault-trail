@@ -1,4 +1,5 @@
 import { SettingsTab } from "../src/settings-tab";
+import { TagColors } from "../src/tagcolor";
 import { DEFAULT_SETTINGS, type Settings } from "../src/types";
 import { sampleRecords } from "../tests/fixtures";
 
@@ -9,8 +10,10 @@ const settings: Settings = {
   excludedFolders: ["Templates/", "Archive/Private/"],
   excludedTags: ["#draft"],
 };
+const colors = new TagColors();
 const plugin = {
   settings,
+  tagColor: (t: string) => colors.get(t),
   log: { records },
   saveSettings: async () => {},
   setPrivacy: async () => {},

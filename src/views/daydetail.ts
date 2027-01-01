@@ -5,7 +5,7 @@ import type { ActivityRecord } from "../types";
 import { diffEl } from "../ui/diff";
 import { h, icon } from "../ui/dom";
 import { I } from "../ui/icons";
-import { fileRow, rowKeys } from "./common";
+import { fileRow, rowKeys, tagPills } from "./common";
 import type { ViewContext } from "./context";
 import { dayHead, noActivity } from "./calendar";
 import { spanText } from "./hours";
@@ -57,21 +57,27 @@ function timeText(t: number, end: number): string {
 }
 
 /** The folder a file was in, with its tags. */
-function whereText(r: ActivityRecord): string {
+function whereEls(ctx: ViewContext, r: ActivityRecord): (Node | string)[] {
   const folder = r.path ? parentFolder(r.path) : r.folder;
-  return [folder || "Vault root", r.tags.join(" ")].filter(Boolean).join(", ");
+  return [`${folder || "Vault root"}${r.tags.length ? " " : ""}`, ...tagPills(ctx, r.tags)];
+}
+
+/** "1 tag added" and which one. */
+function tagsEls(ctx: ViewContext, tags: string[], what: string): (Node | string)[] {
+  return tags.length ? [h("p", { cls: "at-help" }, `${plural(tags.length, "tag")} ${what} `, ...tagPills(ctx, tags))] : [];
 }
 
 function eventRow(ctx: ViewContext, r: ActivityRecord): HTMLLIElement {
   const kind = r.kind === "created" ? "Created" : r.kind === "edited" ? "Edited" : moveNote(r);
-  const facts = r.est ? ["From the file date"] : deltaParts(r.delta, true);
+  const facts = r.est ? ["From the file date"] : deltaParts(r.delta && { ...r.delta, tagsAdded: [], tagsRemoved: [] });
+  const tags = r.est ? [] : [...tagsEls(ctx, r.delta?.tagsAdded ?? [], "added"), ...tagsEls(ctx, r.delta?.tagsRemoved ?? [], "removed")];
   if (!r.est && (r.saves ?? 1) > 1) facts.unshift(plural(r.saves ?? 1, "save"));
   if (r.linkUpdates) facts.push(`${plural(r.linkUpdates, "link")} updated in other notes`);
   if (r.ext) facts.push("changed outside the editor");
   return fileRow(ctx, "at-event", { title: cardTitle(r.path), path: r.path, t: r.t, deleted: r.kind === "deleted" }, (name) => [
     h("p", { cls: "at-time at-help", text: r.est ? "Not known" : timeText(r.t, r.end ?? r.t) }),
-    h("div", { cls: "at-what" }, name, h("p", { cls: "at-help", text: whereText(r) })),
-    h("div", { cls: "at-act" }, h("p", { cls: "at-help", text: kind }), facts.length ? h("p", { cls: "at-help", text: facts.join(", ") }) : null),
+    h("div", { cls: "at-what" }, name, h("p", { cls: "at-help" }, ...whereEls(ctx, r))),
+    h("div", { cls: "at-act" }, h("p", { cls: "at-help", text: kind }), facts.length ? h("p", { cls: "at-help", text: facts.join(", ") }) : null, ...tags),
     diffEl(recordDiff(r)),
   ]);
 }
@@ -88,7 +94,7 @@ function batchRow(ctx: ViewContext, u: Extract<Unit, { type: "batch" }>): HTMLLI
         ...[...u.recs].reverse().slice(0, shown).map((r) =>
           fileRow(ctx, "at-file", { title: cardTitle(r.path), path: r.path, t: r.t, deleted: r.kind === "deleted" }, (name) => {
             const facts = deltaParts(r.delta);
-            return [name, h("p", { cls: "at-help", text: [moveNote(r) || whereText(r), ...facts].join(", ") }), diffEl(recordDiff(r))];
+            return [name, h("p", { cls: "at-help" }, ...(moveNote(r) ? [moveNote(r)] : whereEls(ctx, r)), ...facts.map((f) => `, ${f}`)), diffEl(recordDiff(r))];
           }),
         ),
         n > shown ? h("li", {}, h("button", { cls: "at-text-btn", attr: { type: "button" }, text: `Show ${plural(Math.min(MORE_FILES, n - shown), `more ${what}`)}`, on: { click: () => show(shown + MORE_FILES) } })) : null,

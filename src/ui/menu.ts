@@ -79,7 +79,7 @@ export class Popover {
     const k = drawScale(this.host);
     const maxLeft = Math.max(8, this.host.clientWidth - w - 8);
     const left = Math.max(8, Math.min(maxLeft, (ar.left - hr.left) / k + this.host.scrollLeft));
-    const top = (ar.bottom - hr.top) / k + 8;
+    const top = (ar.bottom - hr.top) / k + 4;
     this.el.style.left = `${left}px`;
     this.el.style.top = `${top + this.host.scrollTop}px`;
     // long lists scroll inside the popover instead of running out of the view
@@ -152,6 +152,8 @@ export function arrowNav(container: HTMLElement, selector: string): void {
 export interface CheckItem {
   key: string;
   label: string;
+  /** Drawn in place of the label. */
+  el?: () => HTMLElement;
   checked: boolean;
   count?: number;
 }
@@ -171,7 +173,7 @@ function checkRow(it: CheckItem, onPick: () => void): HTMLElement {
   const b = h(
     "button",
     { cls: "at-menu-item", attr: { type: "button", role: "checkbox", "aria-checked": String(it.checked), "data-key": it.key } },
-    h("span", { cls: "at-ell", text: it.label }),
+    h("span", { cls: "at-ell" }, it.el?.() ?? it.label),
     it.checked ? icon(I.check) : it.count === undefined ? null : h("span", { cls: "at-menu-count", text: it.count.toLocaleString("en-US") }),
   );
   b.addEventListener("click", onPick);

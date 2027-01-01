@@ -3,6 +3,7 @@ import type ActivityTimelinePlugin from "./main";
 import { normalizeTag } from "./stats";
 import type { Look, Theme, TopicSource } from "./types";
 import { h, icon } from "./ui/dom";
+import { tagPill } from "./views/common";
 import { I } from "./ui/icons";
 import { menuButton, openChoice } from "./ui/menu";
 
@@ -76,7 +77,7 @@ export class SettingsTab extends PluginSettingTab {
     // Exclusions
     new Setting(el).setName("Exclusions").setHeading();
     this.chipSetting(el, "Excluded folders", "Changes inside these folders are not recorded.", "Add a folder…", this.s.excludedFolders, (v) => v.replace(/^\/+/, "").replace(/\/*$/, "/"), (list) => (this.s.excludedFolders = list));
-    this.chipSetting(el, "Excluded tags", "Notes with any of these tags are not recorded.", "Add a tag…", this.s.excludedTags, (v) => normalizeTag(v), (list) => (this.s.excludedTags = list));
+    this.chipSetting(el, "Excluded tags", "Notes with any of these tags are not recorded.", "Add a tag…", this.s.excludedTags, (v) => normalizeTag(v), (list) => (this.s.excludedTags = list), (v) => tagPill(this.plugin, v));
 
     // Recording
     new Setting(el).setName("Recording").setHeading();
@@ -206,13 +207,13 @@ export class SettingsTab extends PluginSettingTab {
     return h("button", { cls: ["at-switch", on && "is-on"], attr: { type: "button", role: "switch", "aria-checked": String(on), "aria-label": label }, on: { click: onClick } }, h("span", { cls: "at-switch-knob" }));
   }
 
-  private chipSetting(el: HTMLElement, name: string, desc: string, placeholder: string, values: string[], norm: (v: string) => string, set: (list: string[]) => void): void {
+  private chipSetting(el: HTMLElement, name: string, desc: string, placeholder: string, values: string[], norm: (v: string) => string, set: (list: string[]) => void, draw?: (v: string) => HTMLElement): void {
     const setting = new Setting(el).setName(name).setDesc(desc);
     setting.settingEl.addClass("at-setting-block");
     const box = h("div", { cls: "at-chip-input" });
     for (const v of values) {
       box.appendChild(
-        h("span", { }, v, h("button", { cls: "at-chip-x", attr: { type: "button", "aria-label": `Remove ${v}` }, on: { click: () => { set(values.filter((x) => x !== v)); void this.save(); } } }, icon(I.close, 14))),
+        h("span", { cls: draw ? "is-tag" : "" }, draw?.(v) ?? v, h("button", { cls: "at-chip-x", attr: { type: "button", "aria-label": `Remove ${v}` }, on: { click: () => { set(values.filter((x) => x !== v)); void this.save(); } } }, icon(I.close, 14))),
       );
     }
     const input = h("input", { attr: { type: "text", placeholder, "aria-label": placeholder } });

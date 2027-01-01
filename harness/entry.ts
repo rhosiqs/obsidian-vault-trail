@@ -2,6 +2,7 @@ import { addDays, parseDay, today } from "../src/dates";
 import { DayIndex } from "../src/model";
 import { clampZoom } from "../src/settings";
 import { emptyDelta } from "../src/stats";
+import { TagColors } from "../src/tagcolor";
 import type { Look, Theme } from "../src/types";
 import { popoverIn } from "../src/ui/menu";
 import { initialState, renderInto } from "../src/view";
@@ -20,6 +21,13 @@ for (let d = Number(params.get("many") ?? 0); d > 0; d--)
     data.records.push({ id: `m${d}-${i}`, t, kind: i % 5 ? "edited" : "created", path: `Notes/${(d * 7 + i) % 900}.md`, folder: "Notes", tags: [`#t${i % 7}`, `#u${d % 40}`], delta: { ...emptyDelta(), wordsAdded: 10 + ((d * i) % 300), wordsRemoved: i % 9 }, wordsExact: true });
   }
 if (params.get("full")) data.records.push(...busyMonths(TODAY));
+// nested tags, to see that those under one main tag share its colour
+const NESTED: Record<string, string> = { "#exp": "#lab/exp", "#data": "#lab/data", "#method": "#thesis/method", "#admin": "#lab/admin" };
+const nest = (tags: string[]): string[] => tags.map((t) => NESTED[t] ?? t);
+for (const r of data.records) {
+  r.tags = nest(r.tags);
+  if (r.delta) r.delta = { ...r.delta, tagsAdded: nest(r.delta.tagsAdded), tagsRemoved: nest(r.delta.tagsRemoved) };
+}
 if (params.get("many") || params.get("full")) data.records.sort((a, b) => a.t - b.t);
 const width = Number(params.get("w") ?? 1280);
 const container = document.getElementById("app") as HTMLElement;
@@ -33,12 +41,15 @@ let panelClosed = !!params.get("closed");
 let state: UIState = { ...initialState(), day: TODAY, ...(JSON.parse(params.get("state") ?? "{}") as Partial<UIState>) };
 let index = new DayIndex(data.records);
 let hourPx = { day: Number(params.get("hday") ?? 0), week: Number(params.get("hweek") ?? 0) };
+const colors = new TagColors();
+colors.learn(index.topics("tags", false).keys());
 const dayPan = { day: "", at: 0 };
 
 function context(): ViewContext {
   return {
     host: container, index, source, nested: !!params.get("nested"), today: TODAY, width: width / zoom, room: roomFor(width / zoom), state,
     vault: { total: 2_480_000_000, parts: [{ key: "images", label: "Images", bytes: 1_510_000_000, files: 912 }, { key: "pdf", label: "PDF", bytes: 520_000_000, files: 64 }, { key: "notes", label: "Notes", bytes: 310_000_000, files: 1284 }, { key: "canvas", label: "Canvas and bases", bytes: 40_000_000, files: 12 }, { key: "other", label: "Other", bytes: 100_000_000, files: 37 }] },
+    tagColor: (t) => colors.get(t),
     look, theme, dark: theme === "auto" ? document.body.classList.contains("theme-dark") : theme === "dark",
     setTheme: (t) => { theme = t; render(); },
     zoom, setZoom: (z) => { zoom = clampZoom(z); render(); },
