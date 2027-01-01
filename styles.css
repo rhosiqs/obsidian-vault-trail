@@ -445,11 +445,14 @@
 .at-root .at-cell.is-quiet .at-cell-topic { color: var(--at-soft); font-weight: 500; }
 /* red and green can't be read on every strength of the colour, so they stand on the card's own */
 .at-cell-words, .at-root .at-cell:is(.lvl-1, .lvl-2, .lvl-3, .lvl-4).is-weekend b { border-radius: 5px; background: var(--at-surface); }
-.at-cell-words { margin: 2px 0 2px -6px; padding: 0 6px; color: var(--at-text); }
-.at-cell-words > * { font-weight: 600; white-space: nowrap; }
+/* at the foot of the cell, so the counts of a week stand on one line */
+.at-cell-words { display: flex; flex-wrap: wrap; column-gap: 6px; margin: auto 0 0 -6px; padding: 1px 6px; font-weight: 600; }
 .at-root .at-label.is-weekend, .at-root :is(.at-cell, .at-later).is-weekend b { color: var(--at-weekend); }
-.at-root .at-map .at-cell.is-weekend b { padding: 0 6px; }
-.at-root .at-map.is-full .at-cell.is-weekend b { margin-left: -6px; }
+.at-root .at-map .at-cell.is-weekend b { padding: 0 3px; }
+.at-root .at-map.is-full .at-cell.is-weekend b { margin-left: -6px; padding: 0 6px; }
+.at-later b { opacity: .7; }
+/* weeks still to come are low */
+.at-root .at-map.is-full .at-later { min-height: 44px; }
 .at-root .at-map.is-full.is-week :is(button.at-cell[type], .at-later) { gap: 4px; min-height: 176px; padding: 10px 12px 12px; font-size: 16px; line-height: 22px; }
 .at-root .at-map.is-full.is-week b { font-size: 26px; line-height: 32px; }
 .at-cell.lvl-1 { --at-bg: color-mix(in oklab, var(--at-s1) 28%, var(--at-surface)); }

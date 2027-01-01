@@ -20,6 +20,7 @@ const shot = async (name, { w = 1280, h = 900, dark = false, params = {}, state 
   await page.goto(`${page0}?${q}`);
   await page.waitForFunction(() => window.ready);
   if (hover) await page.hover(hover);
+  await page.waitForTimeout(150);
   const found = await page.evaluate(() => {
     const bad = [];
     const boxes = [...document.querySelectorAll(".at-map > .at-cell, .at-map > .at-later")];

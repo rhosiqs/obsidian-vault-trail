@@ -25,7 +25,7 @@ const LABELS_TOP = 24;
 /** Up to this many weeks are drawn below one another, like a calendar. */
 const CALENDAR_WEEKS = 6;
 /** Cells of a calendar at least this wide say in full what the day was about. */
-const FULL_CELL = 104;
+const FULL_CELL = 110;
 
 /** Places `n` cells side by side so that they fill `room` px: where each starts, and its width. */
 export function spread(room: number, n: number, gap: number): { at: number; size: number }[] {
@@ -167,7 +167,7 @@ export function renderHeatmap(ctx: ViewContext, root: HTMLElement, main: HTMLEle
   const th = quartiles(live.map(([, st]) => metricValue(st, metric)));
   const total = live.reduce((n, [d, st]) => (d >= R.first && d <= R.last ? n + metricValue(st, metric) : n), 0);
   const days = daysBetween(R.first, R.last) + 1;
-  const spanText = span === "custom" ? `${dateRange(R.first, R.last)}, ${plural(days, "day")}` : span === "y" ? "Last 53 weeks" : span === "ytd" ? `Since ${longDate(R.first)}` : `Last ${days} days`;
+  const spanText = span === "custom" ? `${dateRange(R.first, R.last)}, ${plural(days, "day")}` : span === "y" ? "Last 53 weeks" : span === "ytd" ? `Since ${longDate(R.first)}` : `Last ${days} days${span === "w" ? `, ${dateRange(R.first, R.last)}` : ""}`;
   main.appendChild(h("header", { cls: "at-heathead" }, h("div", {}, h("h2", { text: plural(total, mdef.one, mdef.unit) }), span === "m" ? monthSteps(ctx, R) : h("p", { cls: "at-help", text: spanText })), tools(ctx, root, R)));
 
   // ---- cells ----
@@ -259,13 +259,14 @@ export function renderHeatmap(ctx: ViewContext, root: HTMLElement, main: HTMLEle
         const cards = ctx.index.cards(day);
         const sum = daySum(cards, ...(est ? ["estimated"] : []));
         const topic = cards.length ? dayTopic(cards, ctx.source, ctx.nested) : "No activity";
-        const words = sumParts({ ...sum, before: "", after: "" });
-        // the month is above the cells of a month; elsewhere the first day of each has it
-        const withMonth = span !== "m" && (day === R.first || date === "1");
+        const facts = [sum.before, sum.after].filter(Boolean).join(", ");
+        // words and tasks are in the cell already
+        const top = v > 0 && !est && metric !== "words" && metric !== "tasks";
         b.append(
-          h("span", { cls: "at-cell-top" }, h("b", { text: withMonth ? `${MONTHS_ABBR[m]} ${date}` : date }), v > 0 && !est ? h("span", { text: metric === "structural" ? fmtNum(v) : count }) : null),
+          h("span", { cls: "at-cell-top" }, h("b", { text: span !== "m" && date === "1" ? `${MONTHS_ABBR[m]} 1` : date }), top ? h("span", { text: metric === "structural" ? fmtNum(v) : count }) : null),
           h("span", { cls: "at-cell-topic", text: topic }),
-          ...[[sum.before], words, [sum.after]].filter((p) => p.length && p[0]).map((p) => h("span", { cls: p === words ? "at-cell-words" : "" }, ...p)),
+          ...(facts ? [h("span", { text: facts })] : []),
+          ...(sum.add || sum.del ? [h("span", { cls: "at-cell-words" }, sum.add ? h("span", { cls: "at-add", text: `+${fmtNum(sum.add)}` }) : null, sum.del ? h("span", { cls: "at-del", text: `−${fmtNum(sum.del)}` }) : null)] : []),
         );
         if (!cards.length) b.classList.add("is-quiet");
         else name += `. ${topic}. ${h("span", {}, ...sumParts(sum)).textContent}`;
