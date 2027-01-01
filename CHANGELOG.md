@@ -8,7 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
-- **The heatmap fits in the pane without scrolling.** The cells share the height that is left under the bar, in every span, and fit themselves again when the pane changes size. The title, the month arrows and the controls are on one row where there is room. In a pane too low for that (Month under about 480 px, Year in a sidebar under about 850 px) the page scrolls as before.
+- **The heatmap fits in the pane without scrolling.** The cells share the height that is left under the bar, in every span, and fit themselves again when the pane changes size. The title, the month arrows and the controls are on one row where there is room. In a pane too low for that (Month under about 400 px, or 480 px in a sidebar; Year in a sidebar under about 850 px) the page scrolls as before.
 - In 7 days and Month, a cell that is too low for the whole day has the lines that matter most: the date, the words added and removed, the topic, then the number of files. Hovering over it shows the rest. Cells with room for everything are as they were.
 - **The newest is at the top** in the events of a day, in an opened batch, in the files of Day view by their last change, and among the moves and deletions of a day.
 
