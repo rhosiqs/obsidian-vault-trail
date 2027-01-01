@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { addDays, dayKey, isWeekend, longDate, MONTHS, today, weekStart } from "../src/dates";
+import { addDays, addMonths, dayKey, daysBetween, isWeekend, longDate, MONTHS, monthLabel, today, weekStart } from "../src/dates";
 import { DayIndex, type Card } from "../src/model";
 import { DEFAULT_SETTINGS, type HourView, type Look, type Theme, type TopicSource } from "../src/types";
 import { closePopovers, popoverIn } from "../src/ui/menu";
@@ -78,8 +78,14 @@ function harness(patch: Partial<UIState> = {}, o: Options = {}) {
     if (!el) throw new Error(`nothing matches ${q}`);
     return el;
   };
+  /** A group by the name it has for screen readers. */
+  const group = (name: string): HTMLElement => {
+    const el = all("[aria-labelledby]").find((g) => one(`[id="${g.getAttribute("aria-labelledby")}"]`).textContent === name);
+    if (!el) throw new Error(`nothing is named ${name}`);
+    return el;
+  };
   const row = (title: string): HTMLElement => all("li").find((r) => r.querySelector(".at-title")?.textContent === title)!;
-  return { container, calls, all, one, row, press: (q: string) => one(q).click(), has: (q: string) => !!container.querySelector(q), text: () => container.textContent ?? "", get state() { return state; }, get hourPx() { return hourPx; } };
+  return { container, calls, all, one, group, row, press: (q: string) => one(q).click(), has: (q: string) => !!container.querySelector(q), text: () => container.textContent ?? "", get state() { return state; }, get hourPx() { return hourPx; } };
 }
 
 const filters = (p: Partial<UIState["filters"]>): Partial<UIState> => ({ filters: { ...EMPTY_FILTERS, ...p } });
@@ -296,7 +302,7 @@ describe("day view", () => {
 
   it("keeps showing days as hours or in detail, whichever was used last", () => {
     const h = harness({ mode: "day", day: MEETING });
-    h.press('.at-dayhead [aria-label="Show the day as"] .at-seg-item:last-child');
+    h.group("Show the day as").querySelector<HTMLElement>('[data-key="detail"]')!.click();
     expect([h.state.mode, h.state.dayAs]).toEqual(["detail", "detail"]);
   });
 
@@ -465,7 +471,7 @@ describe("going through the calendar", () => {
 
   it("comes back to the day, week or month that was open", () => {
     const h = harness({ mode: "day", day: MEETING });
-    const pick = (group: string, text: string): void => h.all(`[aria-label="${group}"] .at-seg-item`).find((b) => b.textContent === text)!.click();
+    const pick = (group: string, text: string): void => [...h.group(group).querySelectorAll<HTMLElement>(".at-seg-item")].find((b) => b.textContent === text)!.click();
     pick("Show a", "Month");
     expect([h.state.mode, h.state.day]).toEqual(["month", MEETING]);
     pick("View", "Heatmap");
@@ -523,7 +529,7 @@ describe("summary panel", () => {
     expect(h.all(".at-topic").length).toBeGreaterThan(5);
     expect(count(h, "deleted")).toBe(1);
     expect(count(h, "batch")).toBe(2);
-    expect(h.one('[aria-label="Vault size"]').textContent).toContain("2.48 GB");
+    expect(h.group("Vault size").textContent).toContain("2.48 GB");
     expect(h.all(".at-shares i")).toHaveLength(3);
   });
 
@@ -638,7 +644,7 @@ describe("heatmap", () => {
     it(`draws the ${span} span`, () => {
       const h = harness({ mode: "heatmap", span });
       const cells = h.all(".at-map .at-cell");
-      const exact = { w: 7, m: 30, q: 90 }[span as "w"];
+      const exact = { w: 7, m: Number(TODAY.slice(8)), q: 90 }[span as "w"];
       if (exact) expect(cells).toHaveLength(exact);
       else expect(cells.length).toBeGreaterThan(span === "y" ? 360 : 0);
       expect(h.has(".at-map .at-cell.is-today")).toBe(true);
@@ -714,16 +720,117 @@ describe("heatmap", () => {
     expect(new Set(cells.map((c) => c.size)).size).toBeLessThanOrEqual(2);
   });
 
-  it("writes the day, and what it counts, where there is room", () => {
-    const text = (span: "m" | "y"): string => harness({ mode: "heatmap", span }).one(`.at-map [data-day="${MEETING}"]`).textContent!;
-    expect(text("m")).toBe(`${Number(MEETING.slice(8))}3 events`);
-    expect(text("y")).toBe("");
+  /** What a cell shows, without its name for screen readers. */
+  const shown = (el: HTMLElement): string[] => [...el.children].filter((c) => !c.classList.contains("at-sr")).map((c) => c.textContent!);
+  const nameOf = (h: ReturnType<typeof harness>, el: HTMLElement): string => h.one(`[id="${el.getAttribute("aria-labelledby")}"]`).textContent!;
+  const hover = (el: HTMLElement): boolean => el.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+  /** The month of the lab meeting, with its cell. */
+  const month = (o: Options = {}, patch: Partial<UIState> = {}) => {
+    const h = harness({ mode: "heatmap", span: "m", heatMonth: MEETING.slice(0, 7), ...patch }, o);
+    return { h, cell: h.one(`.at-map [data-day="${MEETING}"]`) };
+  };
+
+  it("says in a wide cell what the day was about, with no box over it", () => {
+    const { h, cell } = month();
+    const date = String(Number(MEETING.slice(8)));
+    expect(shown(cell)).toEqual([`${date}3 events`, "Mostly #meeting and #exp", "1\u00a0note, 42\u00a0in a batch, 1\u00a0new, 1\u00a0task done", "+462−12"]);
+    expect(nameOf(h, cell)).toContain(`${longDate(MEETING)}, 3 events. `);
+    expect(nameOf(h, cell)).toContain("+462 −12 words, 1 task done");
+    hover(cell);
+    expect(h.one(".at-tip").hidden).toBe(true);
+    // a topic too long for its cell is cut there, so the box has it in full
+    const topic = cell.querySelector(".at-cell-topic")!;
+    Object.defineProperties(topic, { scrollHeight: { value: 100 }, clientHeight: { value: 80 } });
+    hover(cell);
+    expect(h.one(".at-tip").hidden).toBe(false);
+    // words and tasks are not written twice
+    expect(shown(month({}, { metric: "words" }).cell)[0]).toBe(date);
   });
 
-  it("starts weeks on Sunday, and seven days on their first", () => {
-    expect(heatRange("m", "2026-12-31")).toEqual({ first: "2026-12-02", last: "2026-12-31", gridStart: "2026-11-29", weeks: 5 });
-    expect(heatRange("w", "2026-12-31")).toEqual({ first: "2026-12-25", last: "2026-12-31", gridStart: "2026-12-25", weeks: 1 });
+  it("has the number of the day, or nothing, in smaller cells, and the box", () => {
+    for (const width of [340, SLIM, 560, 700]) {
+      const { h, cell } = month({ width });
+      expect(shown(cell), `${width} px`).toEqual(width === 340 ? expect.anything() : [String(Number(MEETING.slice(8)))]);
+      hover(cell);
+      expect(h.one(".at-tip").hidden).toBe(false);
+    }
+    const year = harness({ mode: "heatmap", span: "y" });
+    const cell = year.one(`.at-map [data-day="${MEETING}"]`);
+    expect(shown(cell)).toEqual([]);
+    expect(nameOf(year, cell)).toBe(`${longDate(MEETING)}, 3 events`);
+  });
+
+  it("goes through the months, from the first record to this one", () => {
+    const h = harness({ mode: "heatmap", span: "m" });
+    const title = (): string => h.one(".at-heatmonth p").textContent!;
+    const end = addDays(addMonths(`${TODAY.slice(0, 7)}-01`, 1), -1);
+    expect(title()).toBe(monthLabel(TODAY));
+    expect(h.one<HTMLButtonElement>('[aria-label="Month after"]').disabled).toBe(true);
+    // the days still to come are drawn, but can't be opened
+    expect(h.all(".at-map .at-cell, .at-map .at-later")).toHaveLength(Number(end.slice(8)));
+    expect(h.all(".at-map .at-later")).toHaveLength(daysBetween(TODAY, end));
+    h.press('[aria-label="Month before"]');
+    const before = addMonths(`${TODAY.slice(0, 7)}-01`, -1);
+    expect(title()).toBe(monthLabel(before));
+    expect(h.all(".at-map .at-cell")).toHaveLength(daysBetween(before, `${TODAY.slice(0, 7)}-01`));
+    expect(h.has(".at-map .at-later")).toBe(false);
+    let n = 0;
+    while (!h.one<HTMLButtonElement>('[aria-label="Month before"]').disabled && n++ < 20) h.press('[aria-label="Month before"]');
+    expect(h.state.heatMonth).toBe(new DayIndex(sampleRecords(TODAY).records).first()!.slice(0, 7));
+    // another span and back is this month again
+    h.press('[data-key="q"]');
+    h.press('[data-key="m"]');
+    expect(title()).toBe(monthLabel(TODAY));
+  });
+
+  it("marks Saturdays and Sundays, above the cells and in them", () => {
+    for (const [span, width] of [["w", WIDE], ["m", WIDE], ["m", SLIM], ["q", WIDE]] as const) {
+      const h = harness({ mode: "heatmap", span }, { width });
+      expect(h.all(".at-label.is-weekend").map((l) => l.textContent![0])).toEqual(["S", "S"]);
+      for (const c of h.all(".at-map [data-day]")) expect(c.classList.contains("is-weekend")).toBe(isWeekend(c.dataset.day!));
+    }
+  });
+
+  it("starts weeks on Sunday, seven days on their first, and a month on the 1st", () => {
+    expect(heatRange("m", "2026-12-20")).toEqual({ first: "2026-12-01", last: "2026-12-20", end: "2026-12-31", gridStart: "2026-11-29", weeks: 5 });
+    expect(heatRange("m", "2027-01-01")).toEqual({ first: "2027-01-01", last: "2027-01-01", end: "2027-01-31", gridStart: "2026-12-27", weeks: 6 });
+    expect(heatRange("m", "2027-01-01", { month: "2026-02" })).toEqual({ first: "2026-02-01", last: "2026-02-28", end: "2026-02-28", gridStart: "2026-02-01", weeks: 4 });
+    expect(heatRange("m", "2026-12-20", { month: "2027-03" }).first).toBe("2026-12-01");
+    expect(heatRange("w", "2026-12-31")).toEqual({ first: "2026-12-25", last: "2026-12-31", end: "2026-12-31", gridStart: "2026-12-25", weeks: 1 });
     expect(heatRange("ytd", "2026-12-31").first).toBe("2026-01-01");
+    // a custom range that was saved without its days
+    expect(heatRange("custom", "2026-12-31")).toMatchObject({ first: "2026-12-02", last: "2026-12-31" });
+  });
+});
+
+describe("tooltips", () => {
+  // Obsidian shows a tooltip of its own for an aria-label, also while the pointer is on something
+  // inside that element; a title, or the box the view draws, would be a second one over it
+  const check = (h: ReturnType<typeof harness>, where: string): void => {
+    for (const el of h.all("[aria-label]")) {
+      expect(el.matches("button, input"), `${where}: ${el.className} is a group with an aria-label`).toBe(true);
+      expect(el.hasAttribute("title") || !!el.querySelector("[title]"), `${where}: "${el.getAttribute("aria-label")}" has two tooltips`).toBe(false);
+    }
+    for (const el of h.all(".at-map .at-cell, button.at-ev")) expect(el.closest("[aria-label]"), `${where}: two boxes on a cell`).toBeNull();
+    // every name is there, once
+    for (const el of h.all("[aria-labelledby]")) expect(h.all(`[id="${el.getAttribute("aria-labelledby")}"]`)).toHaveLength(1);
+  };
+
+  it("never shows two at a time", () => {
+    for (const width of [WIDE, MID, SLIM])
+      for (const mode of ["timeline", "day", "week", "month", "detail", "heatmap"] as const)
+        for (const span of mode === "heatmap" ? (["w", "m", "q", "y"] as const) : (["y"] as const)) check(harness({ mode, span, day: MEETING }, { width }), `${mode} ${span} at ${width} px`);
+  });
+
+  it("nor in the menus", () => {
+    for (const [mode, width] of [["timeline", WIDE], ["timeline", SLIM], ["heatmap", WIDE]] as const) {
+      const h = harness({ mode }, { width });
+      for (const key of h.all("[data-pop]").map((b) => b.dataset.pop!)) {
+        h.press(`[data-pop="${key}"]`);
+        expect(h.has(".at-pop")).toBe(true);
+        check(h, `${key} menu`);
+      }
+    }
   });
 });
 

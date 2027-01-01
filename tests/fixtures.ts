@@ -42,3 +42,25 @@ export function sampleRecords(today: string): { records: ActivityRecord[]; track
   r.sort((a, b) => a.t - b.t);
   return { records: r, trackingStart };
 }
+
+/** Work on most days of the last ten weeks, to go with the sample records. */
+export function busyMonths(today: string): ActivityRecord[] {
+  const notes: [string, string[]][] = [
+    ["Lab/qPCR plate 12 – drought genes.md", ["#exp", "#data"]], ["Papers/Stomata and ABA – notes.md", ["#reading"]], ["Thesis/Thesis Ch1 – Introduction.md", ["#thesis"]],
+    ["Methods/Protoplast isolation.md", ["#method"]], ["Meetings/Journal club.md", ["#meeting", "#reading"]], ["Ideas/Root hair reporter line.md", ["#idea"]], ["Inbox.md", []], ["Data/Gel images week 50.canvas", []],
+    ["Lab/Plates/Plate map 12.png", []], ["Papers/Kim 2024 – root plasticity.pdf", []],
+  ];
+  const out: ActivityRecord[] = [];
+  for (let back = 0; back < 70; back++) {
+    const day = addDays(today, -back);
+    // most weekends and a few other days are free
+    const files = (back * 7 + 3) % 11 === 0 || (parseDay(day).getDay() % 6 === 0 && back % 3 !== 1) ? 0 : 1 + ((back * 5) % 7);
+    for (let i = 0; i < files; i++) {
+      const [path, tags] = notes[(back * 3 + i) % notes.length];
+      const isNote = path.endsWith(".md");
+      const fresh = (back + i) % 4 === 0;
+      out.push(rec(fresh ? "created" : "edited", path, at(day, 9 + i, (back * 13) % 60), tags, isNote ? { wordsExact: true, saves: 2, delta: dl({ wordsAdded: 40 + ((back * 97 + i * 211) % 900), wordsRemoved: fresh ? 0 : (back * 31 + i * 17) % 140, tasksDone: (back + i) % 5 === 0 ? 2 : 0 }) } : {}));
+    }
+  }
+  return out;
+}

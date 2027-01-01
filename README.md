@@ -74,7 +74,15 @@ Beside the timeline, topics and events follow the current search and filters; in
 
 ### Heatmap
 
-One cell per day, as wide as the pane allows, with 7 days, 30 days, 90 days, Year, YTD and **Custom** spans (weeks start on Sunday; Custom asks for a From and a To day, up to five years apart) and six metrics: Total activity, Files touched, Words added, Edit sessions, Create / delete / rename and Tasks completed. With up to about 90 days, the cells carry the date, and in the 7 and 30 day spans also the count. Hover for a summary of the day; click to open it.
+One cell per day, as wide as the pane allows, with 7 days, Month, 90 days, Year, YTD and **Custom** spans (weeks start on Sunday; Custom asks for a From and a To day, up to five years apart) and six metrics: Total activity, Files touched, Words added, Edit sessions, Create / delete / rename and Tasks completed. Saturdays and Sundays are red, as in the timeline. Click a day to open it.
+
+**7 days** and **Month** say in the cell what the day was about: its topic, its files and tasks, and the words added and removed. Month is a calendar month; **‹ ›** go to the months before and after.
+
+![Heatmap, month, light](docs/screenshots/heatmap-month-light.png)
+
+![Heatmap, 7 days, dark](docs/screenshots/heatmap-week-dark.png)
+
+In the longer spans, and in a pane less than about 970 px wide, the cells are smaller. They carry the date where it fits, and hovering over one shows the same summary.
 
 ![Heatmap, year](docs/screenshots/heatmap-year.png)
 

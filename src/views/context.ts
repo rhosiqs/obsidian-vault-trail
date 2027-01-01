@@ -40,6 +40,8 @@ export interface UIState {
   /** First and last day of the heatmap's custom range. */
   rangeFrom?: string;
   rangeTo?: string;
+  /** Month in the heatmap, as YYYY-MM; the current one when not set. */
+  heatMonth?: string;
   /** Heatmap cell with keyboard focus. */
   heatFocus?: string;
   /** Narrow pane only: the search field has replaced the other buttons in the bar. */

@@ -1,34 +1,35 @@
 import { dateOnly, isDayKey, weekday, WEEKDAYS } from "../dates";
 import { cardTopics, EVENT_GROUPS, eventGroups, topicLabel, type Card } from "../model";
 import type { TopicSource } from "../types";
-import { drawScale, h, icon } from "../ui/dom";
+import { drawScale, h, icon, nameFor } from "../ui/dom";
 import { I } from "../ui/icons";
 import { EMPTY_FILTERS, type Filters, type ViewContext } from "./context";
 
 export interface SegItem {
   key: string;
   label: string;
-  /** Show this icon alone; the label becomes the button's name and tooltip. */
+  /** Show this icon alone; the label becomes the button's name, which Obsidian shows as its tooltip. */
   icon?: string;
 }
 
 /** Segmented control. Every item keeps the width of its bold label, so nothing moves when another is picked. */
 export function segmented(label: string, items: SegItem[], selected: string, onPick: (key: string) => void): HTMLElement {
-  return h(
+  const group = h(
     "div",
-    { cls: "at-seg", attr: { role: "group", "aria-label": label } },
+    { cls: "at-seg", attr: { role: "group" } },
     ...items.map((it) =>
       h(
         "button",
         {
           cls: "at-seg-item",
-          attr: { type: "button", "data-key": it.key, "data-t": it.icon ? null : it.label, "aria-pressed": String(it.key === selected), "aria-label": it.icon ? it.label : null, title: it.icon ? it.label : null },
+          attr: { type: "button", "data-key": it.key, "data-t": it.icon ? null : it.label, "aria-pressed": String(it.key === selected), "aria-label": it.icon ? it.label : null },
           on: { click: () => it.key !== selected && onPick(it.key) },
         },
         it.icon ? icon(it.icon) : it.label,
       ),
     ),
   );
+  return nameFor(group, label);
 }
 
 export function sourceSwitch(ctx: ViewContext): HTMLElement {
@@ -36,7 +37,7 @@ export function sourceSwitch(ctx: ViewContext): HTMLElement {
 }
 
 export function iconButton(label: string, ic: string, onClick: (b: HTMLButtonElement) => void, attr: Record<string, string | boolean> = {}): HTMLButtonElement {
-  const b = h("button", { cls: "at-icon-btn", attr: { type: "button", "aria-label": label, title: label, ...attr } }, icon(ic));
+  const b = h("button", { cls: "at-icon-btn", attr: { type: "button", "aria-label": label, ...attr } }, icon(ic));
   b.addEventListener("click", () => onClick(b));
   return b;
 }

@@ -8,9 +8,9 @@ import { initialState, renderInto } from "../src/view";
 import { nextState, roomFor, type UIState, type ViewContext } from "../src/views/context";
 import { FIRST_FILES } from "../src/views/daydetail";
 import { scrollToDay } from "../src/views/timeline";
-import { sampleRecords } from "../tests/fixtures";
+import { busyMonths, sampleRecords } from "../tests/fixtures";
 
-/* Draws the view with sample records, for screenshots. Parameters: w, h, look, state, src, zoom, closed, empty, first, nested, gone, many (days with 20 more records each, to time a large history). */
+/* Draws the view with sample records, for screenshots. Parameters: w, h, look, state, src, zoom, closed, empty, first, nested, gone, full (something on most days), many (days with 20 more records each, to time a large history). */
 const params = new URLSearchParams(location.search);
 const TODAY = params.get("today") ?? today();
 const data = params.get("empty") ? { records: [], trackingStart: Date.now() } : sampleRecords(TODAY);
@@ -19,7 +19,8 @@ for (let d = Number(params.get("many") ?? 0); d > 0; d--)
     const t = parseDay(addDays(TODAY, -d)).getTime() + (9 * 60 + i * 23) * 60_000;
     data.records.push({ id: `m${d}-${i}`, t, kind: i % 5 ? "edited" : "created", path: `Notes/${(d * 7 + i) % 900}.md`, folder: "Notes", tags: [`#t${i % 7}`, `#u${d % 40}`], delta: { ...emptyDelta(), wordsAdded: 10 + ((d * i) % 300), wordsRemoved: i % 9 }, wordsExact: true });
   }
-if (params.get("many")) data.records.sort((a, b) => a.t - b.t);
+if (params.get("full")) data.records.push(...busyMonths(TODAY));
+if (params.get("many") || params.get("full")) data.records.sort((a, b) => a.t - b.t);
 const width = Number(params.get("w") ?? 1280);
 const container = document.getElementById("app") as HTMLElement;
 container.style.width = `${width}px`;

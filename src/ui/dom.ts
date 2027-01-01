@@ -59,6 +59,20 @@ export function icon(d: string, size = 18, cls = "at-icon"): SVGSVGElement {
   return s("svg", { cls, attr: { width: size, height: size, viewBox: "0 0 24 24", "aria-hidden": "true" } }, s("path", { attr: { d } }));
 }
 
+let named = 0;
+
+/**
+ * Names an element for screen readers only. Obsidian shows its own tooltip for whatever has an
+ * aria-label, and for everything inside it, so an aria-label is only for a control that has no
+ * text and no other tooltip. Groups, and controls with a tooltip of their own, are named here.
+ */
+export function nameFor<T extends Element>(el: T, name: string): T {
+  const id = `at-name-${++named}`;
+  el.appendChild(h("span", { cls: "at-sr", attr: { id, hidden: true }, text: name }));
+  el.setAttribute("aria-labelledby", id);
+  return el;
+}
+
 /**
  * How much bigger an element is drawn than its own CSS pixels (the view's zoom). Screen
  * rectangles divided by this give positions inside the element.

@@ -1,6 +1,6 @@
 import { fmtNum } from "../dates";
 import { cardTopics, dayStats, EVENT_GROUPS, eventGroups, topicLabel, type Card, type EventGroup } from "../model";
-import { h } from "../ui/dom";
+import { h, nameFor } from "../ui/dom";
 import { I } from "../ui/icons";
 import { formatSize } from "../vaultsize";
 import { iconButton, sourceSwitch, toggled } from "./common";
@@ -28,7 +28,7 @@ export function filesOn(ctx: ViewContext, day: string): number {
 }
 
 function section(title: string, side: HTMLElement | null, ...body: (Node | null)[]): HTMLElement {
-  return h("section", { attr: { "aria-label": title } }, h("header", {}, h("h3", { text: title }), side), ...body);
+  return nameFor(h("section", {}, h("header", {}, h("h3", { text: title }), side), ...body), title);
 }
 
 /** Topics of the cards shown, most of them first; pressing one filters the timeline by it. */
@@ -77,13 +77,14 @@ function size(v: VaultSize): HTMLElement {
 
 /** The summary beside the timeline and Day view, or only the button that brings it back. */
 export function renderPanel(ctx: ViewContext, cards: Card[]): HTMLElement {
-  if (ctx.panelClosed) return h("aside", { cls: "at-rail", attr: { "aria-label": "Summary" } }, iconButton("Show summary", I.left, () => ctx.setPanelClosed(false)));
-  return h(
+  if (ctx.panelClosed) return nameFor(h("aside", { cls: "at-rail" }, iconButton("Show summary", I.left, () => ctx.setPanelClosed(false))), "Summary");
+  const side = h(
     "aside",
-    { cls: "at-side", attr: { "aria-label": "Summary" } },
+    { cls: "at-side" },
     section("Total notes", iconButton("Hide summary", I.right, () => ctx.setPanelClosed(true)), h("p", { cls: "at-total", text: fmtNum(ctx.totalNotes) })),
     topics(ctx, cards),
     events(cards),
     ctx.vault ? size(ctx.vault) : null,
   );
+  return nameFor(side, "Summary");
 }

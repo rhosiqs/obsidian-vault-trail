@@ -1,4 +1,4 @@
-import { drawScale, h, icon } from "./dom";
+import { drawScale, h, icon, nameFor } from "./dom";
 import { I } from "./icons";
 
 let current: Popover | null = null;
@@ -45,7 +45,8 @@ export class Popover {
     this.host = host;
     this.anchor = anchor;
     this.opts = opts;
-    this.el = h("div", { cls: "at-pop", attr: { role: opts.role ?? "group", "aria-label": opts.label, tabindex: "-1" } }, content);
+    this.el = h("div", { cls: "at-pop", attr: { role: opts.role ?? "group", tabindex: "-1" } }, content);
+    nameFor(this.el, opts.label);
     if (opts.width) this.el.style.width = `${opts.width}px`;
     host.appendChild(this.el);
     this.place();
@@ -207,9 +208,9 @@ export function openChecklist(host: HTMLElement, anchor: HTMLElement, o: { label
       const cut = !single && !q && !whole.has(g.title) && found.length > LONG;
       const shown = cut ? found.filter((it, i) => i < LONG - 2 || it.checked) : found;
       list.appendChild(
-        h(
+        nameFor(h(
           "div",
-          { cls: "at-menu-group", attr: { role: "group", "aria-label": g.title, "data-group": g.title } },
+          { cls: "at-menu-group", attr: { role: "group", "data-group": g.title } },
           h(
             "div",
             { cls: "at-menu-title" },
@@ -220,7 +221,7 @@ export function openChecklist(host: HTMLElement, anchor: HTMLElement, o: { label
           ...shown.map((it) => checkRow(it, () => { g.onToggle(it.key); render(); })),
           found.length ? null : h("p", { cls: "at-help at-menu-empty", text: q ? "Nothing found" : "Nothing recorded yet" }),
           cut ? h("button", { cls: "at-text-btn", attr: { type: "button" }, text: `Show all ${found.length}`, on: { click: () => { whole.add(g.title); render(); } } }) : null,
-        ),
+        ), g.title),
       );
     }
     if (!list.childElementCount) list.appendChild(h("p", { cls: "at-help at-menu-empty", text: "Nothing found" }));
